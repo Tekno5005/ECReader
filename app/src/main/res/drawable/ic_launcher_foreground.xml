@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Basit açık kitap simgesi (108dp adaptive icon, güvenli alan 66dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFBF3E2"
+        android:pathData="M30,36 C38,33 46,33 52,37 L52,74 C46,70 38,70 30,73 Z" />
+    <path android:fillColor="#FFF4ECD8"
+        android:pathData="M78,36 C70,33 62,33 56,37 L56,74 C62,70 70,70 78,73 Z" />
+</vector>

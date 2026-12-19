@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose çizmeden önceki pencere teması; asıl renkler Compose tarafında. -->
+    <style name="Theme.ECReader" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+    <color name="window_background">#FFFBF7F2</color>
+    <color name="ic_launcher_background">#FF8B5E3C</color>
+</resources>
