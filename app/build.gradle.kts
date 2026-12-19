@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "io.github.tekno5005.ecreader"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.tekno5005.ecreader"
