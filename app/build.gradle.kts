@@ -5,7 +5,12 @@ plugins {
 
 android {
     namespace = "io.github.tekno5005.ecreader"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.12.00) en az 37.1 istiyor; 37.2 güncel stable platform.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.tekno5005.ecreader"
