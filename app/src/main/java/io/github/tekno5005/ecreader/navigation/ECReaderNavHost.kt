@@ -14,10 +14,12 @@ import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
+import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
 
 object Routes {
     const val LIBRARY = "library"
     const val READER = "reader/{bookId}"
+    const val VOCABULARY = "vocabulary"
     fun reader(bookId: Long) = "reader/$bookId"
 }
 
@@ -29,6 +31,7 @@ fun ECReaderNavHost(container: AppContainer) {
             LibraryScreen(
                 container = container,
                 onOpenBook = { id -> nav.navigate(Routes.reader(id)) },
+                onOpenVocabulary = { nav.navigate(Routes.VOCABULARY) },
             )
         }
         composable(
@@ -40,6 +43,9 @@ fun ECReaderNavHost(container: AppContainer) {
                 container = container,
                 onBack = { nav.popBackStack() },
             )
+        }
+        composable(Routes.VOCABULARY) {
+            VocabularyScreen(words = container.words, onBack = { nav.popBackStack() })
         }
     }
 }

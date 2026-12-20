@@ -94,3 +94,21 @@ data class ReadingPositionEntity(
     val progress: Float,
     val updatedAt: Long,
 )
+
+/** Kullanıcının kelime defteri. Kitap silinse de kelime kalır (bookId yabancı anahtar değil). */
+@Entity(tableName = "vocabulary", indices = [Index("normalized")])
+data class VocabularyEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Kitapta seçildiği hâli. */
+    val word: String,
+    val normalized: String,
+    /** Sözlükte eşleşen madde (running → run); bulunamadıysa null. */
+    val headword: String?,
+    /** Eklenirken bulunan anlamlar, " | " ile ayrılmış. */
+    val translation: String?,
+    val sentence: String,
+    val bookId: Long?,
+    val bookTitle: String?,
+    val location: String?,
+    val createdAt: Long,
+)

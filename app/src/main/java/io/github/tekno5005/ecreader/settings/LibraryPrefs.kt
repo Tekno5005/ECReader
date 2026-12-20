@@ -8,3 +8,6 @@ package io.github.tekno5005.ecreader.settings
 enum class LibrarySort { TITLE, RECENT, ADDED }
 
 enum class LibraryViewMode { GRID, LIST }
+
+/** EPUB yazı tipi: kitabın kendi yazı tipi ya da uygulamayla gelen Literata (SIL OFL). */
+enum class ReadingFont { PUBLISHER, LITERATA }

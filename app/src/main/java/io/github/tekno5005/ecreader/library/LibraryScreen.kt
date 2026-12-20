@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -85,6 +86,7 @@ import io.github.tekno5005.ecreader.settings.ThemeMode
 fun LibraryScreen(
     container: AppContainer,
     onOpenBook: (Long) -> Unit,
+    onOpenVocabulary: () -> Unit,
 ) {
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -125,6 +127,7 @@ fun LibraryScreen(
                 onSort = vm::setSort,
                 onTheme = vm::setTheme,
                 onFolders = { showFolders = true },
+                onVocabulary = onOpenVocabulary,
             )
         },
         floatingActionButton = {
@@ -184,6 +187,7 @@ private fun LibraryTopBar(
     onSort: (LibrarySort) -> Unit,
     onTheme: (ThemeMode) -> Unit,
     onFolders: () -> Unit,
+    onVocabulary: () -> Unit,
 ) {
     var sortMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -261,6 +265,14 @@ private fun LibraryTopBar(
                             onClick = {
                                 moreMenu = false
                                 onFolders()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Sözlüğüm") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
+                            onClick = {
+                                moreMenu = false
+                                onVocabulary()
                             },
                         )
                         DropdownMenuItem(

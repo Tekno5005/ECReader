@@ -8,11 +8,13 @@ package io.github.tekno5005.ecreader
 import android.content.Context
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import io.github.tekno5005.ecreader.scanner.CoverGenerator
 import io.github.tekno5005.ecreader.scanner.EpubMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.FolderScanner
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -40,5 +42,9 @@ class AppContainer(context: Context) {
             epubMetadata = EpubMetadataExtractor(appContext, readium),
             appScope = appScope,
         )
+    }
+
+    val words: WordService by lazy {
+        WordService(OfflineDictionary(appContext), database.vocabularyDao())
     }
 }

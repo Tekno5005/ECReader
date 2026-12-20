@@ -118,6 +118,25 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) {
         }
     }
 
+    /**
+     * Sayfada [fx], [fy] (0..1 oranları) noktasındaki kelimeyi ve geçtiği cümleyi döndürür.
+     * Metin katmanı olmayan (taranmış) sayfalarda ve Android 15 öncesinde null.
+     */
+    suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? {
+        if (!PdfText.supported || index !in 0 until pageCount) return null
+        return withContext(dispatcher) {
+            if (closed) return@withContext null
+            val page = renderer.openPage(index)
+            try {
+                PdfText.wordAt(page, fx, fy)
+            } catch (e: RuntimeException) {
+                null
+            } finally {
+                page.close()
+            }
+        }
+    }
+
     suspend fun close() = withContext(NonCancellable) {
         withContext(dispatcher) {
             if (closed) return@withContext

@@ -5,6 +5,7 @@
  */
 package io.github.tekno5005.ecreader.reader.pdf
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,7 +70,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,12 +82,15 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
+import io.github.tekno5005.ecreader.reader.WordSheet
 import io.github.tekno5005.ecreader.reader.pageColorFilter
 import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
+import io.github.tekno5005.ecreader.vocabulary.WordContext
+import io.github.tekno5005.ecreader.vocabulary.WordService
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -98,7 +105,13 @@ private const val MAX_ZOOM = 4f
 private val PageGap = 6.dp
 
 @Composable
-fun PdfReaderScreen(vm: PdfReaderViewModel, settings: SettingsRepository, onBack: () -> Unit) {
+fun PdfReaderScreen(
+    vm: PdfReaderViewModel,
+    bookId: Long,
+    settings: SettingsRepository,
+    words: WordService,
+    onBack: () -> Unit,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     // Boşluk rengi arayüzü izler (sistem karanlıksa koyu); sayfa içeriği ise yalnızca
     // kullanıcı Gece/Sepya seçtiyse filtrelenir.
@@ -112,7 +125,7 @@ fun PdfReaderScreen(vm: PdfReaderViewModel, settings: SettingsRepository, onBack
                 Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
                 TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
             }
-            is PdfUiState.Ready -> PdfPages(s, vm, settings, onBack)
+            is PdfUiState.Ready -> PdfPages(s, vm, bookId, settings, words, onBack)
         }
     }
 }
@@ -122,10 +135,14 @@ fun PdfReaderScreen(vm: PdfReaderViewModel, settings: SettingsRepository, onBack
 private fun PdfPages(
     ready: PdfUiState.Ready,
     vm: PdfReaderViewModel,
+    bookId: Long,
     settings: SettingsRepository,
+    words: WordService,
     onBack: () -> Unit,
 ) {
     val doc = ready.document
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val pageTheme = LocalPageTheme.current
     val filter = pageColorFilter(pageTheme)
     val placeholder = pagePlaceholder(pageTheme)
@@ -135,6 +152,7 @@ private fun PdfPages(
 
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
+    var wordContext by remember { mutableStateOf<WordContext?>(null) }
     val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
     SystemBarsVisibility(chromeVisible)
 
@@ -171,6 +189,28 @@ private fun PdfPages(
                 listState.scrollToItem(first, 0)
                 listState.scrollBy(newV)
                 hScroll.scrollTo(newH.roundToInt().coerceAtLeast(0))
+            }
+        }
+
+        // Uzun basılan noktadaki kelime: görünen sayfalardan hangisine denk geldiği bulunur.
+        fun lookUpWordAt(at: Offset) {
+            val item = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { at.y >= it.offset && at.y < it.offset + it.size } ?: return
+            val fx = (at.x + hScroll.value) / pageWidthPx
+            val fy = (at.y - item.offset) / item.size.toFloat()
+            if (fx !in 0f..1f) return
+            if (!PdfText.supported) {
+                Toast.makeText(context, "PDF'te kelime seçmek için Android 15 gerekiyor.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            scope.launch {
+                val hit = doc.wordAt(item.index, fx, fy)
+                if (hit == null) {
+                    Toast.makeText(context, "Burada seçilebilir metin yok.", Toast.LENGTH_SHORT).show()
+                } else {
+                    wordContext = WordContext(hit.word, hit.sentence, "Sayfa ${item.index + 1}")
+                }
             }
         }
 
@@ -244,9 +284,11 @@ private fun PdfPages(
                         if (pinching) commitZoom(zoom * gestureZoom, pivot)
                     }
                 }
-                .pointerInput(Unit) {
+                // Genişlik değişince (yakınlaştırma, katlama) yeniden kurulur; uzun basma hesabı güncel kalsın.
+                .pointerInput(pageWidthPx) {
                     detectTapGestures(
                         onTap = { chromeVisible = !chromeVisible },
+                        onLongPress = { at -> lookUpWordAt(at) },
                         onDoubleTap = { at -> commitZoom(if (zoom > 1.2f) 1f else 2f, at) },
                     )
                 }
@@ -297,6 +339,15 @@ private fun PdfPages(
                 fontSize = null,
                 onFontSizeChange = {},
                 onDismiss = { showSettings = false },
+            )
+        }
+        wordContext?.let { ctx ->
+            WordSheet(
+                context = ctx,
+                words = words,
+                bookId = bookId,
+                bookTitle = ready.title,
+                onDismiss = { wordContext = null },
             )
         }
     }

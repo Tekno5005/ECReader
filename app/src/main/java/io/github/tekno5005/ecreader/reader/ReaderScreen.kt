@@ -50,12 +50,16 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
         is Lookup.Found -> when (l.book.format) {
             BookFormat.PDF -> PdfReaderScreen(
                 vm = viewModel(key = "pdf-$bookId", factory = PdfReaderViewModel.factory(bookId, container)),
+                bookId = bookId,
                 settings = container.settings,
+                words = container.words,
                 onBack = onBack,
             )
             BookFormat.EPUB -> EpubReaderScreen(
                 vm = viewModel(key = "epub-$bookId", factory = EpubReaderViewModel.factory(bookId, container)),
+                bookId = bookId,
                 settings = container.settings,
+                words = container.words,
                 onBack = onBack,
             )
         }

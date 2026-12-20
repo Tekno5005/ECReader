@@ -22,6 +22,7 @@ class SettingsRepository(private val context: Context) {
     val themeMode: Flow<ThemeMode> = enumPref(KEY_THEME, ThemeMode.SYSTEM)
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
     val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.GRID)
+    val readingFont: Flow<ReadingFont> = enumPref(KEY_FONT, ReadingFont.LITERATA)
 
     /** EPUB yazı boyutu çarpanı; 1.0 = yayıncının varsayılanı. */
     val epubFontSize: Flow<Double> = context.dataStore.data
@@ -31,6 +32,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
     suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
+    suspend fun setReadingFont(font: ReadingFont) = put(KEY_FONT, font.name)
     suspend fun setEpubFontSize(size: Double) {
         context.dataStore.edit { it[KEY_FONT_SIZE] = size.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE) }
     }
@@ -51,6 +53,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_THEME = stringPreferencesKey("theme_mode")
         private val KEY_SORT = stringPreferencesKey("library_sort")
         private val KEY_VIEW = stringPreferencesKey("library_view")
+        private val KEY_FONT = stringPreferencesKey("reading_font")
         private val KEY_FONT_SIZE = doublePreferencesKey("epub_font_size")
     }
 }

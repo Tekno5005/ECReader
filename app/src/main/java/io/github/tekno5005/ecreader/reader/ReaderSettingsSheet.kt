@@ -25,7 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.settings.ReadingFont
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import kotlin.math.roundToInt
@@ -34,7 +39,7 @@ import kotlin.math.roundToInt
  * Okuyucu ayarları: tema (her iki okuyucu) ve yazı boyutu (yalnızca EPUB;
  * [fontSize] null ise gösterilmez).
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalTextApi::class)
 @Composable
 fun ReaderSettingsSheet(
     themeMode: ThemeMode,
@@ -42,6 +47,8 @@ fun ReaderSettingsSheet(
     fontSize: Double?,
     onFontSizeChange: (Double) -> Unit,
     onDismiss: () -> Unit,
+    readingFont: ReadingFont? = null,
+    onReadingFontChange: (ReadingFont) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -63,6 +70,25 @@ fun ReaderSettingsSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            if (readingFont != null) {
+                // Seçenek, assets içindeki Literata ile örneklenir.
+                val assets = LocalContext.current.assets
+                val literata = remember(assets) { FontFamily(Font("fonts/Literata-Variable.ttf", assets)) }
+                Text("Yazı tipi", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = readingFont == ReadingFont.PUBLISHER,
+                        onClick = { onReadingFontChange(ReadingFont.PUBLISHER) },
+                        label = { Text("Kitabın kendi") },
+                    )
+                    FilterChip(
+                        selected = readingFont == ReadingFont.LITERATA,
+                        onClick = { onReadingFontChange(ReadingFont.LITERATA) },
+                        label = { Text("Literata", fontFamily = literata) },
+                    )
+                }
+            }
 
             if (fontSize != null) {
                 // Kaydırırken yalnızca yerel değer değişir; bırakınca kaydedilir (her adımda

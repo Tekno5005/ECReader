@@ -14,6 +14,10 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
   sayfa kaydırıcısı, tam ekran.
 - **EPUB okuyucu:** sayfalı görünüm, kenara dokunarak sayfa çevirme, içindekiler, yazı boyutu.
 - **Kaldığın yeri hatırlama:** konum dosyanın parmak iziyle saklanır; dosya taşınsa da korunur.
+- **Sözlük ve çeviri:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
+  karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
+  (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
+- **Okuma yazı tipi:** EPUB için Literata (SIL OFL) veya kitabın kendi yazı tipi.
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür.
@@ -23,11 +27,13 @@ Tek modül, paketlere bölünmüş:
 
 | Paket | İçerik |
 |---|---|
-| `data` | Room veritabanı (`folders`, `books`, `reading_positions`), `LibraryRepository` |
+| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`), `LibraryRepository` |
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, EPUB meta veri çıkarıcı, parmak izi |
 | `library` | Kütüphane ekranı ve ViewModel'i |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |
+| `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
+| `vocabulary` | Kelime defteri ekranı ve servisi |
 | `settings` | DataStore tercihleri |
 
 ## Derleme
@@ -45,3 +51,11 @@ ECReader, GPL-3.0-or-later ile lisanslanmıştır. Ayrıntılar için [LICENSE](
   <https://github.com/readium/kotlin-toolkit/blob/develop/LICENSE>
 - **AndroidX, Jetpack Compose, Room, DataStore**: Apache-2.0.
 - **Coil**: Apache-2.0.
+- **FreeDict English-Turkish 0.3** (sözlük verisi): GNU GPL. Kaynak: <https://freedict.org/>;
+  dönüştürme betiği `tools/freedict-to-tsv.pl`.
+- **Literata** yazı tipi: Copyright 2017 The Literata Project Authors, SIL Open Font License 1.1
+  (`app/src/main/assets/fonts/OFL.txt`).
+
+## Deneme kitapları
+`samples/` klasöründe kamu malı bir EPUB ve PDF var; telefona kopyalama adımları
+`samples/README.md` içinde.

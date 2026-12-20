@@ -1,0 +1,62 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.vocabulary
+
+import io.github.tekno5005.ecreader.data.VocabularyDao
+import io.github.tekno5005.ecreader.data.VocabularyEntity
+import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
+import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
+import io.github.tekno5005.ecreader.dictionary.TextTools
+import kotlinx.coroutines.flow.Flow
+
+/** Okurken seçilen kelime ve geçtiği yer. */
+data class WordContext(
+    val word: String,
+    val sentence: String,
+    /** "Sayfa 12" veya bölüm adı. */
+    val location: String?,
+)
+
+/** Sözlükte arama ve kişisel kelime defteri. */
+class WordService(
+    private val dictionary: OfflineDictionary,
+    private val dao: VocabularyDao,
+) {
+    suspend fun lookup(word: String): DictionaryEntry? = dictionary.lookup(word)
+
+    fun observeAll(): Flow<List<VocabularyEntity>> = dao.observeAll()
+
+    fun observeCount(): Flow<Int> = dao.observeCount()
+
+    /** @return eklendiyse true; aynı kelime aynı cümleyle zaten varsa false. */
+    suspend fun add(ctx: WordContext, bookId: Long?, bookTitle: String?): Boolean {
+        val word = TextTools.cleanWord(ctx.word)
+        if (word.isEmpty()) return false
+        val normalized = TextTools.normalize(word)
+        if (dao.count(normalized, ctx.sentence) > 0) return false
+        val entry = dictionary.lookup(word)
+        dao.insert(
+            VocabularyEntity(
+                word = word,
+                normalized = normalized,
+                headword = entry?.headword,
+                translation = entry?.senses?.joinToString(" | "),
+                sentence = ctx.sentence,
+                bookId = bookId,
+                bookTitle = bookTitle,
+                location = ctx.location,
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+        return true
+    }
+
+    suspend fun delete(item: VocabularyEntity) = dao.delete(item.id)
+
+    suspend fun restore(item: VocabularyEntity) {
+        dao.insert(item)
+    }
+}

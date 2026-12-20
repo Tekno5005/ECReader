@@ -8,6 +8,10 @@ package io.github.tekno5005.ecreader.reader.epub
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -61,20 +65,28 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
+import io.github.tekno5005.ecreader.reader.WordSheet
+import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.settings.ReadingFont
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import io.github.tekno5005.ecreader.vocabulary.WordContext
+import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.epub.EpubDefaults
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.epub.css.FontStyle
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
@@ -84,7 +96,13 @@ import org.readium.r2.shared.util.AbsoluteUrl
 import kotlin.math.roundToInt
 
 @Composable
-fun EpubReaderScreen(vm: EpubReaderViewModel, settings: SettingsRepository, onBack: () -> Unit) {
+fun EpubReaderScreen(
+    vm: EpubReaderViewModel,
+    bookId: Long,
+    settings: SettingsRepository,
+    words: WordService,
+    onBack: () -> Unit,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
         when (val s = state) {
@@ -96,27 +114,33 @@ fun EpubReaderScreen(vm: EpubReaderViewModel, settings: SettingsRepository, onBa
                 Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
                 TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
             }
-            is EpubUiState.Ready -> EpubContent(s, vm, settings, onBack)
+            is EpubUiState.Ready -> EpubContent(s, vm, bookId, settings, words, onBack)
         }
     }
 }
 
 @OptIn(ExperimentalReadiumApi::class)
-private fun epubPreferences(pageTheme: ThemeMode, fontSize: Double) = EpubPreferences(
+private fun epubPreferences(pageTheme: ThemeMode, fontSize: Double, font: ReadingFont) = EpubPreferences(
     theme = when (pageTheme) {
         ThemeMode.NIGHT -> Theme.DARK
         ThemeMode.SEPIA -> Theme.SEPIA
         else -> Theme.LIGHT
     },
     fontSize = fontSize,
+    fontFamily = if (font == ReadingFont.LITERATA) LiterataFamily else null,
 )
+
+/** assets/fonts içindeki Literata (SIL OFL 1.1). */
+private val LiterataFamily = FontFamily("Literata")
 
 @OptIn(ExperimentalReadiumApi::class, FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun EpubContent(
     ready: EpubUiState.Ready,
     vm: EpubReaderViewModel,
+    bookId: Long,
     settings: SettingsRepository,
+    words: WordService,
     onBack: () -> Unit,
 ) {
     val activity = LocalActivity.current as FragmentActivity
@@ -125,12 +149,16 @@ private fun EpubContent(
     val pageTheme = LocalPageTheme.current
     val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
     val fontSize by settings.epubFontSize.collectAsStateWithLifecycle(initialValue = 1.0)
+    val readingFont by settings.readingFont.collectAsStateWithLifecycle(initialValue = ReadingFont.LITERATA)
 
     var navigator by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var locator by remember { mutableStateOf(ready.initialLocator) }
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
     var showToc by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var wordContext by remember { mutableStateOf<WordContext?>(null) }
+    // Uzun basınca çıkan seçim menüsünden gelen istekler.
+    val selectionRequests = remember { MutableSharedFlow<SelectionRequest>(extraBufferCapacity = 4) }
 
     SystemBarsVisibility(chromeVisible)
 
@@ -144,7 +172,23 @@ private fun EpubContent(
                 ),
             ).createFragmentFactory(
                 initialLocator = ready.initialLocator,
-                initialPreferences = epubPreferences(pageTheme, fontSize),
+                initialPreferences = epubPreferences(pageTheme, fontSize, readingFont),
+                configuration = EpubNavigatorFragment.Configuration {
+                    servedAssets = servedAssets + "fonts/.*"
+                    selectionActionModeCallback = WordSelectionCallback { selectionRequests.tryEmit(it) }
+                    addFontFamilyDeclaration(LiterataFamily) {
+                        addFontFace {
+                            addSource("fonts/Literata-Variable.ttf")
+                            setFontStyle(FontStyle.NORMAL)
+                            setFontWeight(200..900)
+                        }
+                        addFontFace {
+                            addSource("fonts/Literata-Italic-Variable.ttf")
+                            setFontStyle(FontStyle.ITALIC)
+                            setFontWeight(200..900)
+                        }
+                    }
+                },
                 listener = object : EpubNavigatorFragment.Listener {
                     override fun onExternalLinkActivated(url: AbsoluteUrl) {
                         try {
@@ -191,8 +235,35 @@ private fun EpubContent(
         navigator?.currentLocator?.value?.let(vm::savePosition)
     }
 
-    LaunchedEffect(navigator, pageTheme, fontSize) {
-        navigator?.submitPreferences(epubPreferences(pageTheme, fontSize))
+    LaunchedEffect(navigator, pageTheme, fontSize, readingFont) {
+        navigator?.submitPreferences(epubPreferences(pageTheme, fontSize, readingFont))
+    }
+
+    // Seçili metni oku, sonra seçimi kapat (önce kapatılırsa seçim kaybolur).
+    LaunchedEffect(navigator) {
+        val nav = navigator ?: return@LaunchedEffect
+        selectionRequests.collect { request ->
+            val selection = nav.currentSelection()
+            request.mode.finish()
+            nav.clearSelection()
+            val text = selection?.locator?.text ?: return@collect
+            val highlight = text.highlight.orEmpty()
+            val word = TextTools.cleanWord(highlight)
+            if (word.isEmpty()) return@collect
+            val ctx = WordContext(
+                word = word,
+                sentence = TextTools.sentenceAround(text.before.orEmpty(), highlight, text.after.orEmpty()),
+                location = selection?.locator?.title ?: locator?.title,
+            )
+            when (request.action) {
+                WordAction.TRANSLATE -> wordContext = ctx
+                WordAction.ADD -> {
+                    val added = words.add(ctx, bookId, ready.title)
+                    val msg = if (added) "\u201c$word\u201d sözlüğe eklendi" else "\u201c$word\u201d zaten sözlükte"
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     EpubChrome(
@@ -222,7 +293,53 @@ private fun EpubContent(
             fontSize = fontSize,
             onFontSizeChange = { scope.launch { settings.setEpubFontSize(it) } },
             onDismiss = { showSettings = false },
+            readingFont = readingFont,
+            onReadingFontChange = { scope.launch { settings.setReadingFont(it) } },
         )
+    }
+    wordContext?.let { ctx ->
+        WordSheet(
+            context = ctx,
+            words = words,
+            bookId = bookId,
+            bookTitle = ready.title,
+            onDismiss = { wordContext = null },
+        )
+    }
+}
+
+private enum class WordAction { TRANSLATE, ADD }
+
+private class SelectionRequest(val action: WordAction, val mode: ActionMode)
+
+/**
+ * Metin seçilince çıkan menü. Seçim, isteği işleyen taraf okuduktan sonra kapatılır;
+ * burada [ActionMode.finish] çağrılmaz.
+ */
+private class WordSelectionCallback(private val onRequest: (SelectionRequest) -> Unit) : ActionMode.Callback {
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+        menu.add(Menu.NONE, ID_TRANSLATE, 0, "Çevir")
+        menu.add(Menu.NONE, ID_ADD, 1, "Sözlüğe ekle")
+        return true
+    }
+
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+        val action = when (item.itemId) {
+            ID_TRANSLATE -> WordAction.TRANSLATE
+            ID_ADD -> WordAction.ADD
+            else -> return false
+        }
+        onRequest(SelectionRequest(action, mode))
+        return true
+    }
+
+    override fun onDestroyActionMode(mode: ActionMode) = Unit
+
+    private companion object {
+        const val ID_TRANSLATE = 1
+        const val ID_ADD = 2
     }
 }
 

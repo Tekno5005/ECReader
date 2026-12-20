@@ -12,16 +12,19 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [FolderEntity::class, BookEntity::class, ReadingPositionEntity::class],
-    version = 2,
+    entities = [FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class],
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
         AutoMigration(from = 1, to = 2),
+        // v3: vocabulary (kelime defteri) tablosu eklendi.
+        AutoMigration(from = 2, to = 3),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
+    abstract fun vocabularyDao(): VocabularyDao
 
     companion object {
         fun create(context: Context): AppDatabase =
