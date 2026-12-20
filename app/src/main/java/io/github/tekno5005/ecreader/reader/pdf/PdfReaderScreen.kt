@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,10 +76,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.pageColorFilter
 import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import kotlinx.coroutines.FlowPreview
@@ -94,7 +98,7 @@ private const val MAX_ZOOM = 4f
 private val PageGap = 6.dp
 
 @Composable
-fun PdfReaderScreen(vm: PdfReaderViewModel, onBack: () -> Unit) {
+fun PdfReaderScreen(vm: PdfReaderViewModel, settings: SettingsRepository, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     // Boşluk rengi arayüzü izler (sistem karanlıksa koyu); sayfa içeriği ise yalnızca
     // kullanıcı Gece/Sepya seçtiyse filtrelenir.
@@ -108,14 +112,19 @@ fun PdfReaderScreen(vm: PdfReaderViewModel, onBack: () -> Unit) {
                 Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
                 TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
             }
-            is PdfUiState.Ready -> PdfPages(s, vm, onBack)
+            is PdfUiState.Ready -> PdfPages(s, vm, settings, onBack)
         }
     }
 }
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, onBack: () -> Unit) {
+private fun PdfPages(
+    ready: PdfUiState.Ready,
+    vm: PdfReaderViewModel,
+    settings: SettingsRepository,
+    onBack: () -> Unit,
+) {
     val doc = ready.document
     val pageTheme = LocalPageTheme.current
     val filter = pageColorFilter(pageTheme)
@@ -125,6 +134,8 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, onBack: ()
     val aspects by doc.aspects.collectAsStateWithLifecycle()
 
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
+    var showSettings by remember { mutableStateOf(false) }
+    val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
     SystemBarsVisibility(chromeVisible)
 
     // Kalıcı yakınlaştırma: sayfalar gerçekten bu genişlikte yerleşir ve render edilir.
@@ -275,8 +286,19 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, onBack: ()
             listState = listState,
             pageCount = doc.pageCount,
             onBack = onBack,
+            onSettings = { showSettings = true },
             onJump = { page -> scope.launch { listState.scrollToItem(page) } },
         )
+
+        if (showSettings) {
+            ReaderSettingsSheet(
+                themeMode = themeMode,
+                onThemeChange = { scope.launch { settings.setThemeMode(it) } },
+                fontSize = null,
+                onFontSizeChange = {},
+                onDismiss = { showSettings = false },
+            )
+        }
     }
 }
 
@@ -319,6 +341,7 @@ private fun ReaderChrome(
     listState: LazyListState,
     pageCount: Int,
     onBack: () -> Unit,
+    onSettings: () -> Unit,
     onJump: (Int) -> Unit,
 ) {
     val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
@@ -346,6 +369,9 @@ private fun ReaderChrome(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Filled.Palette, contentDescription = "Tema")
+                    }
                 }
             }
         }

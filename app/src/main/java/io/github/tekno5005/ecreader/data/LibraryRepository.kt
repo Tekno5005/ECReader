@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.room.withTransaction
 import io.github.tekno5005.ecreader.scanner.CoverGenerator
+import io.github.tekno5005.ecreader.scanner.EpubMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.Fingerprint
 import io.github.tekno5005.ecreader.scanner.FolderScanner
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ class LibraryRepository(
     private val db: AppDatabase,
     private val scanner: FolderScanner,
     private val covers: CoverGenerator,
+    private val epubMetadata: EpubMetadataExtractor,
     /** Uygulama ömrü boyunca yaşayan kapsam: kapak üretimi ekran değişse de sürsün. */
     private val appScope: CoroutineScope,
 ) {
@@ -143,6 +145,7 @@ class LibraryRepository(
             if (!enrichMutex.tryLock()) return@launch
             try {
                 generateCovers()
+                generateEpubMetadata()
                 computeFingerprints()
             } finally {
                 enrichMutex.unlock()
@@ -157,6 +160,25 @@ class LibraryRepository(
             for (book in batch) {
                 val file = runCatching { covers.renderPdfCover(book) }.getOrNull()
                 book.coverPath?.takeIf { it != file?.path }?.let { File(it).delete() }
+                dao.setCover(
+                    id = book.id,
+                    path = file?.path,
+                    state = if (file != null) CoverState.DONE else CoverState.FAILED,
+                )
+            }
+        }
+    }
+
+    /** EPUB: Readium ile başlık, yazar ve kapak. Dosya başına bir kez (değişirse yeniden). */
+    private suspend fun generateEpubMetadata() {
+        while (true) {
+            val batch = dao.pendingEpubCovers(limit = 5)
+            if (batch.isEmpty()) return
+            for (book in batch) {
+                val result = runCatching { epubMetadata.extract(book) }.getOrNull()
+                val file = result?.cover
+                book.coverPath?.takeIf { it != file?.path }?.let { File(it).delete() }
+                if (result != null) dao.setMetadata(book.id, result.title, result.author)
                 dao.setCover(
                     id = book.id,
                     path = file?.path,

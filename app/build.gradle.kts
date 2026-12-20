@@ -38,7 +38,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // Readium (4. aşama) core library desugaring istiyor.
+        // Readium core library desugaring istiyor.
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -63,6 +63,13 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.coil.compose)
+
+    // EPUB: Readium Kotlin Toolkit (BSD-3). LCP ve OPDS modülleri bilerek alınmadı.
+    implementation(libs.readium.shared)
+    implementation(libs.readium.streamer)
+    implementation(libs.readium.navigator)
+    // Readium navigator AppCompat tabanlı view'lar kullanıyor; pencere teması da AppCompat.
+    implementation(libs.androidx.appcompat)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

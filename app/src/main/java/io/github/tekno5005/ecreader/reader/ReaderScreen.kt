@@ -24,6 +24,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
+import io.github.tekno5005.ecreader.reader.epub.EpubReaderScreen
+import io.github.tekno5005.ecreader.reader.epub.EpubReaderViewModel
 import io.github.tekno5005.ecreader.reader.pdf.PdfReaderScreen
 import io.github.tekno5005.ecreader.reader.pdf.PdfReaderViewModel
 
@@ -48,9 +50,14 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
         is Lookup.Found -> when (l.book.format) {
             BookFormat.PDF -> PdfReaderScreen(
                 vm = viewModel(key = "pdf-$bookId", factory = PdfReaderViewModel.factory(bookId, container)),
+                settings = container.settings,
                 onBack = onBack,
             )
-            BookFormat.EPUB -> Message("EPUB okuyucu bir sonraki aşamada (Readium) eklenecek.", onBack)
+            BookFormat.EPUB -> EpubReaderScreen(
+                vm = viewModel(key = "epub-$bookId", factory = EpubReaderViewModel.factory(bookId, container)),
+                settings = container.settings,
+                onBack = onBack,
+            )
         }
     }
 }

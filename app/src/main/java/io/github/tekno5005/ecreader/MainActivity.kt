@@ -22,7 +22,11 @@ import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
+        // Kayıtlı durum bilerek verilmiyor: Readium'in EpubNavigatorFragment'ı yalnızca kendi
+        // FragmentFactory'siyle oluşturulabilir. Süreç ölümünden sonra FragmentManager onu
+        // varsayılan fabrikayla geri yüklemeye çalışır ve uygulama çöker. Bu durumda
+        // uygulama kütüphaneden açılır; okuma konumu zaten veritabanında.
+        super.onCreate(null)
         val container = (application as ECReaderApp).container
 
         setContent {
