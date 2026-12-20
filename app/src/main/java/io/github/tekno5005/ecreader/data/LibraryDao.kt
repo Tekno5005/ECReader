@@ -1,0 +1,81 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface LibraryDao {
+
+    // --- Klasörler ---
+
+    @Query("SELECT * FROM folders ORDER BY displayName COLLATE NOCASE")
+    fun observeFolders(): Flow<List<FolderEntity>>
+
+    @Query("SELECT * FROM folders")
+    suspend fun folders(): List<FolderEntity>
+
+    @Query("SELECT * FROM folders WHERE treeUri = :treeUri")
+    suspend fun folderByUri(treeUri: String): FolderEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertFolder(folder: FolderEntity): Long
+
+    @Query("DELETE FROM folders WHERE id = :folderId")
+    suspend fun deleteFolder(folderId: Long)
+
+    // --- Kitaplar ---
+
+    @Query("SELECT * FROM books")
+    fun observeBooks(): Flow<List<BookEntity>>
+
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun book(id: Long): BookEntity?
+
+    @Query("SELECT id, documentUri, sizeBytes, lastModified, coverPath FROM books WHERE folderId = :folderId")
+    suspend fun snapshots(folderId: Long): List<BookSnapshot>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBooks(books: List<BookEntity>)
+
+    /** Dosya değişmiş: parmak izi ve kapak yeniden üretilecek. */
+    @Query(
+        "UPDATE books SET sizeBytes = :size, lastModified = :modified, fingerprint = NULL, " +
+            "coverState = 0 WHERE id = :id",
+    )
+    suspend fun markChanged(id: Long, size: Long, modified: Long)
+
+    @Query("DELETE FROM books WHERE id IN (:ids)")
+    suspend fun deleteBooks(ids: List<Long>)
+
+    @Query("DELETE FROM books WHERE folderId = :folderId")
+    suspend fun deleteBooksOfFolder(folderId: Long)
+
+    @Query("SELECT coverPath FROM books WHERE folderId = :folderId AND coverPath IS NOT NULL")
+    suspend fun coverPathsOfFolder(folderId: Long): List<String>
+
+    @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id")
+    suspend fun markOpened(id: Long, at: Long)
+
+    // --- Arka plan zenginleştirme ---
+
+    /** EPUB kapakları 4. aşamada Readium ile üretilecek. */
+    @Query("SELECT * FROM books WHERE coverState = 0 AND format = 'PDF' LIMIT :limit")
+    suspend fun pendingPdfCovers(limit: Int): List<BookEntity>
+
+    @Query("UPDATE books SET coverPath = :path, coverState = :state WHERE id = :id")
+    suspend fun setCover(id: Long, path: String?, state: Int)
+
+    @Query("SELECT id, documentUri, sizeBytes FROM books WHERE fingerprint IS NULL LIMIT :limit")
+    suspend fun missingFingerprints(limit: Int): List<FingerprintTodo>
+
+    @Query("UPDATE books SET fingerprint = :fingerprint WHERE id = :id")
+    suspend fun setFingerprint(id: Long, fingerprint: String)
+}

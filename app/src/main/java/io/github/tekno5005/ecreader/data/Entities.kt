@@ -1,0 +1,80 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** Kullanıcının SAF ile seçtiği, kalıcı okuma izni alınmış bir klasör. */
+@Entity(tableName = "folders", indices = [Index(value = ["treeUri"], unique = true)])
+data class FolderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val treeUri: String,
+    val displayName: String,
+    val addedAt: Long,
+)
+
+object CoverState {
+    const val PENDING = 0
+    const val DONE = 1
+    const val FAILED = 2
+}
+
+@Entity(
+    tableName = "books",
+    foreignKeys = [
+        ForeignKey(
+            entity = FolderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["folderId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index("folderId"),
+        Index(value = ["documentUri"], unique = true),
+        Index("fingerprint"),
+    ],
+)
+data class BookEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val folderId: Long,
+    val documentUri: String,
+    val fileName: String,
+    val title: String,
+    val author: String? = null,
+    val format: BookFormat,
+    val sizeBytes: Long,
+    val lastModified: Long,
+    /**
+     * Boyut + ilk 64 KB'ın SHA-256'sı. Dosya taşınsa da okuma konumunu bulmak için.
+     * null = henüz hesaplanmadı, "" = hesaplanamadı.
+     */
+    val fingerprint: String? = null,
+    val coverPath: String? = null,
+    val coverState: Int = CoverState.PENDING,
+    /** 0..1 arası okuma ilerlemesi; okuyucular (3./4. aşama) günceller. */
+    val progress: Float = 0f,
+    val addedAt: Long,
+    val lastOpenedAt: Long? = null,
+)
+
+/** Taramada karşılaştırma için hafif satır. */
+data class BookSnapshot(
+    val id: Long,
+    val documentUri: String,
+    val sizeBytes: Long,
+    val lastModified: Long,
+    val coverPath: String?,
+)
+
+data class FingerprintTodo(
+    val id: Long,
+    val documentUri: String,
+    val sizeBytes: Long,
+)

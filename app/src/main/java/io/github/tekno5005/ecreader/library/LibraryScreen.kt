@@ -5,37 +5,80 @@
  */
 package io.github.tekno5005.ecreader.library
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.FolderEntity
+import io.github.tekno5005.ecreader.settings.LibrarySort
+import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.ThemeMode
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,54 +86,360 @@ fun LibraryScreen(
     container: AppContainer,
     onOpenBook: (Long) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var themeMenu by remember { mutableStateOf(false) }
+    val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+
+    var searching by remember { mutableStateOf(false) }
+    var showFolders by remember { mutableStateOf(false) }
+
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.addFolder(uri)
+    }
+
+    LaunchedEffect(Unit) {
+        vm.messages.collect { snackbar.showSnackbar(it) }
+    }
+
+    BackHandler(enabled = searching) {
+        searching = false
+        vm.setQuery("")
+    }
+
+    val open: (BookEntity) -> Unit = { book ->
+        vm.markOpened(book.id)
+        onOpenBook(book.id)
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Kütüphane") },
-                actions = {
-                    Box {
-                        IconButton(onClick = { themeMenu = true }) {
-                            Icon(Icons.Outlined.Palette, contentDescription = "Tema")
-                        }
-                        DropdownMenu(expanded = themeMenu, onDismissRequest = { themeMenu = false }) {
-                            ThemeMode.entries.forEach { mode ->
-                                DropdownMenuItem(
-                                    text = { Text(mode.label()) },
-                                    onClick = {
-                                        themeMenu = false
-                                        scope.launch { container.settings.setThemeMode(mode) }
-                                    },
-                                )
-                            }
-                        }
-                    }
+            LibraryTopBar(
+                state = state,
+                searching = searching,
+                onSearchChange = { active ->
+                    searching = active
+                    if (!active) vm.setQuery("")
                 },
+                onQueryChange = vm::setQuery,
+                onToggleView = vm::toggleViewMode,
+                onSort = vm::setSort,
+                onTheme = vm::setTheme,
+                onFolders = { showFolders = true },
             )
         },
         floatingActionButton = {
-            // 2. aşamada SAF klasör seçiciye bağlanacak.
-            ExtendedFloatingActionButton(
-                onClick = { },
-                icon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
-                text = { Text("Klasör ekle") },
-            )
+            if (!searching) {
+                ExtendedFloatingActionButton(
+                    onClick = { pickFolder.launch(null) },
+                    icon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
+                    text = { Text("Klasör ekle") },
+                )
+            }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { vm.refresh() },
+            modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            Text(
-                "Henüz kitap yok.\nPDF ve EPUB dosyalarının olduğu bir klasör ekleyin.",
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-            )
+            when {
+                !state.loaded -> Unit
+                state.folders.isEmpty() -> EmptyMessage(
+                    "Henüz klasör eklenmedi.\nPDF ve EPUB dosyalarınızın olduğu bir klasör seçin.",
+                    action = "Klasör seç",
+                    onAction = { pickFolder.launch(null) },
+                )
+                state.books.isEmpty() && state.query.isNotBlank() -> EmptyMessage("\"${state.query}\" için sonuç yok.")
+                state.books.isEmpty() -> EmptyMessage(
+                    "Eklenen klasörlerde PDF veya EPUB bulunamadı.\nYenilemek için aşağı çekin.",
+                )
+                state.viewMode == LibraryViewMode.GRID -> BookGrid(state, open)
+                else -> BookList(state, open)
+            }
         }
     }
+
+    if (showFolders) {
+        FoldersDialog(
+            folders = state.folders,
+            onRemove = vm::removeFolder,
+            onAdd = {
+                showFolders = false
+                pickFolder.launch(null)
+            },
+            onDismiss = { showFolders = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryTopBar(
+    state: LibraryUiState,
+    searching: Boolean,
+    onSearchChange: (Boolean) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onToggleView: () -> Unit,
+    onSort: (LibrarySort) -> Unit,
+    onTheme: (ThemeMode) -> Unit,
+    onFolders: () -> Unit,
+) {
+    var sortMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    var themeMenu by remember { mutableStateOf(false) }
+
+    TopAppBar(
+        navigationIcon = {
+            if (searching) {
+                IconButton(onClick = { onSearchChange(false) }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Aramayı kapat")
+                }
+            }
+        },
+        title = {
+            if (searching) {
+                TextField(
+                    value = state.query,
+                    onValueChange = onQueryChange,
+                    placeholder = { Text("Başlık veya dosya adı") },
+                    singleLine = true,
+                    trailingIcon = {
+                        if (state.query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Temizle")
+                            }
+                        }
+                    },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text("Kütüphane")
+            }
+        },
+        actions = {
+            if (!searching) {
+                IconButton(onClick = { onSearchChange(true) }) {
+                    Icon(Icons.Filled.Search, contentDescription = "Ara")
+                }
+                IconButton(onClick = onToggleView) {
+                    if (state.viewMode == LibraryViewMode.GRID) {
+                        Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "Liste görünümü")
+                    } else {
+                        Icon(Icons.Filled.GridView, contentDescription = "Izgara görünümü")
+                    }
+                }
+                Box {
+                    IconButton(onClick = { sortMenu = true }) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sırala")
+                    }
+                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        LibrarySort.entries.forEach { sort ->
+                            DropdownMenuItem(
+                                text = { Text(sort.label()) },
+                                leadingIcon = { RadioButton(selected = sort == state.sort, onClick = null) },
+                                onClick = {
+                                    sortMenu = false
+                                    onSort(sort)
+                                },
+                            )
+                        }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { moreMenu = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "Diğer")
+                    }
+                    DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Klasörler") },
+                            leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                            onClick = {
+                                moreMenu = false
+                                onFolders()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Tema") },
+                            onClick = {
+                                moreMenu = false
+                                themeMenu = true
+                            },
+                        )
+                    }
+                    DropdownMenu(expanded = themeMenu, onDismissRequest = { themeMenu = false }) {
+                        ThemeMode.entries.forEach { mode ->
+                            DropdownMenuItem(
+                                text = { Text(mode.label()) },
+                                onClick = {
+                                    themeMenu = false
+                                    onTheme(mode)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun BookGrid(state: LibraryUiState, onOpen: (BookEntity) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 108.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (state.continueReading.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
+                ContinueReadingRow(state.continueReading, onOpen, horizontalPadding = 0.dp)
+            }
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                SectionTitle("Tüm kitaplar (${state.books.size})", Modifier.padding(top = 8.dp))
+            }
+        }
+        items(state.books, key = { it.id }, contentType = { "book" }) { book ->
+            BookGridItem(book, onClick = { onOpen(book) })
+        }
+    }
+}
+
+@Composable
+private fun BookList(state: LibraryUiState, onOpen: (BookEntity) -> Unit) {
+    LazyColumn(
+        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (state.continueReading.isNotEmpty()) {
+            item(contentType = "continue") {
+                ContinueReadingRow(state.continueReading, onOpen, horizontalPadding = 16.dp)
+            }
+            item(contentType = "header") {
+                SectionTitle(
+                    "Tüm kitaplar (${state.books.size})",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                )
+            }
+        }
+        items(state.books, key = { it.id }, contentType = { "book" }) { book ->
+            BookListItem(book, onClick = { onOpen(book) })
+        }
+    }
+}
+
+@Composable
+private fun ContinueReadingRow(
+    books: List<BookEntity>,
+    onOpen: (BookEntity) -> Unit,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+) {
+    Column {
+        SectionTitle("Okumaya devam et", Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(books, key = { "c" + it.id }) { book ->
+                BookGridItem(book, onClick = { onOpen(book) }, modifier = Modifier.width(96.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = modifier)
+}
+
+@Composable
+private fun EmptyMessage(text: String, action: String? = null, onAction: () -> Unit = {}) {
+    // PullToRefresh'in çalışması için kaydırılabilir olmalı.
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(120.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        if (action != null) {
+            Spacer(Modifier.height(16.dp))
+            FilledTonalButton(onClick = onAction) { Text(action) }
+        }
+    }
+}
+
+@Composable
+private fun FoldersDialog(
+    folders: List<FolderEntity>,
+    onRemove: (FolderEntity) -> Unit,
+    onAdd: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var confirm by remember { mutableStateOf<FolderEntity?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Klasörler") },
+        text = {
+            if (folders.isEmpty()) {
+                Text("Henüz klasör yok.")
+            } else {
+                LazyColumn {
+                    items(folders, key = { it.id }) { folder ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Folder, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                folder.displayName,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            IconButton(onClick = { confirm = folder }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "Kaldır")
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } },
+        dismissButton = { TextButton(onClick = onAdd) { Text("Klasör ekle") } },
+    )
+
+    confirm?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Klasör kaldırılsın mı?") },
+            text = {
+                Text(
+                    "\"${folder.displayName}\" kütüphaneden kaldırılacak. " +
+                        "Dosyalarınız silinmez, yalnızca listeden çıkar.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRemove(folder)
+                    confirm = null
+                }) { Text("Kaldır") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } },
+        )
+    }
+}
+
+private fun LibrarySort.label() = when (this) {
+    LibrarySort.TITLE -> "Başlık (A-Z)"
+    LibrarySort.RECENT -> "Son okunan"
+    LibrarySort.ADDED -> "Son eklenen"
 }
 
 private fun ThemeMode.label() = when (this) {

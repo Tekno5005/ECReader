@@ -6,14 +6,34 @@
 package io.github.tekno5005.ecreader
 
 import android.content.Context
+import io.github.tekno5005.ecreader.data.AppDatabase
+import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.scanner.CoverGenerator
+import io.github.tekno5005.ecreader.scanner.FolderScanner
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Elle yazılmış basit bağımlılık kabı. Uygulama ömrü boyunca tek örnek.
- * Room, tarayıcı ve okuyucu bileşenleri sonraki aşamalarda buraya eklenecek.
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
+    /** Ekranlardan bağımsız arka plan işleri (kapak üretimi vb.). */
+    val appScope = CoroutineScope(SupervisorJob())
+
     val settings: SettingsRepository by lazy { SettingsRepository(appContext) }
+
+    val database: AppDatabase by lazy { AppDatabase.create(appContext) }
+
+    val library: LibraryRepository by lazy {
+        LibraryRepository(
+            context = appContext,
+            db = database,
+            scanner = FolderScanner(appContext.contentResolver),
+            covers = CoverGenerator(appContext),
+            appScope = appScope,
+        )
+    }
 }
