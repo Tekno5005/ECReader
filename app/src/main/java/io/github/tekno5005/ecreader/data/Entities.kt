@@ -124,3 +124,37 @@ data class VocabularyEntity(
 
 /** Eşitleme için: parmak izine göre son açılma zamanı. */
 data class OpenedBook(val fingerprint: String, val lastOpenedAt: Long)
+
+/**
+ * Yer imi veya not. [bookKey] okuma konumuyla aynı anahtardır (parmak izi), böylece
+ * dosya taşınsa ve başka cihazda açılsa da kitaba bağlı kalır.
+ */
+@Entity(
+    tableName = "annotations",
+    indices = [Index("bookKey"), Index(value = ["uid"], unique = true)],
+)
+data class AnnotationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val uid: String,
+    val bookKey: String,
+    /** [AnnotationKind] sabitleri. */
+    val kind: Int,
+    /** Okuma konumuyla aynı biçim: PDF "pdf:sayfa:oran", EPUB Readium Locator JSON. */
+    val locator: String,
+    /** 0..1; listede sıralama için. */
+    val progress: Float,
+    /** "Sayfa 12" veya bölüm adı. */
+    val label: String?,
+    /** Not için seçilen metin (varsa). */
+    val quote: String?,
+    /** Kullanıcının notu (yer iminde null). */
+    val note: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+object AnnotationKind {
+    const val BOOKMARK = 0
+    const val NOTE = 1
+}

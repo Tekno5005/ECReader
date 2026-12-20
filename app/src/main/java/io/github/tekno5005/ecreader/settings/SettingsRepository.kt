@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.settings
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -15,7 +16,10 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONException
+import org.json.JSONObject
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -24,12 +28,54 @@ class SettingsRepository(private val context: Context) {
     val themeMode: Flow<ThemeMode> = enumPref(KEY_THEME, ThemeMode.SYSTEM)
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
     val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.GRID)
-    val readingFont: Flow<ReadingFont> = enumPref(KEY_FONT, ReadingFont.LITERATA)
-
-    /** EPUB yazı boyutu çarpanı; 1.0 = yayıncının varsayılanı. */
-    val epubFontSize: Flow<Double> = context.dataStore.data
-        .map { it[KEY_FONT_SIZE] ?: 1.0 }
+    /**
+     * Yeniden akan metnin görünümü. Önceki sürümün ayrı tuttuğu yazı tipi ve boyut
+     * tercihleri varsa ilk okumada bunlardan oluşturulur.
+     */
+    val readingStyle: Flow<ReadingStyle> = context.dataStore.data
+        .map { prefs ->
+            prefs[KEY_STYLE]?.let { json ->
+                try {
+                    ReadingStyle.fromJson(JSONObject(json))
+                } catch (e: JSONException) {
+                    null
+                }
+            } ?: ReadingStyle(
+                font = ReadingFont.entries.firstOrNull { it.name == prefs[KEY_FONT] } ?: ReadingFont.LITERATA,
+                fontSize = prefs[KEY_FONT_SIZE] ?: 1.0,
+            )
+        }
         .distinctUntilChanged()
+
+    /** Kullanıcının kaydettiği metin tarzları. */
+    val customStyles: Flow<List<NamedStyle>> = context.dataStore.data
+        .map { NamedStyle.listFromJson(it[KEY_CUSTOM_STYLES]) }
+        .distinctUntilChanged()
+
+    val epubPageTurn: Flow<PageTurn> = enumPref(KEY_EPUB_TURN, PageTurn.HORIZONTAL)
+    val pdfPageTurn: Flow<PageTurn> = enumPref(KEY_PDF_TURN, PageTurn.VERTICAL)
+    val twoPagesLandscape: Flow<Boolean> = boolPref(KEY_TWO_PAGES, true)
+    val volumeKeys: Flow<Boolean> = boolPref(KEY_VOLUME_KEYS, true)
+    val autoOpenLast: Flow<Boolean> = boolPref(KEY_AUTO_OPEN, false)
+
+    suspend fun setReadingStyle(style: ReadingStyle) = put(KEY_STYLE, style.toJson().toString())
+    suspend fun updateReadingStyle(change: (ReadingStyle) -> ReadingStyle) =
+        setReadingStyle(change(readingStyle.first()))
+
+    suspend fun saveCustomStyle(name: String, style: ReadingStyle, theme: ThemeMode?) {
+        val list = customStyles.first() + NamedStyle("c-" + java.util.UUID.randomUUID(), name, style, theme)
+        put(KEY_CUSTOM_STYLES, NamedStyle.listToJson(list))
+    }
+
+    suspend fun deleteCustomStyle(id: String) {
+        put(KEY_CUSTOM_STYLES, NamedStyle.listToJson(customStyles.first().filterNot { it.id == id }))
+    }
+
+    suspend fun setEpubPageTurn(turn: PageTurn) = put(KEY_EPUB_TURN, turn.name)
+    suspend fun setPdfPageTurn(turn: PageTurn) = put(KEY_PDF_TURN, turn.name)
+    suspend fun setTwoPagesLandscape(on: Boolean) = putBool(KEY_TWO_PAGES, on)
+    suspend fun setVolumeKeys(on: Boolean) = putBool(KEY_VOLUME_KEYS, on)
+    suspend fun setAutoOpenLast(on: Boolean) = putBool(KEY_AUTO_OPEN, on)
 
     /** Kullanıcının etkinleştirdiği eklentiler: "paket:imzaSHA256". */
     val trustedPlugins: Flow<Set<String>> = context.dataStore.data
@@ -73,14 +119,17 @@ class SettingsRepository(private val context: Context) {
     suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
     suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
-    suspend fun setReadingFont(font: ReadingFont) = put(KEY_FONT, font.name)
-    suspend fun setEpubFontSize(size: Double) {
-        context.dataStore.edit { it[KEY_FONT_SIZE] = size.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE) }
-    }
 
     private suspend fun put(key: Preferences.Key<String>, value: String) {
         context.dataStore.edit { it[key] = value }
     }
+
+    private suspend fun putBool(key: Preferences.Key<Boolean>, value: Boolean) {
+        context.dataStore.edit { it[key] = value }
+    }
+
+    private fun boolPref(key: Preferences.Key<Boolean>, default: Boolean): Flow<Boolean> =
+        context.dataStore.data.map { it[key] ?: default }.distinctUntilChanged()
 
     private inline fun <reified E : Enum<E>> enumPref(key: Preferences.Key<String>, default: E): Flow<E> =
         context.dataStore.data
@@ -88,9 +137,6 @@ class SettingsRepository(private val context: Context) {
             .distinctUntilChanged()
 
     companion object {
-        const val MIN_FONT_SIZE = 0.7
-        const val MAX_FONT_SIZE = 2.5
-
         private val KEY_THEME = stringPreferencesKey("theme_mode")
         private val KEY_SORT = stringPreferencesKey("library_sort")
         private val KEY_VIEW = stringPreferencesKey("library_view")
@@ -99,6 +145,14 @@ class SettingsRepository(private val context: Context) {
         private val KEY_SYNC_FOLDER = stringPreferencesKey("sync_folder")
         private val KEY_LAST_SYNC = longPreferencesKey("last_sync_at")
         private val KEY_DEVICE_ID = stringPreferencesKey("device_id")
+        // Eski sürümden; yalnızca aktarım için okunur.
         private val KEY_FONT_SIZE = doublePreferencesKey("epub_font_size")
+        private val KEY_STYLE = stringPreferencesKey("reading_style")
+        private val KEY_CUSTOM_STYLES = stringPreferencesKey("custom_styles")
+        private val KEY_EPUB_TURN = stringPreferencesKey("epub_page_turn")
+        private val KEY_PDF_TURN = stringPreferencesKey("pdf_page_turn")
+        private val KEY_TWO_PAGES = booleanPreferencesKey("two_pages_landscape")
+        private val KEY_VOLUME_KEYS = booleanPreferencesKey("volume_keys")
+        private val KEY_AUTO_OPEN = booleanPreferencesKey("auto_open_last")
     }
 }

@@ -100,7 +100,7 @@ fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Un
                         }
                         is SyncStatus.Done -> Text(
                             if (s.devices == 0) "Klasörde başka cihaz dosyası yok. Diğer cihazda da aynı klasörü seçin."
-                            else "${s.devices} cihazdan ${s.positions} konum ve ${s.words} kelime alındı.",
+                            else "${s.devices} cihazdan ${s.positions} konum, ${s.words} kelime/yer imi/not alındı.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )

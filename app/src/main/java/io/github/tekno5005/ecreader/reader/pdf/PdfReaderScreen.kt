@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.WordSheet
@@ -333,13 +334,7 @@ private fun PdfPages(
         )
 
         if (showSettings) {
-            ReaderSettingsSheet(
-                themeMode = themeMode,
-                onThemeChange = { scope.launch { settings.setThemeMode(it) } },
-                fontSize = null,
-                onFontSizeChange = {},
-                onDismiss = { showSettings = false },
-            )
+            ReaderSettingsSheet(settings = settings, kind = ReaderKind.PDF, onDismiss = { showSettings = false })
         }
         wordContext?.let { ctx ->
             WordSheet(

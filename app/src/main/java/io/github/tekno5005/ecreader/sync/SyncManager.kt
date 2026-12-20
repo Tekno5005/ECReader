@@ -12,6 +12,7 @@ import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.room.withTransaction
+import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
 import io.github.tekno5005.ecreader.data.VocabularyEntity
@@ -47,8 +48,8 @@ sealed interface SyncStatus {
  * okur. Böylece aynı dosyaya iki cihazın yazdığı çakışmalar oluşmaz. Birleştirmede
  * kayıt başına en son değişiklik kazanır.
  *
- * Eşitlenen: okuma konumları ve ilerleme (parmak izine göre), kelime defteri (silmeler
- * dahil), kitapların son açılma zamanı. Kitap dosyalarının kendisi eşitlenmez.
+ * Eşitlenen: okuma konumları ve ilerleme (parmak izine göre), kelime defteri, yer imleri ve
+ * notlar (silmeler dahil), kitapların son açılma zamanı. Kitap dosyalarının kendisi eşitlenmez.
  */
 class SyncManager(
     private val context: Context,
@@ -197,6 +198,12 @@ class SyncManager(
                     .put("bookTitle", it.bookTitle).put("location", it.location)
                     .put("createdAt", it.createdAt).put("updatedAt", it.updatedAt).put("deleted", it.deleted)
             }))
+            .put("annotations", JSONArray(db.annotationDao().allForSync().filterNot { it.bookKey.startsWith("uri:") }.map {
+                JSONObject().put("uid", it.uid).put("bookKey", it.bookKey).put("kind", it.kind)
+                    .put("locator", it.locator).put("progress", it.progress.toDouble()).put("label", it.label)
+                    .put("quote", it.quote).put("note", it.note)
+                    .put("createdAt", it.createdAt).put("updatedAt", it.updatedAt).put("deleted", it.deleted)
+            }))
             .put("books", JSONArray(dao.openedByFingerprint().map {
                 JSONObject().put("fingerprint", it.fingerprint).put("lastOpenedAt", it.lastOpenedAt)
             }))
@@ -244,6 +251,29 @@ class SyncManager(
                         bookId = local?.bookId,
                         bookTitle = o.optStr("bookTitle"),
                         location = o.optStr("location"),
+                        createdAt = o.optLong("createdAt", updatedAt),
+                        updatedAt = updatedAt,
+                        deleted = o.optBoolean("deleted", false),
+                    ),
+                )
+                words++
+            }
+            json.optJSONArray("annotations")?.forEachObject { o ->
+                val uid = o.getString("uid")
+                val updatedAt = o.getLong("updatedAt")
+                val local = db.annotationDao().byUid(uid)
+                if (local != null && local.updatedAt >= updatedAt) return@forEachObject
+                db.annotationDao().insert(
+                    AnnotationEntity(
+                        id = local?.id ?: 0,
+                        uid = uid,
+                        bookKey = o.getString("bookKey"),
+                        kind = o.optInt("kind", 0),
+                        locator = o.getString("locator"),
+                        progress = o.optDouble("progress", 0.0).toFloat(),
+                        label = o.optStr("label"),
+                        quote = o.optStr("quote"),
+                        note = o.optStr("note"),
                         createdAt = o.optLong("createdAt", updatedAt),
                         updatedAt = updatedAt,
                         deleted = o.optBoolean("deleted", false),

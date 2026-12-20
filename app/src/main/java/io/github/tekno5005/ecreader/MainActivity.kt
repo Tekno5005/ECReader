@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
+import io.github.tekno5005.ecreader.reader.VolumeKeys
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
 
@@ -22,6 +24,9 @@ import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
  * ve 4. aşamada Compose içine gömülecek.
  */
 class MainActivity : FragmentActivity() {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        VolumeKeys.dispatch(event) || super.dispatchKeyEvent(event)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         // Kayıtlı durum bilerek verilmiyor: Readium'in EpubNavigatorFragment'ı yalnızca kendi

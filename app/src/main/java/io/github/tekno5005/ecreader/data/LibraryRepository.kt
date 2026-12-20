@@ -75,6 +75,8 @@ class LibraryRepository(
         }
     }
 
+    suspend fun lastOpenedBookId(): Long? = withContext(Dispatchers.IO) { dao.lastOpenedBookId() }
+
     suspend fun markOpened(bookId: Long) = withContext(Dispatchers.IO) {
         dao.markOpened(bookId, System.currentTimeMillis())
     }
@@ -200,7 +202,9 @@ class LibraryRepository(
     }
 
     /** Kitabın konum anahtarı; parmak izi henüz yoksa şimdi hesaplanır (64 KB okuma). */
-    private suspend fun positionKey(book: BookEntity): String {
+    suspend fun positionKey(book: BookEntity): String = withContext(Dispatchers.IO) { computeKey(book) }
+
+    private suspend fun computeKey(book: BookEntity): String {
         val existing = book.fingerprint?.takeIf { it.isNotEmpty() }
         if (existing != null) return existing
         val computed = if (book.fingerprint == null) {
@@ -213,12 +217,12 @@ class LibraryRepository(
     }
 
     suspend fun loadPosition(book: BookEntity): String? = withContext(Dispatchers.IO) {
-        dao.position(positionKey(book))?.locator
+        dao.position(computeKey(book))?.locator
     }
 
     suspend fun savePosition(book: BookEntity, locator: String, progress: Float) = withContext(Dispatchers.IO) {
         val clamped = progress.coerceIn(0f, 1f)
-        val key = positionKey(book)
+        val key = computeKey(book)
         db.withTransaction {
             dao.upsertPosition(
                 ReadingPositionEntity(

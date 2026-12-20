@@ -33,6 +33,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,13 +67,23 @@ import androidx.fragment.compose.AndroidFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.data.AnnotationEntity
+import io.github.tekno5005.ecreader.data.AnnotationKind
+import io.github.tekno5005.ecreader.data.AnnotationRepository
+import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.reader.AnnotationsSheet
+import io.github.tekno5005.ecreader.reader.NoteDialog
+import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
+import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.WordSheet
-import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.ReadingFont
+import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
@@ -79,6 +93,8 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubDefaults
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -86,13 +102,16 @@ import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.epub.css.FontStyle
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.ColumnCount
 import org.readium.r2.navigator.preferences.FontFamily
+import org.readium.r2.navigator.preferences.TextAlign as ReadiumTextAlign
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.util.AbsoluteUrl
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -101,6 +120,7 @@ fun EpubReaderScreen(
     bookId: Long,
     settings: SettingsRepository,
     words: WordService,
+    annotations: AnnotationRepository,
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -114,24 +134,44 @@ fun EpubReaderScreen(
                 Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
                 TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
             }
-            is EpubUiState.Ready -> EpubContent(s, vm, bookId, settings, words, onBack)
+            is EpubUiState.Ready -> EpubContent(s, vm, bookId, settings, words, annotations, onBack)
         }
     }
 }
 
+/**
+ * Uygulama ayarlarını Readium tercihlerine çevirir. Satır aralığı, hizalama, tireleme ve
+ * kalınlık yayıncı stilleri kapalıyken uygulanır; hepsi özgünse yayıncı stilleri korunur.
+ */
 @OptIn(ExperimentalReadiumApi::class)
-private fun epubPreferences(pageTheme: ThemeMode, fontSize: Double, font: ReadingFont) = EpubPreferences(
-    theme = when (pageTheme) {
-        ThemeMode.NIGHT -> Theme.DARK
-        ThemeMode.SEPIA -> Theme.SEPIA
-        else -> Theme.LIGHT
-    },
-    fontSize = fontSize,
-    fontFamily = if (font == ReadingFont.LITERATA) LiterataFamily else null,
-)
-
-/** assets/fonts içindeki Literata (SIL OFL 1.1). */
-private val LiterataFamily = FontFamily("Literata")
+private fun epubPreferences(pageTheme: ThemeMode, style: ReadingStyle, turn: PageTurn, twoPages: Boolean): EpubPreferences {
+    val custom = style.lineHeight != null || style.align != TextAlignment.ORIGINAL || style.hyphens ||
+        abs(style.fontWeight - 1.0) > 0.01
+    return EpubPreferences(
+        theme = when (pageTheme) {
+            ThemeMode.NIGHT -> Theme.DARK
+            ThemeMode.SEPIA -> Theme.SEPIA
+            else -> Theme.LIGHT
+        },
+        fontSize = style.fontSize,
+        fontFamily = style.font.css?.let(::FontFamily),
+        fontWeight = if (custom) style.fontWeight else null,
+        lineHeight = style.lineHeight,
+        textAlign = when (style.align) {
+            TextAlignment.ORIGINAL -> null
+            TextAlignment.JUSTIFY -> ReadiumTextAlign.JUSTIFY
+            TextAlignment.LEFT -> ReadiumTextAlign.LEFT
+            TextAlignment.CENTER -> ReadiumTextAlign.CENTER
+            TextAlignment.RIGHT -> ReadiumTextAlign.RIGHT
+        },
+        hyphens = if (custom) style.hyphens else null,
+        publisherStyles = !custom,
+        pageMargins = if (style.margins) 1.4 else 0.4,
+        scroll = turn == PageTurn.VERTICAL,
+        // AUTO: geniş ekranda (yatay telefon, açık katlanabilir) iki sütun.
+        columnCount = if (twoPages) ColumnCount.AUTO else ColumnCount.ONE,
+    )
+}
 
 @OptIn(ExperimentalReadiumApi::class, FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -141,22 +181,29 @@ private fun EpubContent(
     bookId: Long,
     settings: SettingsRepository,
     words: WordService,
+    annotations: AnnotationRepository,
     onBack: () -> Unit,
 ) {
     val activity = LocalActivity.current as FragmentActivity
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pageTheme = LocalPageTheme.current
-    val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-    val fontSize by settings.epubFontSize.collectAsStateWithLifecycle(initialValue = 1.0)
-    val readingFont by settings.readingFont.collectAsStateWithLifecycle(initialValue = ReadingFont.LITERATA)
+    val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
+    val pageTurn by settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = PageTurn.HORIZONTAL)
+    val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
+    val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
+    val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var navigator by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var locator by remember { mutableStateOf(ready.initialLocator) }
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
     var showToc by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showMarks by remember { mutableStateOf(false) }
     var wordContext by remember { mutableStateOf<WordContext?>(null) }
+    // Yeni not (seçilen metin + konum) ya da düzenlenen not.
+    var newNote by remember { mutableStateOf<Pair<String?, Locator>?>(null) }
+    var editNote by remember { mutableStateOf<AnnotationEntity?>(null) }
     // Uzun basınca çıkan seçim menüsünden gelen istekler.
     val selectionRequests = remember { MutableSharedFlow<SelectionRequest>(extraBufferCapacity = 4) }
 
@@ -172,20 +219,25 @@ private fun EpubContent(
                 ),
             ).createFragmentFactory(
                 initialLocator = ready.initialLocator,
-                initialPreferences = epubPreferences(pageTheme, fontSize, readingFont),
+                initialPreferences = epubPreferences(pageTheme, style, pageTurn, twoPages),
                 configuration = EpubNavigatorFragment.Configuration {
                     servedAssets = servedAssets + "fonts/.*"
                     selectionActionModeCallback = WordSelectionCallback { selectionRequests.tryEmit(it) }
-                    addFontFamilyDeclaration(LiterataFamily) {
-                        addFontFace {
-                            addSource("fonts/Literata-Variable.ttf")
-                            setFontStyle(FontStyle.NORMAL)
-                            setFontWeight(200..900)
-                        }
-                        addFontFace {
-                            addSource("fonts/Literata-Italic-Variable.ttf")
-                            setFontStyle(FontStyle.ITALIC)
-                            setFontWeight(200..900)
+                    // Uygulamayla gelen yazı tipleri (SIL OFL 1.1).
+                    ReadingFont.entries.filter { it.regular != null }.forEach { font ->
+                        addFontFamilyDeclaration(FontFamily(font.css!!)) {
+                            addFontFace {
+                                addSource(font.regular!!)
+                                setFontStyle(FontStyle.NORMAL)
+                                setFontWeight(200..900)
+                            }
+                            font.italic?.let { italic ->
+                                addFontFace {
+                                    addSource(italic)
+                                    setFontStyle(FontStyle.ITALIC)
+                                    setFontWeight(200..900)
+                                }
+                            }
                         }
                     }
                 },
@@ -226,6 +278,10 @@ private fun EpubContent(
         }
     }
 
+    VolumeKeyPaging(enabled = volumeKeys && navigator != null) { forward ->
+        navigator?.let { if (forward) it.goForward(animated = true) else it.goBackward(animated = true) }
+    }
+
     LaunchedEffect(navigator) {
         val nav = navigator ?: return@LaunchedEffect
         launch { nav.currentLocator.collect { locator = it } }
@@ -235,8 +291,17 @@ private fun EpubContent(
         navigator?.currentLocator?.value?.let(vm::savePosition)
     }
 
-    LaunchedEffect(navigator, pageTheme, fontSize, readingFont) {
-        navigator?.submitPreferences(epubPreferences(pageTheme, fontSize, readingFont))
+    LaunchedEffect(navigator, pageTheme, style, pageTurn, twoPages) {
+        navigator?.submitPreferences(epubPreferences(pageTheme, style, pageTurn, twoPages))
+    }
+
+    // Notlar metinde vurgulanır.
+    LaunchedEffect(navigator, marks) {
+        val nav = navigator ?: return@LaunchedEffect
+        val decorations = marks.filter { it.kind == AnnotationKind.NOTE }.mapNotNull { a ->
+            parseLocator(a.locator)?.let { Decoration(id = a.uid, locator = it, style = Decoration.Style.Highlight(tint = NOTE_TINT)) }
+        }
+        nav.applyDecorations(decorations, "notes")
     }
 
     // Seçili metni oku, sonra seçimi kapat (önce kapatılırsa seçim kaybolur).
@@ -248,12 +313,16 @@ private fun EpubContent(
             nav.clearSelection()
             val text = selection?.locator?.text ?: return@collect
             val highlight = text.highlight.orEmpty()
+            if (request.action == WordAction.NOTE) {
+                newNote = highlight.trim().take(600) to selection.locator
+                return@collect
+            }
             val word = TextTools.cleanWord(highlight)
             if (word.isEmpty()) return@collect
             val ctx = WordContext(
                 word = word,
                 sentence = TextTools.sentenceAround(text.before.orEmpty(), highlight, text.after.orEmpty()),
-                location = selection?.locator?.title ?: locator?.title,
+                location = selection.locator.title ?: locator?.title,
             )
             when (request.action) {
                 WordAction.TRANSLATE -> wordContext = ctx
@@ -262,17 +331,37 @@ private fun EpubContent(
                     val msg = if (added) "\u201c$word\u201d sözlüğe eklendi" else "\u201c$word\u201d zaten sözlükte"
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
+                WordAction.NOTE -> Unit
             }
         }
     }
+
+    val currentProgress = locator?.locations?.totalProgression ?: 0.0
+    val bookmarksHere = marks.filter { it.kind == AnnotationKind.BOOKMARK && abs(it.progress - currentProgress) < BOOKMARK_TOLERANCE }
 
     EpubChrome(
         visible = chromeVisible,
         title = ready.title,
         locator = locator,
+        bookmarked = bookmarksHere.isNotEmpty(),
         onBack = onBack,
         onToc = { showToc = true },
         onSettings = { showSettings = true },
+        onMarks = { showMarks = true },
+        onToggleBookmark = {
+            val loc = locator ?: return@EpubChrome
+            scope.launch {
+                if (bookmarksHere.isNotEmpty()) {
+                    bookmarksHere.forEach { annotations.delete(it) }
+                } else {
+                    annotations.add(
+                        bookId, AnnotationKind.BOOKMARK, loc.toJSON().toString(), currentProgress.toFloat(),
+                        label = loc.title ?: "%${(currentProgress * 100).roundToInt()}",
+                    )
+                }
+            }
+        },
+        onAddNote = { locator?.let { newNote = null to it } },
     )
 
     if (showToc) {
@@ -287,14 +376,46 @@ private fun EpubContent(
         )
     }
     if (showSettings) {
-        ReaderSettingsSheet(
-            themeMode = themeMode,
-            onThemeChange = { scope.launch { settings.setThemeMode(it) } },
-            fontSize = fontSize,
-            onFontSizeChange = { scope.launch { settings.setEpubFontSize(it) } },
-            onDismiss = { showSettings = false },
-            readingFont = readingFont,
-            onReadingFontChange = { scope.launch { settings.setReadingFont(it) } },
+        ReaderSettingsSheet(settings = settings, kind = ReaderKind.EPUB, onDismiss = { showSettings = false })
+    }
+    if (showMarks) {
+        AnnotationsSheet(
+            items = marks,
+            onOpen = { a ->
+                showMarks = false
+                parseLocator(a.locator)?.let { navigator?.go(it) }
+            },
+            onDelete = { a -> scope.launch { annotations.delete(a) } },
+            onEditNote = { a -> editNote = a },
+            onDismiss = { showMarks = false },
+        )
+    }
+    newNote?.let { (quote, loc) ->
+        NoteDialog(
+            quote = quote,
+            initial = "",
+            onSave = { note ->
+                scope.launch {
+                    val p = loc.locations.totalProgression ?: currentProgress
+                    annotations.add(
+                        bookId, AnnotationKind.NOTE, loc.toJSON().toString(), p.toFloat(),
+                        label = loc.title ?: locator?.title, quote = quote, note = note,
+                    )
+                }
+                newNote = null
+            },
+            onDismiss = { newNote = null },
+        )
+    }
+    editNote?.let { a ->
+        NoteDialog(
+            quote = a.quote,
+            initial = a.note.orEmpty(),
+            onSave = { note ->
+                scope.launch { annotations.editNote(a, note) }
+                editNote = null
+            },
+            onDismiss = { editNote = null },
         )
     }
     wordContext?.let { ctx ->
@@ -308,7 +429,15 @@ private fun EpubContent(
     }
 }
 
-private enum class WordAction { TRANSLATE, ADD }
+private const val NOTE_TINT = 0xFFFFD54F.toInt()
+
+/** Aynı yer sayılan ilerleme farkı (~bir sayfanın küçük bir kısmı). */
+private const val BOOKMARK_TOLERANCE = 0.002
+
+private fun parseLocator(json: String): Locator? =
+    runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull()
+
+private enum class WordAction { TRANSLATE, ADD, NOTE }
 
 private class SelectionRequest(val action: WordAction, val mode: ActionMode)
 
@@ -320,6 +449,7 @@ private class WordSelectionCallback(private val onRequest: (SelectionRequest) ->
     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
         menu.add(Menu.NONE, ID_TRANSLATE, 0, "Çevir")
         menu.add(Menu.NONE, ID_ADD, 1, "Sözlüğe ekle")
+        menu.add(Menu.NONE, ID_NOTE, 2, "Not al")
         return true
     }
 
@@ -329,6 +459,7 @@ private class WordSelectionCallback(private val onRequest: (SelectionRequest) ->
         val action = when (item.itemId) {
             ID_TRANSLATE -> WordAction.TRANSLATE
             ID_ADD -> WordAction.ADD
+            ID_NOTE -> WordAction.NOTE
             else -> return false
         }
         onRequest(SelectionRequest(action, mode))
@@ -340,6 +471,7 @@ private class WordSelectionCallback(private val onRequest: (SelectionRequest) ->
     private companion object {
         const val ID_TRANSLATE = 1
         const val ID_ADD = 2
+        const val ID_NOTE = 3
     }
 }
 
@@ -348,9 +480,13 @@ private fun EpubChrome(
     visible: Boolean,
     title: String,
     locator: Locator?,
+    bookmarked: Boolean,
     onBack: () -> Unit,
     onToc: () -> Unit,
     onSettings: () -> Unit,
+    onMarks: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onAddNote: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -374,6 +510,18 @@ private fun EpubChrome(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    IconButton(onClick = onToggleBookmark) {
+                        Icon(
+                            if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                            contentDescription = if (bookmarked) "Yer imini kaldır" else "Yer imi ekle",
+                        )
+                    }
+                    IconButton(onClick = onAddNote) {
+                        Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Not ekle")
+                    }
+                    IconButton(onClick = onMarks) {
+                        Icon(Icons.Filled.CollectionsBookmark, contentDescription = "Yer imleri ve notlar")
+                    }
                     IconButton(onClick = onToc) {
                         Icon(Icons.AutoMirrored.Filled.List, contentDescription = "İçindekiler")
                     }

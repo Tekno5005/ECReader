@@ -358,10 +358,16 @@ fun PluginChapterScreen(
         }
     }
 
-    val fontSize by settings.epubFontSize.collectAsStateWithLifecycle(initialValue = 1.0)
-    val readingFont by settings.readingFont.collectAsStateWithLifecycle(initialValue = ReadingFont.LITERATA)
+    val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = io.github.tekno5005.ecreader.settings.ReadingStyle())
+    val fontSize = style.fontSize
     val assets = LocalContext.current.assets
-    val literata = remember(assets) { FontFamily(Font("fonts/Literata-Variable.ttf", assets)) }
+    val family = remember(assets, style.font) {
+        style.font.regular?.let { FontFamily(Font(it, assets)) } ?: when (style.font) {
+            ReadingFont.SANS -> FontFamily.SansSerif
+            ReadingFont.MONO, ReadingFont.DUOSPACE -> FontFamily.Monospace
+            else -> FontFamily.Serif
+        }
+    }
     val (bg, fg) = when (LocalPageTheme.current) {
         ThemeMode.NIGHT -> NightBackground to NightOnSurface
         ThemeMode.SEPIA -> SepiaBackground to SepiaOnSurface
@@ -405,8 +411,8 @@ fun PluginChapterScreen(
                             paragraph,
                             color = fg,
                             fontSize = (18 * fontSize).sp,
-                            lineHeight = (18 * fontSize * 1.5).sp,
-                            fontFamily = if (readingFont == ReadingFont.LITERATA) literata else FontFamily.Serif,
+                            lineHeight = (18 * fontSize * (style.lineHeight ?: 1.5)).sp,
+                            fontFamily = family,
                             onTextLayout = { layout = it },
                             modifier = Modifier.pointerInputLongPress(paragraph) { pos ->
                                 val l = layout ?: return@pointerInputLongPress

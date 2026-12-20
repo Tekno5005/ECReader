@@ -65,6 +65,9 @@ interface LibraryDao {
     @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id")
     suspend fun markOpened(id: Long, at: Long)
 
+    @Query("SELECT id FROM books WHERE lastOpenedAt IS NOT NULL ORDER BY lastOpenedAt DESC LIMIT 1")
+    suspend fun lastOpenedBookId(): Long?
+
     // --- Arka plan zenginleştirme ---
 
     /** PDF kapakları PdfRenderer ile; EPUB kapakları ayrı sorguda Readium ile. */

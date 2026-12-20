@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader
 
 import android.content.Context
+import io.github.tekno5005.ecreader.data.AnnotationRepository
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
@@ -49,6 +50,8 @@ class AppContainer(context: Context) {
     val words: WordService by lazy {
         WordService(OfflineDictionary(appContext), database.vocabularyDao())
     }
+
+    val annotations: AnnotationRepository by lazy { AnnotationRepository(library, database.annotationDao()) }
 
     val plugins: PluginRepository by lazy { PluginRepository(appContext, settings) }
 
