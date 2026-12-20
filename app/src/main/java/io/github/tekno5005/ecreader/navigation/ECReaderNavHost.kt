@@ -37,6 +37,7 @@ fun ECReaderNavHost(container: AppContainer) {
         ) { entry ->
             ReaderScreen(
                 bookId = entry.arguments?.getLong("bookId") ?: -1L,
+                container = container,
                 onBack = { nav.popBackStack() },
             )
         }

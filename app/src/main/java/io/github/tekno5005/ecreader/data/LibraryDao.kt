@@ -9,6 +9,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -78,4 +79,15 @@ interface LibraryDao {
 
     @Query("UPDATE books SET fingerprint = :fingerprint WHERE id = :id")
     suspend fun setFingerprint(id: Long, fingerprint: String)
+
+    // --- Okuma konumu ---
+
+    @Query("SELECT * FROM reading_positions WHERE `key` = :key")
+    suspend fun position(key: String): ReadingPositionEntity?
+
+    @Upsert
+    suspend fun upsertPosition(position: ReadingPositionEntity)
+
+    @Query("UPDATE books SET progress = :progress WHERE id = :id")
+    suspend fun setProgress(id: Long, progress: Float)
 }

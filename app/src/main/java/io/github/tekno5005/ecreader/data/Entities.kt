@@ -78,3 +78,19 @@ data class FingerprintTodo(
     val documentUri: String,
     val sizeBytes: Long,
 )
+
+/**
+ * Okuma konumu. Anahtar, kitabın parmak izi: dosya taşınsa veya klasör yeniden
+ * eklense de konum korunur. Parmak izi hesaplanamazsa "uri:<documentUri>".
+ *
+ * locator biçimi formata göre değişir:
+ *  - PDF:  "pdf:<sayfa>:<sayfa içi oran 0..1>"
+ *  - EPUB: Readium Locator JSON'u (4. aşama)
+ */
+@Entity(tableName = "reading_positions")
+data class ReadingPositionEntity(
+    @PrimaryKey val key: String,
+    val locator: String,
+    val progress: Float,
+    val updatedAt: Long,
+)

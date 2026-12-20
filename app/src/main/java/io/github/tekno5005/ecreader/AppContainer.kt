@@ -18,7 +18,7 @@ import kotlinx.coroutines.SupervisorJob
  * Elle yazılmış basit bağımlılık kabı. Uygulama ömrü boyunca tek örnek.
  */
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     /** Ekranlardan bağımsız arka plan işleri (kapak üretimi vb.). */
     val appScope = CoroutineScope(SupervisorJob())

@@ -7,17 +7,60 @@ package io.github.tekno5005.ecreader.reader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.BookFormat
+import io.github.tekno5005.ecreader.reader.pdf.PdfReaderScreen
+import io.github.tekno5005.ecreader.reader.pdf.PdfReaderViewModel
 
-/** Yer tutucu: 3. aşamada PDF, 4. aşamada EPUB okuyucuya yönlendirecek. */
+private sealed interface Lookup {
+    data object Loading : Lookup
+    data object Missing : Lookup
+    data class Found(val book: BookEntity) : Lookup
+}
+
+/** Kitabın biçimine göre doğru okuyucuyu açar. */
 @Composable
-fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
+fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Okuyucu (kitap #$bookId)")
+    val lookup by produceState<Lookup>(Lookup.Loading, bookId) {
+        value = container.library.book(bookId)?.let { Lookup.Found(it) } ?: Lookup.Missing
+    }
+    when (val l = lookup) {
+        Lookup.Loading -> Box(Modifier.fillMaxSize()) {
+            CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
+        Lookup.Missing -> Message("Kitap bulunamadı.", onBack)
+        is Lookup.Found -> when (l.book.format) {
+            BookFormat.PDF -> PdfReaderScreen(
+                vm = viewModel(key = "pdf-$bookId", factory = PdfReaderViewModel.factory(bookId, container)),
+                onBack = onBack,
+            )
+            BookFormat.EPUB -> Message("EPUB okuyucu bir sonraki aşamada (Readium) eklenecek.", onBack)
+        }
+    }
+}
+
+@Composable
+private fun Message(text: String, onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text, textAlign = TextAlign.Center)
+            TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
+        }
     }
 }

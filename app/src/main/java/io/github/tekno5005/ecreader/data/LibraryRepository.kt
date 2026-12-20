@@ -177,6 +177,39 @@ class LibraryRepository(
         }
     }
 
+    /** Kitabın konum anahtarı; parmak izi henüz yoksa şimdi hesaplanır (64 KB okuma). */
+    private suspend fun positionKey(book: BookEntity): String {
+        val existing = book.fingerprint?.takeIf { it.isNotEmpty() }
+        if (existing != null) return existing
+        val computed = if (book.fingerprint == null) {
+            Fingerprint.of(resolver, Uri.parse(book.documentUri), book.sizeBytes)
+                ?.also { dao.setFingerprint(book.id, it) }
+        } else {
+            null
+        }
+        return computed ?: ("uri:" + book.documentUri)
+    }
+
+    suspend fun loadPosition(book: BookEntity): String? = withContext(Dispatchers.IO) {
+        dao.position(positionKey(book))?.locator
+    }
+
+    suspend fun savePosition(book: BookEntity, locator: String, progress: Float) = withContext(Dispatchers.IO) {
+        val clamped = progress.coerceIn(0f, 1f)
+        val key = positionKey(book)
+        db.withTransaction {
+            dao.upsertPosition(
+                ReadingPositionEntity(
+                    key = key,
+                    locator = locator,
+                    progress = clamped,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+            dao.setProgress(book.id, clamped)
+        }
+    }
+
     private fun titleFromFileName(name: String): String =
         name.substringBeforeLast('.').replace('_', ' ').trim().ifEmpty { name }
 }
