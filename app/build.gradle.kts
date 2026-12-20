@@ -64,6 +64,9 @@ dependencies {
 
     implementation(libs.coil.compose)
 
+    // Kaynak eklentisi sözleşmesi (ayrı APK eklentilerle ContentProvider üzerinden konuşulur).
+    implementation(project(":plugin-api"))
+
     // EPUB: Readium Kotlin Toolkit (BSD-3). LCP ve OPDS modülleri bilerek alınmadı.
     implementation(libs.readium.shared)
     implementation(libs.readium.streamer)

@@ -1,0 +1,150 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.plugins
+
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.RemoteException
+import android.util.LruCache
+import androidx.core.content.pm.PackageInfoCompat
+import io.github.tekno5005.ecreader.plugin.api.ChapterContent
+import io.github.tekno5005.ecreader.plugin.api.NovelDetails
+import io.github.tekno5005.ecreader.plugin.api.PluginContract
+import io.github.tekno5005.ecreader.plugin.api.PluginInfo
+import io.github.tekno5005.ecreader.plugin.api.PluginJson
+import io.github.tekno5005.ecreader.plugin.api.SearchPage
+import io.github.tekno5005.ecreader.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
+import java.security.MessageDigest
+
+class PluginException(message: String) : RuntimeException(message)
+
+/** Cihazda kurulu bir eklenti APK'sı. */
+data class InstalledPlugin(
+    val packageName: String,
+    val authority: String,
+    val label: String,
+    val versionName: String?,
+    val apiVersion: Int,
+    /** İmza sertifikasının SHA-256'sı (onaltılık). Güncellemede imza değişirse eklenti devre dışı kalır. */
+    val certSha256: String,
+) {
+    val trustKey: String get() = "$packageName:$certSha256"
+    val compatible: Boolean get() = apiVersion == PluginContract.API_VERSION
+}
+
+/**
+ * Eklentileri bulur, kullanıcı onayını (güven) tutar ve çağrıları yapar.
+ *
+ * Eklenti kodu ECReader sürecine yüklenmez: eklenti kendi sürecinde ContentProvider
+ * olarak çalışır, ECReader [ContentResolver] üzerinden çağırır ve yalnızca JSON alır.
+ */
+class PluginRepository(private val context: Context, private val settings: SettingsRepository) {
+
+    val trusted: Flow<Set<String>> = settings.trustedPlugins
+
+    private val novelCache = LruCache<String, NovelDetails>(16)
+
+    suspend fun discover(): List<InstalledPlugin> = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val intent = Intent(PluginContract.ACTION)
+        val infos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentContentProviders(intent, PackageManager.ResolveInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentContentProviders(intent, PackageManager.GET_META_DATA)
+        }
+        infos.mapNotNull { ri ->
+            val p = ri.providerInfo ?: return@mapNotNull null
+            if (!p.exported || p.packageName == context.packageName) return@mapNotNull null
+            val authority = p.authority?.split(';')?.firstOrNull() ?: return@mapNotNull null
+            val meta = p.metaData
+            @Suppress("DEPRECATION")
+            val api = meta?.get(PluginContract.META_API)?.toString()?.toIntOrNull() ?: 0
+            val cert = try {
+                PackageInfoCompat.getSignatures(pm, p.packageName).firstOrNull()?.toByteArray()?.let(::sha256)
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            } ?: return@mapNotNull null
+            val version = try {
+                pm.getPackageInfo(p.packageName, 0).versionName
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+            InstalledPlugin(
+                packageName = p.packageName,
+                authority = authority,
+                label = p.loadLabel(pm).toString(),
+                versionName = version,
+                apiVersion = api,
+                certSha256 = cert,
+            )
+        }.sortedBy { it.label.lowercase() }
+    }
+
+    suspend fun setTrusted(plugin: InstalledPlugin, trusted: Boolean) =
+        settings.setPluginTrusted(plugin.trustKey, trusted)
+
+    /** Yalnızca kurulu, uyumlu ve kullanıcının (aynı imzayla) etkinleştirdiği eklenti. */
+    private suspend fun authorityFor(packageName: String): String {
+        val plugin = discover().firstOrNull { it.packageName == packageName }
+            ?: throw PluginException("Eklenti kurulu değil.")
+        if (!plugin.compatible) throw PluginException("Eklenti bu ECReader sürümüyle uyumlu değil (API ${plugin.apiVersion}).")
+        if (plugin.trustKey !in trusted.first()) throw PluginException("Eklenti etkin değil.")
+        return plugin.authority
+    }
+
+    suspend fun info(pkg: String): PluginInfo = PluginJson.info(call(pkg, PluginContract.METHOD_INFO, null))
+
+    suspend fun search(pkg: String, query: String, page: Int): SearchPage =
+        PluginJson.searchPage(
+            call(pkg, PluginContract.METHOD_SEARCH, query, Bundle().apply { putInt(PluginContract.EXTRA_PAGE, page) }),
+        )
+
+    suspend fun novel(pkg: String, url: String, refresh: Boolean = false): NovelDetails {
+        val key = "$pkg|$url"
+        if (!refresh) novelCache.get(key)?.let { return it }
+        return PluginJson.novel(call(pkg, PluginContract.METHOD_NOVEL, url)).also { novelCache.put(key, it) }
+    }
+
+    suspend fun chapter(pkg: String, url: String): ChapterContent =
+        PluginJson.chapter(call(pkg, PluginContract.METHOD_CHAPTER, url))
+
+    private suspend fun call(pkg: String, method: String, arg: String?, extras: Bundle? = null): JSONObject {
+        val authority = authorityFor(pkg)
+        return withContext(Dispatchers.IO) {
+            // "Unstable" istemci: eklenti çökerse ECReader süreci etkilenmez.
+            val client = context.contentResolver.acquireUnstableContentProviderClient(authority)
+                ?: throw PluginException("Eklentiye bağlanılamadı.")
+            try {
+                val result = client.call(method, arg, extras) ?: throw PluginException("Eklenti boş yanıt verdi.")
+                result.getString(PluginContract.KEY_ERROR)?.let { throw PluginException(it) }
+                JSONObject(result.getString(PluginContract.KEY_JSON) ?: throw PluginException("Eklenti boş yanıt verdi."))
+            } catch (e: RemoteException) {
+                throw PluginException("Eklenti yanıt vermedi.")
+            } catch (e: JSONException) {
+                throw PluginException("Eklentinin yanıtı okunamadı.")
+            } catch (e: RuntimeException) {
+                if (e is PluginException) throw e
+                throw PluginException("Eklenti hatası: ${e.message}")
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}

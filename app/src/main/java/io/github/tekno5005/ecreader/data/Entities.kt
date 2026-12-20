@@ -96,9 +96,14 @@ data class ReadingPositionEntity(
 )
 
 /** Kullanıcının kelime defteri. Kitap silinse de kelime kalır (bookId yabancı anahtar değil). */
-@Entity(tableName = "vocabulary", indices = [Index("normalized")])
+@Entity(
+    tableName = "vocabulary",
+    indices = [Index("normalized"), Index(value = ["uid"], unique = true)],
+)
 data class VocabularyEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Cihazlar arası eşitleme kimliği (UUID). */
+    val uid: String,
     /** Kitapta seçildiği hâli. */
     val word: String,
     val normalized: String,
@@ -111,4 +116,11 @@ data class VocabularyEntity(
     val bookTitle: String?,
     val location: String?,
     val createdAt: Long,
+    /** Son değişiklik; eşitlemede yenisi kazanır. */
+    val updatedAt: Long,
+    /** Silinen kelime eşitleme için işaretli tutulur. */
+    val deleted: Boolean = false,
 )
+
+/** Eşitleme için: parmak izine göre son açılma zamanı. */
+data class OpenedBook(val fingerprint: String, val lastOpenedAt: Long)

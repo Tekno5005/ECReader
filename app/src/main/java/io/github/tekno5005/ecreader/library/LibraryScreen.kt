@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -87,6 +89,8 @@ fun LibraryScreen(
     container: AppContainer,
     onOpenBook: (Long) -> Unit,
     onOpenVocabulary: () -> Unit,
+    onOpenPlugins: () -> Unit,
+    onOpenSync: () -> Unit,
 ) {
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -128,6 +132,8 @@ fun LibraryScreen(
                 onTheme = vm::setTheme,
                 onFolders = { showFolders = true },
                 onVocabulary = onOpenVocabulary,
+                onPlugins = onOpenPlugins,
+                onSync = onOpenSync,
             )
         },
         floatingActionButton = {
@@ -188,6 +194,8 @@ private fun LibraryTopBar(
     onTheme: (ThemeMode) -> Unit,
     onFolders: () -> Unit,
     onVocabulary: () -> Unit,
+    onPlugins: () -> Unit,
+    onSync: () -> Unit,
 ) {
     var sortMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -273,6 +281,22 @@ private fun LibraryTopBar(
                             onClick = {
                                 moreMenu = false
                                 onVocabulary()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Eklentiler") },
+                            leadingIcon = { Icon(Icons.Filled.Extension, contentDescription = null) },
+                            onClick = {
+                                moreMenu = false
+                                onPlugins()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Eşitleme") },
+                            leadingIcon = { Icon(Icons.Filled.Sync, contentDescription = null) },
+                            onClick = {
+                                moreMenu = false
+                                onSync()
                             },
                         )
                         DropdownMenuItem(

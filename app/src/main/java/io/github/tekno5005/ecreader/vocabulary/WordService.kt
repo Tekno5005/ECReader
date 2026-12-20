@@ -11,6 +11,7 @@ import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import kotlinx.coroutines.flow.Flow
+import java.util.UUID
 
 /** Okurken seçilen kelime ve geçtiği yer. */
 data class WordContext(
@@ -38,8 +39,10 @@ class WordService(
         val normalized = TextTools.normalize(word)
         if (dao.count(normalized, ctx.sentence) > 0) return false
         val entry = dictionary.lookup(word)
+        val now = System.currentTimeMillis()
         dao.insert(
             VocabularyEntity(
+                uid = UUID.randomUUID().toString(),
                 word = word,
                 normalized = normalized,
                 headword = entry?.headword,
@@ -48,15 +51,14 @@ class WordService(
                 bookId = bookId,
                 bookTitle = bookTitle,
                 location = ctx.location,
-                createdAt = System.currentTimeMillis(),
+                createdAt = now,
+                updatedAt = now,
             ),
         )
         return true
     }
 
-    suspend fun delete(item: VocabularyEntity) = dao.delete(item.id)
+    suspend fun delete(item: VocabularyEntity) = dao.setDeleted(item.id, true, System.currentTimeMillis())
 
-    suspend fun restore(item: VocabularyEntity) {
-        dao.insert(item)
-    }
+    suspend fun restore(item: VocabularyEntity) = dao.setDeleted(item.id, false, System.currentTimeMillis())
 }

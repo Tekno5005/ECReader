@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
 import io.github.tekno5005.ecreader.settings.ThemeMode
@@ -28,6 +30,18 @@ class MainActivity : FragmentActivity() {
         // uygulama kütüphaneden açılır; okuma konumu zaten veritabanında.
         super.onCreate(null)
         val container = (application as ECReaderApp).container
+
+        // Eşitleme: öne gelince diğer cihazların değişikliklerini al, arka plana geçince
+        // (okuyucular konumu kaydettikten sonra) kendi durumunu yaz. Klasör seçilmediyse işlem yok.
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> container.sync.syncInBackground()
+                    Lifecycle.Event.ON_STOP -> container.sync.syncInBackground(delayMs = 1500)
+                    else -> Unit
+                }
+            },
+        )
 
         setContent {
             val themeMode by container.settings.themeMode

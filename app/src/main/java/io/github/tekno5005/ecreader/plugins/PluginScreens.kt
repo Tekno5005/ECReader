@@ -1,0 +1,460 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.plugins
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.plugin.api.ChapterContent
+import io.github.tekno5005.ecreader.plugin.api.NovelDetails
+import io.github.tekno5005.ecreader.plugin.api.NovelItem
+import io.github.tekno5005.ecreader.reader.WordSheet
+import io.github.tekno5005.ecreader.settings.ReadingFont
+import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
+import io.github.tekno5005.ecreader.ui.theme.NightBackground
+import io.github.tekno5005.ecreader.ui.theme.NightOnSurface
+import io.github.tekno5005.ecreader.ui.theme.SepiaBackground
+import io.github.tekno5005.ecreader.ui.theme.SepiaOnSurface
+import io.github.tekno5005.ecreader.vocabulary.WordContext
+import io.github.tekno5005.ecreader.vocabulary.WordService
+import kotlinx.coroutines.launch
+
+// ---------------------------------------------------------------- Eklenti listesi
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PluginsScreen(repo: PluginRepository, onOpen: (String) -> Unit, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val trusted by repo.trusted.collectAsStateWithLifecycle(initialValue = emptySet())
+    var plugins by remember { mutableStateOf<List<InstalledPlugin>?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var confirm by remember { mutableStateOf<InstalledPlugin?>(null) }
+
+    // Eklenti kurulup geri dönülünce liste yenilensin.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshKey++ }
+    LaunchedEffect(refreshKey) { plugins = repo.discover() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Eklentiler") },
+                navigationIcon = { BackButton(onBack) },
+                actions = {
+                    IconButton(onClick = { refreshKey++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Yenile") }
+                },
+            )
+        },
+    ) { padding ->
+        val list = plugins
+        when {
+            list == null -> Centered(padding) { CircularProgressIndicator() }
+            list.isEmpty() -> Centered(padding) {
+                Text(
+                    "Kurulu eklenti yok.\n\nEklentiler ayrı uygulama (APK) olarak kurulur ve burada " +
+                        "kendiliğinden görünür. Denemek için ECReader ile gelen \"örnek kaynak\" APK'sını kurun.",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                itemsIndexed(list, key = { _, p -> p.packageName }) { _, plugin ->
+                    val enabled = plugin.trustKey in trusted
+                    Card(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = enabled && plugin.compatible) { onOpen(plugin.packageName) },
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(plugin.label, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    plugin.packageName + (plugin.versionName?.let { " · $it" } ?: ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (!plugin.compatible) {
+                                    Text(
+                                        "Uyumsuz (eklenti API ${plugin.apiVersion}, ECReader API 1)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                } else if (enabled) {
+                                    Text("Açmak için dokunun", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            Switch(
+                                checked = enabled,
+                                enabled = plugin.compatible || enabled,
+                                onCheckedChange = { on ->
+                                    if (on) confirm = plugin else scope.launch { repo.setTrusted(plugin, false) }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    confirm?.let { plugin ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Eklenti etkinleştirilsin mi?") },
+            text = {
+                Text(
+                    "${plugin.label} (${plugin.packageName}) ECReader'a içerik sağlayacak. Eklenti kendi " +
+                        "uygulamasında çalışır ve ECReader'daki dosyalarınıza erişemez; yine de yalnızca " +
+                        "güvendiğiniz kaynaklardan eklenti kurun.\n\nİmza (SHA-256): " +
+                        plugin.certSha256.take(16).chunked(4).joinToString(" ") + "…\n" +
+                        "İmza değişirse eklenti otomatik olarak devre dışı kalır.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { repo.setTrusted(plugin, true) }
+                    confirm = null
+                }) { Text("Etkinleştir") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } },
+        )
+    }
+}
+
+// ---------------------------------------------------------------- Kaynak: arama
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> Unit, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var title by remember { mutableStateOf("Kaynak") }
+    var query by rememberSaveable { mutableStateOf("") }
+    val results = remember { mutableStateListOf<NovelItem>() }
+    var page by remember { mutableIntStateOf(0) }
+    var hasNext by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun load(reset: Boolean) {
+        if (loading) return
+        scope.launch {
+            loading = true
+            error = null
+            try {
+                val next = if (reset) 1 else page + 1
+                val r = repo.search(pkg, query, next)
+                if (reset) results.clear()
+                results.addAll(r.items)
+                page = next
+                hasNext = r.hasNextPage
+            } catch (e: PluginException) {
+                error = e.message
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(pkg) {
+        title = try { repo.info(pkg).name } catch (e: PluginException) { title }
+        load(reset = true)
+    }
+
+    Scaffold(topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { BackButton(onBack) }) }) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Ara") },
+                    singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = { load(reset = true) }) { Icon(Icons.Filled.Search, contentDescription = "Ara") }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { load(reset = true) }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            error?.let { msg -> item { ErrorText(msg) } }
+            itemsIndexed(results, key = { i, it -> "$i|${it.url}" }) { _, item ->
+                Card(Modifier.fillMaxWidth().clickable { onOpenNovel(item.url) }) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                        item.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+            }
+            if (!loading && error == null && results.isEmpty() && page > 0) {
+                item { Text("Sonuç yok.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            item {
+                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                    when {
+                        loading -> CircularProgressIndicator()
+                        hasNext -> OutlinedButton(onClick = { load(reset = false) }) { Text("Daha fazla") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Kaynak: kitap ve bölümler
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NovelScreen(repo: PluginRepository, pkg: String, url: String, onOpenChapter: (Int) -> Unit, onBack: () -> Unit) {
+    var novel by remember { mutableStateOf<NovelDetails?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pkg, url, refresh) {
+        error = null
+        try {
+            novel = repo.novel(pkg, url, refresh = refresh > 0)
+        } catch (e: PluginException) {
+            error = e.message
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { BackButton(onBack) },
+                actions = { IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Yenile") } },
+            )
+        },
+    ) { padding ->
+        val n = novel
+        when {
+            error != null -> Centered(padding) { ErrorText(error!!) }
+            n == null -> Centered(padding) { CircularProgressIndicator() }
+            else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(n.title, style = MaterialTheme.typography.headlineSmall)
+                        n.author?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                        n.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        Text("${n.chapters.size} bölüm", style = MaterialTheme.typography.labelLarge)
+                    }
+                    HorizontalDivider()
+                }
+                itemsIndexed(n.chapters) { index, chapter ->
+                    Text(
+                        chapter.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenChapter(index) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Bölüm okuma
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalTextApi::class)
+@Composable
+fun PluginChapterScreen(
+    repo: PluginRepository,
+    settings: SettingsRepository,
+    words: WordService,
+    pkg: String,
+    novelUrl: String,
+    index: Int,
+    onNavigate: (Int) -> Unit,
+    onBack: () -> Unit,
+) {
+    var novel by remember { mutableStateOf<NovelDetails?>(null) }
+    var content by remember { mutableStateOf<ChapterContent?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var wordContext by remember { mutableStateOf<WordContext?>(null) }
+    LaunchedEffect(pkg, novelUrl, index) {
+        content = null
+        error = null
+        try {
+            val n = repo.novel(pkg, novelUrl)
+            novel = n
+            val chapter = n.chapters.getOrNull(index) ?: throw PluginException("Bölüm bulunamadı.")
+            content = repo.chapter(pkg, chapter.url)
+        } catch (e: PluginException) {
+            error = e.message
+        }
+    }
+
+    val fontSize by settings.epubFontSize.collectAsStateWithLifecycle(initialValue = 1.0)
+    val readingFont by settings.readingFont.collectAsStateWithLifecycle(initialValue = ReadingFont.LITERATA)
+    val assets = LocalContext.current.assets
+    val literata = remember(assets) { FontFamily(Font("fonts/Literata-Variable.ttf", assets)) }
+    val (bg, fg) = when (LocalPageTheme.current) {
+        ThemeMode.NIGHT -> NightBackground to NightOnSurface
+        ThemeMode.SEPIA -> SepiaBackground to SepiaOnSurface
+        else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
+    }
+    val count = novel?.chapters?.size ?: 0
+    val listState = rememberLazyListState()
+    LaunchedEffect(index) { listState.scrollToItem(0) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(content?.title ?: novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { BackButton(onBack) },
+                actions = {
+                    IconButton(enabled = index > 0, onClick = { onNavigate(index - 1) }) {
+                        Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Önceki bölüm")
+                    }
+                    IconButton(enabled = index + 1 < count, onClick = { onNavigate(index + 1) }) {
+                        Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Sonraki bölüm")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val c = content
+        Box(Modifier.fillMaxSize().padding(padding).background(bg)) {
+            when {
+                error != null -> Box(Modifier.align(Alignment.Center).padding(32.dp)) { ErrorText(error!!) }
+                c == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                else -> LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    itemsIndexed(c.paragraphs) { _, paragraph ->
+                        // Uzun basılan kelime, metin yerleşiminden bulunur ve sözlük paneli açılır.
+                        var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                        Text(
+                            paragraph,
+                            color = fg,
+                            fontSize = (18 * fontSize).sp,
+                            lineHeight = (18 * fontSize * 1.5).sp,
+                            fontFamily = if (readingFont == ReadingFont.LITERATA) literata else FontFamily.Serif,
+                            onTextLayout = { layout = it },
+                            modifier = Modifier.pointerInputLongPress(paragraph) { pos ->
+                                val l = layout ?: return@pointerInputLongPress
+                                val range: TextRange = l.getWordBoundary(l.getOffsetForPosition(pos))
+                                val word = TextTools.cleanWord(paragraph.substring(range.start, range.end))
+                                if (word.isNotEmpty()) {
+                                    wordContext = WordContext(
+                                        word = word,
+                                        sentence = TextTools.sentenceAt(paragraph, range.start, range.length),
+                                        location = c.title,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            OutlinedButton(enabled = index > 0, onClick = { onNavigate(index - 1) }) { Text("Önceki") }
+                            OutlinedButton(enabled = index + 1 < count, onClick = { onNavigate(index + 1) }) { Text("Sonraki") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    wordContext?.let { ctx ->
+        WordSheet(context = ctx, words = words, bookId = null, bookTitle = novel?.title ?: "", onDismiss = { wordContext = null })
+    }
+}
+
+/** Uzun basma; [key] değişince (başka paragraf) yeniden kurulur. */
+private fun Modifier.pointerInputLongPress(key: Any, onLongPress: (Offset) -> Unit): Modifier =
+    this.then(Modifier.pointerInput(key) { detectTapGestures(onLongPress = onLongPress) })
+
+// ---------------------------------------------------------------- Ortak parçalar
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }
+}
+
+@Composable
+private fun Centered(padding: PaddingValues, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun ErrorText(message: String) {
+    Text(message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+}

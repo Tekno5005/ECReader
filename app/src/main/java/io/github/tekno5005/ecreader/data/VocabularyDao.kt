@@ -13,18 +13,28 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface VocabularyDao {
-    @Query("SELECT * FROM vocabulary ORDER BY createdAt DESC")
+    @Query("SELECT * FROM vocabulary WHERE deleted = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<VocabularyEntity>>
 
-    @Query("SELECT COUNT(*) FROM vocabulary")
+    @Query("SELECT COUNT(*) FROM vocabulary WHERE deleted = 0")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM vocabulary WHERE normalized = :normalized AND sentence = :sentence")
+    @Query("SELECT COUNT(*) FROM vocabulary WHERE deleted = 0 AND normalized = :normalized AND sentence = :sentence")
     suspend fun count(normalized: String, sentence: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: VocabularyEntity): Long
 
-    @Query("DELETE FROM vocabulary WHERE id = :id")
-    suspend fun delete(id: Long)
+    /** Silme işareti; eşitlemeyle diğer cihazlardan da silinir. */
+    @Query("UPDATE vocabulary SET deleted = :deleted, updatedAt = :at WHERE id = :id")
+    suspend fun setDeleted(id: Long, deleted: Boolean, at: Long)
+
+    // --- Eşitleme ---
+
+    /** Silinenler dahil tümü. */
+    @Query("SELECT * FROM vocabulary")
+    suspend fun allForSync(): List<VocabularyEntity>
+
+    @Query("SELECT * FROM vocabulary WHERE uid = :uid")
+    suspend fun byUid(uid: String): VocabularyEntity?
 }

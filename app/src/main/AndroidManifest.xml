@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Android 11+ paket görünürlüğü: yalnızca ECReader eklentilerini bulabilmek için. -->
+    <queries>
+        <intent>
+            <action android:name="io.github.tekno5005.ecreader.SOURCE_PLUGIN" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ECReaderApp"
         android:allowBackup="true"

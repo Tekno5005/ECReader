@@ -97,4 +97,26 @@ interface LibraryDao {
 
     @Query("UPDATE books SET progress = :progress WHERE id = :id")
     suspend fun setProgress(id: Long, progress: Float)
+
+    // --- Eşitleme ---
+
+    /** Cihaza özgü "uri:" anahtarları hariç; parmak izi her cihazda aynıdır. */
+    @Query("SELECT * FROM reading_positions WHERE `key` NOT LIKE 'uri:%'")
+    suspend fun syncablePositions(): List<ReadingPositionEntity>
+
+    @Query(
+        "SELECT fingerprint, MAX(lastOpenedAt) AS lastOpenedAt FROM books " +
+            "WHERE fingerprint IS NOT NULL AND fingerprint != '' AND lastOpenedAt IS NOT NULL GROUP BY fingerprint",
+    )
+    suspend fun openedByFingerprint(): List<OpenedBook>
+
+    @Query("UPDATE books SET lastOpenedAt = :at WHERE fingerprint = :fingerprint AND (lastOpenedAt IS NULL OR lastOpenedAt < :at)")
+    suspend fun raiseLastOpened(fingerprint: String, at: Long)
+
+    /** Kitap ilerlemelerini konum tablosundan yeniler (eşitlemeyle gelen konumlar için). */
+    @Query(
+        "UPDATE books SET progress = (SELECT progress FROM reading_positions WHERE `key` = books.fingerprint) " +
+            "WHERE fingerprint IN (SELECT `key` FROM reading_positions)",
+    )
+    suspend fun refreshProgressFromPositions()
 }

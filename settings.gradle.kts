@@ -14,3 +14,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ECReader"
 include(":app")
+// Eklenti yazarlarının kullanacağı sözleşme ve temel sınıf.
+include(":plugin-api")
+// Altyapıyı denemek için çevrimdışı örnek kaynak eklentisi (ayrı APK).
+include(":sample-plugin")

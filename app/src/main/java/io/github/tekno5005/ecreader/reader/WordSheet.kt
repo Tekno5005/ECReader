@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 fun WordSheet(
     context: WordContext,
     words: WordService,
-    bookId: Long,
+    bookId: Long?,
     bookTitle: String,
     onDismiss: () -> Unit,
 ) {

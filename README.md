@@ -18,6 +18,10 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
 - **Okuma yazı tipi:** EPUB için Literata (SIL OFL) veya kitabın kendi yazı tipi.
+- **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
+  Eklenti kendi sürecinde çalışır, kullanıcı onayıyla etkinleşir; ayrıntılar `plugin-api/README.md`.
+- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve son açılanlar, seçilen bir klasör
+  üzerinden eşitlenir (Syncthing, Nextcloud vb. ile; sunucu veya hesap gerekmez).
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür.
@@ -34,7 +38,14 @@ Tek modül, paketlere bölünmüş:
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
 | `vocabulary` | Kelime defteri ekranı ve servisi |
+| `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
+| `sync` | Klasör tabanlı eşitleme |
 | `settings` | DataStore tercihleri |
+
+## Modüller
+- `app`: ECReader
+- `plugin-api`: eklenti sözleşmesi ve temel sınıf (eklenti yazarları kullanır)
+- `sample-plugin`: çevrimdışı örnek kaynak eklentisi (ayrı APK)
 
 ## Derleme
 Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).
