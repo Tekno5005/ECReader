@@ -54,6 +54,9 @@ class SettingsRepository(private val context: Context) {
     val volumeKeys: Flow<Boolean> = boolPref(KEY_VOLUME_KEYS, true)
     val autoOpenLast: Flow<Boolean> = boolPref(KEY_AUTO_OPEN, false)
 
+    /** Kitap indirme ve otomatik yeni bölüm denetimi mobil ağda çalışmaz. */
+    val downloadWifiOnly: Flow<Boolean> = boolPref(KEY_WIFI_ONLY, true)
+
     val speechSpeed: Flow<Double> = context.dataStore.data.map { it[KEY_SPEECH_SPEED] ?: 1.0 }.distinctUntilChanged()
 
     suspend fun setSpeechSpeed(speed: Double) {
@@ -68,6 +71,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setPdfPageTurn(turn: PageTurn) = put(KEY_PDF_TURN, turn.name)
     suspend fun setTwoPagesLandscape(on: Boolean) = putBool(KEY_TWO_PAGES, on)
     suspend fun setVolumeKeys(on: Boolean) = putBool(KEY_VOLUME_KEYS, on)
+    suspend fun setDownloadWifiOnly(on: Boolean) = putBool(KEY_WIFI_ONLY, on)
     suspend fun setAutoOpenLast(on: Boolean) = putBool(KEY_AUTO_OPEN, on)
 
     /** Kullanıcının etkinleştirdiği eklentiler: "paket:imzaSHA256". */
@@ -148,6 +152,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_TWO_PAGES = booleanPreferencesKey("two_pages_landscape")
         private val KEY_VOLUME_KEYS = booleanPreferencesKey("volume_keys")
         private val KEY_SPEECH_SPEED = doublePreferencesKey("speech_speed")
+        private val KEY_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         private val KEY_AUTO_OPEN = booleanPreferencesKey("auto_open_last")
     }
 }

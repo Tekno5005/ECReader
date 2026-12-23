@@ -19,10 +19,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -43,6 +46,7 @@ data class OfflineState(
 class OfflineBooks(
     private val context: Context,
     private val library: LibraryRepository,
+    val network: OfflineNetwork,
     private val scope: CoroutineScope,
     plugins: () -> PluginRepository,
 ) {
@@ -58,6 +62,10 @@ class OfflineBooks(
     /** Şu an üzerinde çalışılan kitap. */
     private val _working = MutableStateFlow<String?>(null)
     val working: StateFlow<String?> = _working
+
+    /** İş, Wi-Fi gelmesini bekliyor. */
+    private val _waiting = MutableStateFlow(false)
+    val waiting: StateFlow<Boolean> = _waiting
 
     private val work = Mutex()
     private var job: Job? = null
@@ -239,10 +247,11 @@ class OfflineBooks(
     suspend fun background() {
         load()
         checkForUpdates()
-        workAll()
+        workAll(maxWait = 0)
     }
 
     private suspend fun checkForUpdates() {
+        if (!network.allowed.first()) return
         val now = System.currentTimeMillis()
         for (state in _books.value.values) {
             val book = state.book
@@ -263,7 +272,8 @@ class OfflineBooks(
         }
     }
 
-    private suspend fun workAll() = work.withLock {
+    /** @param maxWait Wi-Fi yoksa ne kadar beklenir; arka plan görevinin süresi beklemeyle harcanmaz. */
+    private suspend fun workAll(maxWait: Long = MAX_WIFI_WAIT) = work.withLock {
         try {
             val visited = HashSet<String>()
             while (true) {
@@ -271,7 +281,7 @@ class OfflineBooks(
                 visited += next.book.id
                 _working.value = next.book.id
                 change(next.book.id) { it.copy(message = null) }
-                plugins.connected(next.book.pkg) { download(next.book.id) }
+                plugins.connected(next.book.pkg) { download(next.book.id, maxWait) }
             }
             exportPending()
         } finally {
@@ -279,7 +289,21 @@ class OfflineBooks(
         }
     }
 
-    private suspend fun download(id: String) {
+    /** İzin verilen ağ gelene ya da kitap durdurulana kadar bekler; süre dolarsa false. */
+    private suspend fun awaitNetwork(id: String, maxWait: Long): Boolean {
+        if (network.allowed.first()) return true
+        if (maxWait == 0L) return false
+        _waiting.value = true
+        try {
+            return withTimeoutOrNull(maxWait) {
+                combine(network.allowed, _books) { allowed, books -> allowed || books[id]?.book?.active != true }.first { it }
+            } != null
+        } finally {
+            _waiting.value = false
+        }
+    }
+
+    private suspend fun download(id: String, maxWait: Long) {
         var errors = 0
         var quietSince = System.currentTimeMillis()
         // Hiç başarı olmadan art arda gelen hatalar bölümlerin değil bağlantının sorunudur.
@@ -302,6 +326,13 @@ class OfflineBooks(
                     )
                 }
                 return
+            }
+            // Her istekten önce: indirme sürerken mobil ağa geçilmiş olabilir.
+            if (!network.allowed.first()) {
+                if (!awaitNetwork(id, maxWait)) return pause(id, WAITING_FOR_WIFI)
+                errors = 0
+                quietSince = System.currentTimeMillis()
+                continue
             }
             val stale = missing.none { !it.stale }
             val group = missing.filter { it.stale == stale }.take(WINDOW)
@@ -414,15 +445,17 @@ class OfflineBooks(
         }
     }
 
-    private companion object {
-        const val WINDOW = 40
-        const val POLL_DELAY = 3_000L
-        const val ERROR_DELAY = 5_000L
-        const val MAX_ERRORS = 6
-        const val MAX_SUSPECTS = 20
-        const val MAX_QUIET = 30 * 60_000L
-        const val CHECK_EVERY = 12 * 3_600_000L
-        const val CHECK_RETRY = 15 * 60_000L
-        const val READER_GRACE = 3_000L
+    companion object {
+        const val WAITING_FOR_WIFI = "Wi-Fi bekleniyor"
+        private const val MAX_WIFI_WAIT = 2 * 3_600_000L
+        private const val WINDOW = 40
+        private const val POLL_DELAY = 3_000L
+        private const val ERROR_DELAY = 5_000L
+        private const val MAX_ERRORS = 6
+        private const val MAX_SUSPECTS = 20
+        private const val MAX_QUIET = 30 * 60_000L
+        private const val CHECK_EVERY = 12 * 3_600_000L
+        private const val CHECK_RETRY = 15 * 60_000L
+        private const val READER_GRACE = 3_000L
     }
 }

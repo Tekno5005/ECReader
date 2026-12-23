@@ -61,6 +61,7 @@ fun offlineSummary(state: OfflineState): String =
 fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: NovelDetails, state: OfflineState?) {
     val scope = rememberCoroutineScope()
     val working by offline.working.collectAsStateWithLifecycle()
+    val waiting by offline.waiting.collectAsStateWithLifecycle()
     var options by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var showFailed by rememberSaveable { mutableStateOf(false) }
@@ -84,7 +85,9 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            val noWifi = book.message == OfflineBooks.WAITING_FOR_WIFI || (waiting && working == book.id)
             val status = when {
+                book.active && noWifi -> "${OfflineBooks.WAITING_FOR_WIFI}. Bağlanınca kaldığı yerden sürer."
                 book.active && book.message != null -> "Ara verildi: ${book.message} Kendiliğinden yeniden denenecek."
                 book.active && working == book.id -> "İndiriliyor. Uygulamadan çıkabilirsiniz."
                 book.active -> "Sırada."
@@ -94,7 +97,7 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
                 book.format != OfflineFormat.APP -> "${book.format.label} seçtiğiniz klasörde."
                 else -> null
             }
-            status?.let { Text(it, style = small, color = if (book.message != null) MaterialTheme.colorScheme.error else soft) }
+            status?.let { Text(it, style = small, color = if (book.message != null && !noWifi) MaterialTheme.colorScheme.error else soft) }
             if (book.failed.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${book.failed.size} bölüm indirilemedi", style = small, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
@@ -111,7 +114,7 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
                 } else if (state.missing > 0 || book.active) {
                     TextButton(onClick = { scope.launch { offline.resume(book.id) } }) { Text("İndir") }
                 }
-                TextButton(onClick = { options = true }) { Text("Biçim") }
+                TextButton(onClick = { options = true }) { Text("Ayarlar") }
                 TextButton(onClick = { confirmDelete = true }) { Text("Sil") }
             }
         }
@@ -160,11 +163,15 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
     if (options) {
         OptionsDialog(
             state = state,
+            network = offline.network,
             chapterCount = novel.chapters.size,
             onDismiss = { options = false },
-            onStart = { format, folder, auto ->
+            onStart = { format, folder, auto, wifiOnly ->
                 options = false
-                scope.launch { offline.start(pkg, askedUrl, novel, format, folder, auto) }
+                scope.launch {
+                    offline.network.setWifiOnly(wifiOnly)
+                    offline.start(pkg, askedUrl, novel, format, folder, auto)
+                }
             },
         )
     }
@@ -173,14 +180,18 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
 @Composable
 private fun OptionsDialog(
     state: OfflineState?,
+    network: OfflineNetwork,
     chapterCount: Int,
     onDismiss: () -> Unit,
-    onStart: (OfflineFormat, String?, Boolean) -> Unit,
+    onStart: (format: OfflineFormat, folder: String?, autoUpdate: Boolean, wifiOnly: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     var format by rememberSaveable { mutableStateOf(state?.book?.format ?: OfflineFormat.APP) }
     var folder by rememberSaveable { mutableStateOf(state?.book?.folder) }
     var auto by rememberSaveable { mutableStateOf(state?.book?.autoUpdate == true) }
+    val savedWifiOnly by network.wifiOnly.collectAsStateWithLifecycle(initialValue = true)
+    var chosenWifiOnly by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val wifiOnly = chosenWifiOnly ?: savedWifiOnly
     var problem by remember { mutableStateOf<String?>(null) }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -195,26 +206,17 @@ private fun OptionsDialog(
             problem = "Bu klasöre yazılamıyor; başka bir klasör seçin."
         }
     }
-    val start = { onStart(format, folder.takeIf { format != OfflineFormat.APP }, auto) }
+    val start = { onStart(format, folder.takeIf { format != OfflineFormat.APP }, auto, wifiOnly) }
     // Bildirim izni verilmese de indirme çalışır; yalnızca ilerleme bildirimi görünmez.
     val askNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (state == null) "$chapterCount bölümü indir" else "İndirme biçimi") },
+        title = { Text(if (state == null) "$chapterCount bölümü indir" else "İndirme ayarları") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                OfflineFormat.entries.forEach { f ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(selected = f == format, role = Role.RadioButton, onClick = { format = f }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = f == format, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(f.label)
-                    }
-                }
+                Text("Biçim", style = MaterialTheme.typography.titleSmall)
+                OfflineFormat.entries.forEach { f -> Choice(f.label, selected = f == format) { format = f } }
                 Text(
                     when (format) {
                         OfflineFormat.APP -> "Kitap eklentideki gibi, internetsiz açılır."
@@ -238,7 +240,15 @@ private fun OptionsDialog(
                     ) { Text(folder?.let { "Klasör: ${folderName(it)}" } ?: "Klasör seç") }
                 }
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Ağ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
+                Choice("Yalnızca Wi-Fi", selected = wifiOnly) { chosenWifiOnly = true }
+                Choice("Wi-Fi veya mobil ağ", selected = !wifiOnly) { chosenWifiOnly = false }
+                Text(
+                    "Bütün kitapların indirilmesi ve otomatik güncellenmesi için geçerlidir.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Yeni bölümleri otomatik indir")
                         Text(
@@ -263,6 +273,18 @@ private fun OptionsDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
     )
+}
+
+@Composable
+private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Text(label)
+    }
 }
 
 private fun folderName(tree: String): String =

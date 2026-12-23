@@ -31,8 +31,9 @@ import kotlinx.coroutines.launch
 
 /** İndirme sürerken uygulamayı ayakta tutar ve ilerlemeyi bildirimde gösterir. İşin kendisi [OfflineBooks]'tadır. */
 class OfflineService : Service() {
-    private class Shown(val id: String?, val title: String, val done: Int, val total: Int) {
-        override fun equals(other: Any?) = other is Shown && id == other.id && done == other.done && total == other.total
+    private class Shown(val id: String?, val title: String, val done: Int, val total: Int, val waiting: Boolean = false) {
+        override fun equals(other: Any?) = other is Shown && id == other.id && done == other.done &&
+            total == other.total && waiting == other.waiting
         override fun hashCode() = done
     }
 
@@ -65,11 +66,14 @@ class OfflineService : Service() {
         }
         if (watching) return START_NOT_STICKY
         watching = true
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ECReader:indirme").apply { acquire(MAX_WAKE) }
+        val lock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ECReader:indirme").apply { setReferenceCounted(false) }
+        wakeLock = lock
+        // Wi-Fi beklerken telefon uyuyabilir; bağlantı gelince Android uygulamaya haber verir.
+        scope.launch { offline.waiting.collect { waiting -> if (waiting) lock.release() else lock.acquire(MAX_WAKE) } }
         scope.launch {
-            combine(offline.working, offline.books) { id, books ->
-                books[id]?.let { Shown(id, it.book.title, it.done, it.total) }
+            combine(offline.working, offline.books, offline.waiting) { id, books, waiting ->
+                books[id]?.let { Shown(id, it.book.title, it.done, it.total, waiting) }
             }.distinctUntilChanged().collect { shown ->
                 if (shown != null) {
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(shown))
@@ -101,7 +105,13 @@ class OfflineService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(shown.title)
-            .setContentText(if (shown.total > 0) "${shown.done} / ${shown.total} bölüm" else "Hazırlanıyor")
+            .setContentText(
+                when {
+                    shown.total == 0 -> "Hazırlanıyor"
+                    shown.waiting -> "${OfflineBooks.WAITING_FOR_WIFI} · ${shown.done} / ${shown.total} bölüm"
+                    else -> "${shown.done} / ${shown.total} bölüm"
+                },
+            )
             .setProgress(shown.total, shown.done, shown.total == 0)
             .setContentIntent(open)
             .setOngoing(true)
