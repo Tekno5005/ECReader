@@ -75,9 +75,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.SpanStyle
@@ -665,6 +668,8 @@ fun PluginChapterScreen(
     var content by remember { mutableStateOf<ChapterContent?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var wordContext by remember { mutableStateOf<WordContext?>(null) }
+    val listState = rememberLazyListState()
+    val scroll = remember { ChapterScroll(listState, repo.positions) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(pkg, novelUrl, index, attempt) {
         content = null
@@ -673,7 +678,9 @@ fun PluginChapterScreen(
             val n = repo.novel(pkg, novelUrl)
             novel = n
             val chapter = n.chapters.getOrNull(index) ?: throw PluginException("Bölüm bulunamadı.")
-            content = repo.chapter(pkg, n.url, chapter)
+            val text = repo.chapter(pkg, n.url, chapter)
+            scroll.open(ChapterPositions.key(pkg, n, index))
+            content = text
             repo.setLastChapter(pkg, n.url, index)
         } catch (e: PluginException) {
             error = e.message
@@ -696,8 +703,6 @@ fun PluginChapterScreen(
         else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
     }
     val count = novel?.chapters?.size ?: 0
-    val listState = rememberLazyListState()
-    LaunchedEffect(index) { listState.scrollToItem(0) }
     val scope = rememberCoroutineScope()
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
 
@@ -711,13 +716,23 @@ fun PluginChapterScreen(
     LaunchedEffect(speech?.current?.unit) {
         val unit = speech?.current?.unit ?: return@LaunchedEffect
         if (unit != index) {
+            if (unit > index) scroll.leaveForNext(finished = true)
             handOver[0] = true
             onNavigate(unit)
         }
     }
-    LaunchedEffect(spoken, content != null) {
+    // Metnin dizilişini değiştiren her şeyden sonra aynı metne dönülür.
+    var width by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    LaunchedEffect(content, style, width, density.density, density.fontScale) {
+        val c = content ?: return@LaunchedEffect
+        if (width > 0) scroll.restore(c.paragraphs.size, spoken?.let { TextPlace(it.paragraph, it.range.first) })
+    }
+    LaunchedEffect(scroll) { scroll.track() }
+    DisposableEffect(scroll) { onDispose { scroll.save() } }
+    LaunchedEffect(spoken, scroll.ready) {
         val place = spoken ?: return@LaunchedEffect
-        if (content == null) return@LaunchedEffect
+        if (!scroll.ready) return@LaunchedEffect
         val height = listState.layoutInfo.viewportSize.height
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == place.paragraph }
         val y = item?.let { it.offset + it.size * place.part }
@@ -764,7 +779,10 @@ fun PluginChapterScreen(
                     IconButton(enabled = index > 0, onClick = { onNavigate(index - 1) }) {
                         Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Önceki bölüm")
                     }
-                    IconButton(enabled = index + 1 < count, onClick = { onNavigate(index + 1) }) {
+                    IconButton(enabled = index + 1 < count, onClick = {
+                        scroll.leaveForNext()
+                        onNavigate(index + 1)
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Sonraki bölüm")
                     }
                 },
@@ -798,7 +816,9 @@ fun PluginChapterScreen(
                     state = listState,
                     contentPadding = PaddingValues(horizontal = if (style.margins) 20.dp else 6.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize()
+                        .onSizeChanged { width = it.width }
+                        .graphicsLayer { alpha = if (scroll.ready) 1f else 0f },
                 ) {
                     itemsIndexed(c.paragraphs) { i, paragraph ->
                         // Uzun basılan kelime, metin yerleşiminden bulunur ve sözlük paneli açılır.
@@ -823,7 +843,10 @@ fun PluginChapterScreen(
                                 TextAlignment.RIGHT -> TextAlign.End
                             },
                             style = LocalTextStyle.current.copy(hyphens = if (style.hyphens) Hyphens.Auto else Hyphens.None),
-                            onTextLayout = { layout = it },
+                            onTextLayout = {
+                                layout = it
+                                scroll.onLayout(i, it)
+                            },
                             modifier = Modifier.pointerInputLongPress(paragraph) { pos ->
                                 val l = layout ?: return@pointerInputLongPress
                                 val range: TextRange = l.getWordBoundary(l.getOffsetForPosition(pos))
@@ -841,7 +864,14 @@ fun PluginChapterScreen(
                     item {
                         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { onNavigate(index - 1) }) { Text("Önceki") }
-                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index + 1 < count, onClick = { onNavigate(index + 1) }) { Text("Sonraki") }
+                            OutlinedButton(
+                                shape = MaterialTheme.shapes.small,
+                                enabled = index + 1 < count,
+                                onClick = {
+                                    scroll.leaveForNext()
+                                    onNavigate(index + 1)
+                                },
+                            ) { Text("Sonraki") }
                         }
                     }
                 }

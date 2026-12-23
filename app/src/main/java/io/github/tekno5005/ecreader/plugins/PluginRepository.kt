@@ -78,6 +78,9 @@ class PluginRepository(
     private val missingCovers = ConcurrentHashMap<String, Long>()
     private val progress = context.getSharedPreferences("plugin_progress", Context.MODE_PRIVATE)
 
+    /** Bölüm içinde kalınan yerler. */
+    val positions = ChapterPositions(context)
+
     private val filterPrefs = context.getSharedPreferences("plugin_filters", Context.MODE_PRIVATE)
 
     /** Kaynakta seçili arama filtreleri. */
