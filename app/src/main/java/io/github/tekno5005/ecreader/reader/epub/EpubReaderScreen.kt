@@ -121,7 +121,6 @@ import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.services.positionsByReadingOrder
 import org.readium.r2.shared.util.AbsoluteUrl
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @Composable
 fun EpubReaderScreen(
@@ -388,6 +387,7 @@ private fun EpubContent(
         visible = chromeVisible,
         title = ready.title,
         locator = locator,
+        pages = ready.pages,
         bookmarked = bookmarksHere.isNotEmpty(),
         onBack = onBack,
         onToc = { showToc = true },
@@ -401,7 +401,7 @@ private fun EpubContent(
                 } else {
                     annotations.add(
                         bookId, AnnotationKind.BOOKMARK, loc.toJSON().toString(), currentProgress.toFloat(),
-                        label = loc.title ?: "%${(currentProgress * 100).roundToInt()}",
+                        label = loc.title ?: "Sayfa ${ready.pages.page(loc)}",
                     )
                 }
             }
@@ -427,6 +427,7 @@ private fun EpubContent(
     if (showMarks) {
         AnnotationsSheet(
             items = marks,
+            pageCount = ready.pages.count,
             onOpen = { a ->
                 showMarks = false
                 parseLocator(a.locator)?.let(::goTo)
@@ -578,6 +579,7 @@ private fun EpubChrome(
     visible: Boolean,
     title: String,
     locator: Locator?,
+    pages: EpubPages,
     bookmarked: Boolean,
     onBack: () -> Unit,
     onToc: () -> Unit,
@@ -644,8 +646,11 @@ private fun EpubChrome(
                     locator?.title?.takeIf { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    val percent = ((locator?.locations?.totalProgression ?: 0.0) * 100).roundToInt()
-                    Text("%$percent", style = MaterialTheme.typography.labelLarge)
+                    val place = listOfNotNull(
+                        pages.chapterText(locator),
+                        "Sayfa ${pages.page(locator)} / ${pages.count}".takeIf { pages.count > 0 },
+                    ).joinToString("  ·  ")
+                    Text(place, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

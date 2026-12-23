@@ -106,8 +106,15 @@ interface LibraryDao {
     @Upsert
     suspend fun upsertPosition(position: ReadingPositionEntity)
 
-    @Query("UPDATE books SET progress = :progress WHERE id = :id")
-    suspend fun setProgress(id: Long, progress: Float)
+    @Query("UPDATE books SET progress = :progress, page = :page, pageCount = :pageCount WHERE id = :id")
+    suspend fun setProgress(id: Long, progress: Float, page: Int?, pageCount: Int?)
+
+    @Query("SELECT * FROM reading_positions WHERE pageCount IS NULL")
+    suspend fun positionsWithoutPages(): List<ReadingPositionEntity>
+
+    /** updatedAt değişmez: konum yeni okunmuş sayılmasın. */
+    @Query("UPDATE reading_positions SET page = :page, pageCount = :pageCount WHERE `key` = :key AND pageCount IS NULL")
+    suspend fun setPages(key: String, page: Int, pageCount: Int)
 
     // --- Eşitleme ---
 
@@ -126,8 +133,14 @@ interface LibraryDao {
 
     /** Kitap ilerlemelerini konum tablosundan yeniler (eşitlemeyle gelen konumlar için). */
     @Query(
-        "UPDATE books SET progress = (SELECT progress FROM reading_positions WHERE `key` = books.fingerprint) " +
-            "WHERE fingerprint IN (SELECT `key` FROM reading_positions)",
+        "UPDATE books SET " +
+            "progress = (SELECT p.progress FROM reading_positions p WHERE p.`key` = " +
+            "COALESCE(NULLIF(books.fingerprint, ''), 'uri:' || books.documentUri)), " +
+            "page = (SELECT p.page FROM reading_positions p WHERE p.`key` = " +
+            "COALESCE(NULLIF(books.fingerprint, ''), 'uri:' || books.documentUri)), " +
+            "pageCount = (SELECT p.pageCount FROM reading_positions p WHERE p.`key` = " +
+            "COALESCE(NULLIF(books.fingerprint, ''), 'uri:' || books.documentUri)) " +
+            "WHERE COALESCE(NULLIF(fingerprint, ''), 'uri:' || documentUri) IN (SELECT `key` FROM reading_positions)",
     )
     suspend fun refreshProgressFromPositions()
 }

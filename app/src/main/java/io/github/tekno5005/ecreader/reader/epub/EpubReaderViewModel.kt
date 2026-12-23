@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.data.PageProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +35,38 @@ sealed interface EpubUiState {
         val publication: Publication,
         val toc: List<Link>,
         val initialLocator: Locator?,
+        val pages: EpubPages,
     ) : EpubUiState
+}
+
+/** Okuma yerini sayfa ve bölüm numarasına çevirir. */
+class EpubPages(readingOrder: List<Link>, toc: List<Link>, val count: Int) {
+    private val indexes = readingOrder.withIndex().associate { (i, link) -> link.url().toString() to i }
+
+    /** İçindekilerde adı geçen bölümlerin okuma sırasındaki yerleri; kapak, künye gibi dosyalar sayılmaz. */
+    private val chapters: List<Int> = buildSet { collect(toc) }.sorted()
+
+    private fun MutableSet<Int>.collect(links: List<Link>) {
+        for (link in links) {
+            indexes[link.url().toString().substringBefore('#')]?.let(::add)
+            collect(link.children)
+        }
+    }
+
+    fun page(locator: Locator?): Int {
+        val position = locator?.locations?.position
+            ?: PageProgress.pageAt(locator?.locations?.totalProgression ?: 0.0, count)
+        return position.coerceIn(1, count.coerceAtLeast(1))
+    }
+
+    /** "Bölüm 5 / 18"; içindekiler yoksa ya da ilk bölümden önceyse null. */
+    fun chapterText(locator: Locator?): String? {
+        if (chapters.size < 2) return null
+        val index = indexes[locator?.href?.toString()?.substringBefore('#')] ?: return null
+        val found = chapters.binarySearch(index)
+        val number = if (found >= 0) found + 1 else -found - 1
+        return if (number > 0) "Bölüm $number / ${chapters.size}" else null
+    }
 }
 
 class EpubReaderViewModel(
@@ -49,6 +81,7 @@ class EpubReaderViewModel(
 
     private var book: BookEntity? = null
     private var publication: Publication? = null
+    private var pages: EpubPages? = null
     private var cleared = false
 
     /** Açılış adımlarının süre logu; ekran son adımları işaretler. */
@@ -85,7 +118,10 @@ class EpubReaderViewModel(
             ?.takeIf { it.startsWith("{") }
             ?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
         val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
-        _state.value = EpubUiState.Ready(title, opened.publication, opened.toc, locator)
+        val count = opened.publication.findService(PositionsService::class)?.positions()?.size ?: 0
+        val pages = withContext(Dispatchers.Default) { EpubPages(opened.publication.readingOrder, opened.toc, count) }
+        this.pages = pages
+        _state.value = EpubUiState.Ready(title, opened.publication, opened.toc, locator, pages)
     }
 
     private suspend fun openPublication(book: BookEntity): OpenedEpub {
@@ -111,11 +147,12 @@ class EpubReaderViewModel(
 
     fun savePosition(locator: Locator) {
         val b = book ?: return
+        val p = pages ?: return
         val json = locator.toJSON().toString()
         if (json == lastSaved) return
         lastSaved = json
         val progress = (locator.locations.totalProgression ?: 0.0).toFloat()
-        appScope.launch { repo.savePosition(b, json, progress) }
+        appScope.launch { repo.savePosition(b, json, progress, PageProgress(p.page(locator), p.count.coerceAtLeast(1))) }
     }
 
     @Synchronized

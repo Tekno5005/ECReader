@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
-import kotlin.math.roundToInt
+import io.github.tekno5005.ecreader.data.PageProgress
 
 /** Kitabın yer imleri ve notları; dokununca o konuma gidilir. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +54,8 @@ fun AnnotationsSheet(
     onDelete: (AnnotationEntity) -> Unit,
     onEditNote: (AnnotationEntity) -> Unit,
     onDismiss: () -> Unit,
+    /** Etiketinde sayfa yazmayan kitaplarda (EPUB) sayfa numarası bundan bulunur. */
+    pageCount: Int = 0,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val bookmarks = items.filter { it.kind == AnnotationKind.BOOKMARK }
@@ -80,7 +82,7 @@ fun AnnotationsSheet(
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                (item.label ?: "") + "  ·  %${(item.progress * 100).roundToInt()}",
+                                placeText(item, pageCount),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -100,6 +102,13 @@ fun AnnotationsSheet(
             }
         }
     }
+}
+
+private fun placeText(item: AnnotationEntity, pageCount: Int): String {
+    // Eski sürüm başlıksız yer imine yüzde yazardı.
+    val label = item.label?.takeIf { it.isNotBlank() && !it.startsWith("%") }
+    val page = "Sayfa ${PageProgress.pageAt(item.progress.toDouble(), pageCount)}".takeIf { pageCount > 0 && it != label }
+    return listOfNotNull(label, page).joinToString("  ·  ")
 }
 
 /** Not yazma/düzenleme penceresi. */

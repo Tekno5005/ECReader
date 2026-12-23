@@ -10,7 +10,7 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
   Artımlı tarama, PDF ve EPUB kapakları, EPUB'dan başlık/yazar, ızgara/liste, arama, sıralama,
   "Okumaya devam et" satırı, aşağı çekerek yenileme.
-- **Kitap kartları:** tür, boyut ve ilerleme çizgisi; favori, okunacak, okundu, raflar, paylaşma, başlık/yazar düzenleme,
+- **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, okunacak, okundu, raflar, paylaşma, başlık/yazar düzenleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
   Favoriler, Okunacaklar, Okundu, raflar ve Kaldırılanlar kütüphanede filtredir.
 - **PDF okuyucu:** dikey kaydırma veya yatay sayfa çevirme (yatay ekranda iki sayfa), iki parmakla ve çift dokunmayla yakınlaştırma,

@@ -243,12 +243,25 @@ class LibraryRepository(
         appScope.launch(Dispatchers.IO) {
             if (!enrichMutex.tryLock()) return@launch
             try {
+                fillMissingPages()
                 generateCovers()
                 generateEpubMetadata()
                 computeFingerprints()
             } finally {
                 enrichMutex.unlock()
             }
+        }
+    }
+
+    /** Eski kayıtlarda sayfa sayısını konumdan geri hesaplar; bulunamayan, kitap açılınca yazılır. */
+    private suspend fun fillMissingPages() {
+        val found = dao.positionsWithoutPages().mapNotNull { p ->
+            PageProgress.derive(p.locator, p.progress)?.let { p.key to it }
+        }
+        if (found.isEmpty()) return
+        db.withTransaction {
+            found.forEach { (key, pages) -> dao.setPages(key, pages.page, pages.count) }
+            dao.refreshProgressFromPositions()
         }
     }
 
@@ -317,7 +330,7 @@ class LibraryRepository(
         dao.position(computeKey(book))?.locator
     }
 
-    suspend fun savePosition(book: BookEntity, locator: String, progress: Float) = withContext(Dispatchers.IO) {
+    suspend fun savePosition(book: BookEntity, locator: String, progress: Float, pages: PageProgress) = withContext(Dispatchers.IO) {
         val clamped = progress.coerceIn(0f, 1f)
         val key = computeKey(book)
         db.withTransaction {
@@ -327,9 +340,11 @@ class LibraryRepository(
                     locator = locator,
                     progress = clamped,
                     updatedAt = System.currentTimeMillis(),
+                    page = pages.page,
+                    pageCount = pages.count,
                 ),
             )
-            dao.setProgress(book.id, clamped)
+            dao.setProgress(book.id, clamped, pages.page, pages.count)
         }
     }
 

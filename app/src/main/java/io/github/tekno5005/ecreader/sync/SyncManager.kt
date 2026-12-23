@@ -14,6 +14,7 @@ import android.provider.DocumentsContract.Document
 import androidx.room.withTransaction
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AppDatabase
+import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
 import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.settings.SettingsRepository
@@ -191,6 +192,7 @@ class SyncManager(
             .put("positions", JSONArray(dao.syncablePositions().map {
                 JSONObject().put("key", it.key).put("locator", it.locator)
                     .put("progress", it.progress.toDouble()).put("updatedAt", it.updatedAt)
+                    .put("page", it.page).put("pageCount", it.pageCount)
             }))
             .put("vocabulary", JSONArray(vocab.allForSync().map {
                 JSONObject().put("uid", it.uid).put("word", it.word).put("normalized", it.normalized)
@@ -221,11 +223,19 @@ class SyncManager(
             json.optJSONArray("positions")?.forEachObject { o ->
                 val key = o.getString("key")
                 if (key.startsWith("uri:")) return@forEachObject
+                val locator = o.getString("locator")
+                val progress = o.optDouble("progress", 0.0).toFloat()
+                // Eski sürümlü cihaz sayfa göndermez.
+                val pages = o.optInt("pageCount", 0).takeIf { it > 0 }
+                    ?.let { count -> PageProgress(o.optInt("page", 1).coerceIn(1, count), count) }
+                    ?: PageProgress.derive(locator, progress)
                 val remote = ReadingPositionEntity(
                     key = key,
-                    locator = o.getString("locator"),
-                    progress = o.optDouble("progress", 0.0).toFloat(),
+                    locator = locator,
+                    progress = progress,
                     updatedAt = o.getLong("updatedAt"),
+                    page = pages?.page,
+                    pageCount = pages?.count,
                 )
                 val local = dao.position(key)
                 if (local == null || remote.updatedAt > local.updatedAt) {

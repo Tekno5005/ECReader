@@ -67,7 +67,6 @@ import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** Kart düğmelerinin yaptığı işler. */
 class BookActions(
@@ -110,7 +109,7 @@ fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modif
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.weight(1f, fill = false))
-                    DottedProgress(book.progress)
+                    DottedProgress(book)
                 }
             }
             CardButtons(item, actions)
@@ -118,15 +117,22 @@ fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modif
     }
 }
 
-/** İki ucunda nokta olan ilerleme çizgisi. */
+/** İki ucunda nokta olan ilerleme çizgisi ve okunan sayfa. */
 @Composable
-private fun DottedProgress(progress: Float, modifier: Modifier = Modifier) {
-    val value = progress.coerceIn(0f, 1f)
-    val percent = (value * 100).roundToInt()
+private fun DottedProgress(book: BookEntity, modifier: Modifier = Modifier) {
+    val page = book.page
+    val count = book.pageCount
+    val atEnd = if (page != null && count != null) page >= count else book.progress >= 0.995f
+    val value = if (atEnd) 1f else book.progress.coerceIn(0f, 1f)
+    val text = when {
+        page != null && count != null -> "Sayfa $page / $count"
+        book.progress > 0f -> "Okunuyor"
+        else -> "Başlanmadı"
+    }
     val active = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.outlineVariant
     Row(
-        modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Yüzde $percent okundu" },
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = text },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(Modifier.weight(1f).height(10.dp)) {
@@ -138,13 +144,14 @@ private fun DottedProgress(progress: Float, modifier: Modifier = Modifier) {
             drawLine(track, Offset(from, y), Offset(to, y), stroke, StrokeCap.Round)
             if (value > 0f) drawLine(active, Offset(from, y), Offset(from + (to - from) * value, y), stroke, StrokeCap.Round)
             drawCircle(if (value > 0f) active else track, radius, Offset(from, y))
-            // Sondaki nokta kitap bitince dolar (%99,5 ve üstü %100 görünür).
-            drawCircle(if (percent >= 100) active else track, radius, Offset(to, y))
+            // Sondaki nokta son sayfada dolar.
+            drawCircle(if (atEnd) active else track, radius, Offset(to, y))
         }
         Text(
-            "%$percent",
+            text,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
             modifier = Modifier.padding(start = 8.dp),
         )
     }

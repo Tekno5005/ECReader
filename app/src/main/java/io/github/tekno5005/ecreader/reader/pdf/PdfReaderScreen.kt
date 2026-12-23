@@ -814,7 +814,7 @@ private fun ReaderChrome(
                 ) {
                     val shown = (dragging?.roundToInt() ?: currentPage) + 1
                     Text(
-                        "$shown / $pageCount",
+                        "Sayfa $shown / $pageCount",
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )

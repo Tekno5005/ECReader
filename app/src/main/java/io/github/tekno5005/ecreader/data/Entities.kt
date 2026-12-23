@@ -60,6 +60,9 @@ data class BookEntity(
     val coverState: Int = CoverState.PENDING,
     /** 0..1 arası okuma ilerlemesi; okuyucular (3./4. aşama) günceller. */
     val progress: Float = 0f,
+    /** Okunan sayfa (1'den başlar) ve toplam; null = kitap açılmadı ya da bilinmiyor (bkz. [PageProgress]). */
+    val page: Int? = null,
+    val pageCount: Int? = null,
     val addedAt: Long,
     val lastOpenedAt: Long? = null,
 )
@@ -93,6 +96,8 @@ data class ReadingPositionEntity(
     val locator: String,
     val progress: Float,
     val updatedAt: Long,
+    val page: Int? = null,
+    val pageCount: Int? = null,
 )
 
 /** Kullanıcının kelime defteri. Kitap silinse de kelime kalır (bookId yabancı anahtar değil). */

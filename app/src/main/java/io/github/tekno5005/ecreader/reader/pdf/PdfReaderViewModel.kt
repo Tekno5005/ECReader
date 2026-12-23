@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.data.PageProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,8 +95,11 @@ class PdfReaderViewModel(
      */
     fun savePosition(page: Int, fraction: Float, progress: Float) {
         val b = book ?: return
+        val count = document?.pageCount ?: return
+        // Sona gelindiğinde üstteki değil son sayfa okunmuş sayılır.
+        val pages = PageProgress(if (progress >= 1f) count else page + 1, count)
         appScope.launch {
-            repo.savePosition(b, "pdf:$page:${fraction.coerceIn(0f, 1f)}", progress)
+            repo.savePosition(b, "pdf:$page:${fraction.coerceIn(0f, 1f)}", progress, pages)
         }
     }
 
