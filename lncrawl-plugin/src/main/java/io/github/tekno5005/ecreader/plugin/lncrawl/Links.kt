@@ -21,7 +21,7 @@ object Links {
         val trimmed = link.trim()
         val uri = parse(trimmed) ?: return trimmed
         val host = uri.host.lowercase()
-        if (NOVELBUDDY.none { host == it || host == "www.$it" }) return trimmed.substringBefore('#')
+        if (!isNovelbuddy(trimmed)) return trimmed.substringBefore('#')
         val parts = uri.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
         val slug = if (parts.firstOrNull() == "titles") {
             parts.getOrNull(1)?.substringAfter('-', "")
@@ -32,6 +32,8 @@ object Links {
     }
 
     fun host(link: String): String? = parse(link)?.host?.lowercase()?.removePrefix("www.")
+
+    fun isNovelbuddy(link: String): Boolean = host(link) in NOVELBUDDY
 
     /** Ayarlardaki sunucu adresini düzeltir; kabul edilmeyecekse kullanıcıya gösterilecek hatayı fırlatır. */
     fun server(text: String): String {

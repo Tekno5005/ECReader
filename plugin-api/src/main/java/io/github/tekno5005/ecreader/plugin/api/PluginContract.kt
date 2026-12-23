@@ -43,6 +43,10 @@ object PluginContract {
     const val METHOD_SEARCH = "search"
     const val METHOD_NOVEL = "novel"
     const val METHOD_CHAPTER = "chapter"
+    /** İsteğe bağlı; arg: JSON adres dizisi. Bkz. [SourcePluginProvider.details]. */
+    const val METHOD_DETAILS = "details"
+    /** İsteğe bağlı; yanıt [KEY_BYTES] içinde küçültülmüş resimdir. */
+    const val METHOD_COVER = "cover"
 
     const val EXTRA_PAGE = "page"
     /** novel: true ise bölüm listesi kaynaktan yeniden alınır. */
@@ -53,7 +57,11 @@ object PluginContract {
     /** Uzun yanıtlar (binlerce bölüm) binder sınırını aşmasın diye gzip edilmiş UTF-8 JSON. */
     const val KEY_JSON_GZIP = "jsonGzip"
     const val GZIP_THRESHOLD_CHARS = 50_000
+    const val KEY_BYTES = "bytes"
     const val KEY_ERROR = "error"
+
+    /** Kapaklar en çok bu genişlikte (piksel) gönderilir. */
+    const val COVER_WIDTH = 360
 
     /** Binder işlem sınırı (~1 MB) için bölüm metni üst sınırı. */
     const val MAX_CHAPTER_CHARS = 300_000

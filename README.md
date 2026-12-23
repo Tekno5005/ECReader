@@ -34,7 +34,9 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CB
   Eklenti kendi sürecinde çalışır, kullanıcı onayıyla etkinleşir; ayrıntılar `plugin-api/README.md`.
 - **lncrawl eklentisi:** kendi [lightnovel-crawler](https://github.com/lncrawl/lightnovel-crawler) (v4.14) sunucunuzdan
   web roman arama, bağlantıyla ekleme ve okuma. Sunucu adresi, giriş bilgileri ve (sunucu istiyorsa) `X-Reader-Key` gizli anahtarı eklentinin ayar ekranından girilir,
-  telefonda Android Keystore ile şifreli saklanır; yalnızca HTTPS kabul edilir.
+  telefonda Android Keystore ile şifreli saklanır; yalnızca HTTPS kabul edilir. Arama sonuçları kapak ve kısa özetle gelir:
+  kapaklar kitabın sitesinden, novelbuddy sonuçlarının özeti novelbuddy'nin arama API'sinden doğrudan telefona iner
+  (bu siteler telefonun IP adresini görür), diğer özetler sunucunuzdan alınır.
 - **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar ve son açılanlar, seçilen bir klasör
   üzerinden eşitlenir (Syncthing, Nextcloud vb. ile; sunucu veya hesap gerekmez).
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya

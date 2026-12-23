@@ -8,8 +8,11 @@ package io.github.tekno5005.ecreader.plugin.api
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 
@@ -30,9 +33,24 @@ abstract class SourcePluginProvider : ContentProvider() {
     /** [refresh]: kullanıcı yenile düğmesine bastı. Önbellek tutan eklentiler bunu uygular. */
     open fun novel(url: String, refresh: Boolean): NovelDetails = novel(url)
 
+    /**
+     * Arama sonuçlarının sonradan gelen bilgileri ([PluginInfo.supportsDetails]). [urls] şu an ekranda
+     * olan sonuçlardır. Uzun iş beklenmez: hazır olanlar döndürülür, eksikler için iş başlatılır ve
+     * ECReader yeniden sorar. Bilgisi hiç bulunamayacak sonuç da (boş alanlarla) döndürülmelidir.
+     * Boş liste "artık gerekmiyor" demektir; süren işler durdurulmalıdır.
+     */
+    open fun details(urls: List<String>): List<NovelSummary> = urls.map { NovelSummary(it) }
+
+    /** [NovelItem.coverUrl] resminin baytları (JPEG, PNG, WebP…); yoksa null. Küçültme burada yapılır. */
+    open fun cover(url: String): ByteArray? = null
+
     final override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val result = Bundle()
         try {
+            if (method == PluginContract.METHOD_COVER) {
+                result.putByteArray(PluginContract.KEY_BYTES, cover(requireNotNull(arg) { "url eksik" })?.let(::shrink))
+                return result
+            }
             val json = when (method) {
                 PluginContract.METHOD_INFO -> PluginJson.info(info())
                 PluginContract.METHOD_SEARCH ->
@@ -44,6 +62,8 @@ abstract class SourcePluginProvider : ContentProvider() {
                     val content = chapter(requireNotNull(arg) { "url eksik" })
                     PluginJson.chapter(trim(content))
                 }
+                PluginContract.METHOD_DETAILS ->
+                    PluginJson.summaries(details(PluginJson.urls(JSONArray(requireNotNull(arg) { "url eksik" }))))
                 else -> throw IllegalArgumentException("Bilinmeyen yöntem: $method")
             }
             val text = json.toString()
@@ -56,6 +76,23 @@ abstract class SourcePluginProvider : ContentProvider() {
             result.putString(PluginContract.KEY_ERROR, e.message ?: e.javaClass.simpleName)
         }
         return result
+    }
+
+    /** Resim eklentinin sürecinde çözülür; ECReader'a küçük bir JPEG gider. */
+    private fun shrink(image: ByteArray): ByteArray? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(image, 0, image.size, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        options.inJustDecodeBounds = false
+        options.inSampleSize = 1
+        while (options.outWidth / (options.inSampleSize * 2) >= PluginContract.COVER_WIDTH) options.inSampleSize *= 2
+        val decoded = BitmapFactory.decodeByteArray(image, 0, image.size, options) ?: return null
+        val width = minOf(decoded.width, PluginContract.COVER_WIDTH)
+        // Kapak olmayan çok uzun şeritler binder sınırını aşmasın.
+        val height = (decoded.height.toLong() * width / decoded.width).coerceIn(1, 4L * PluginContract.COVER_WIDTH).toInt()
+        val out = ByteArrayOutputStream()
+        Bitmap.createScaledBitmap(decoded, width, height, true).compress(Bitmap.CompressFormat.JPEG, 85, out)
+        return out.toByteArray()
     }
 
     private fun gzip(text: String): ByteArray {

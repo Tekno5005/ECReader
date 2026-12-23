@@ -16,6 +16,7 @@ import android.util.LruCache
 import androidx.core.content.pm.PackageInfoCompat
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
+import io.github.tekno5005.ecreader.plugin.api.NovelSummary
 import io.github.tekno5005.ecreader.plugin.api.PluginContract
 import io.github.tekno5005.ecreader.plugin.api.PluginInfo
 import io.github.tekno5005.ecreader.plugin.api.PluginJson
@@ -24,11 +25,15 @@ import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 
 class PluginException(message: String) : RuntimeException(message)
@@ -59,6 +64,9 @@ class PluginRepository(private val context: Context, private val settings: Setti
 
     private val novelCache = LruCache<String, NovelDetails>(16)
     private val searches = HashMap<String, SourceSearch>()
+    private val coverDir = File(context.cacheDir, "plugin_covers")
+    private val coverSlots = Semaphore(4)
+    private val missingCovers = ConcurrentHashMap<String, Long>()
     private val progress = context.getSharedPreferences("plugin_progress", Context.MODE_PRIVATE)
 
     /** Kaynağın arama durumu; kitap açılıp geri dönülünce sonuçlar durur. Yalnızca ana iş parçacığından. */
@@ -145,9 +153,49 @@ class PluginRepository(private val context: Context, private val settings: Setti
     suspend fun chapter(pkg: String, url: String): ChapterContent =
         PluginJson.chapter(call(pkg, PluginContract.METHOD_CHAPTER, url))
 
+    suspend fun details(pkg: String, urls: List<String>): List<NovelSummary> =
+        PluginJson.summaries(call(pkg, PluginContract.METHOD_DETAILS, PluginJson.urls(urls).toString()))
+
+    /** Kapağı eklentiden alır ve önbellekte saklar; ECReader'ın internet izni yoktur. Kapak yoksa null. */
+    suspend fun cover(pkg: String, url: String): File? {
+        val key = "$pkg|$url"
+        val file = File(coverDir, sha256(key.toByteArray()) + ".jpg")
+        if (withContext(Dispatchers.IO) { file.exists() }) return file
+        missingCovers[key]?.let { if (System.currentTimeMillis() - it < COVER_RETRY_MS) return null }
+        val saved = coverSlots.withPermit {
+            try {
+                request(pkg, PluginContract.METHOD_COVER, url, Bundle()) { result ->
+                    result.getByteArray(PluginContract.KEY_BYTES)?.let { save(file, it) }
+                }
+            } catch (e: PluginException) {
+                null
+            }
+        }
+        if (saved == null) missingCovers[key] = System.currentTimeMillis()
+        return saved
+    }
+
+    private fun save(file: File, bytes: ByteArray): File {
+        coverDir.mkdirs()
+        val old = coverDir.listFiles().orEmpty()
+        if (old.size >= MAX_COVERS) old.sortedBy { it.lastModified() }.take(MAX_COVERS / 4).forEach { it.delete() }
+        val part = File.createTempFile("cover", null, coverDir)
+        part.writeBytes(bytes)
+        if (!part.renameTo(file)) throw IOException("Kapak kaydedilemedi")
+        return file
+    }
+
     private suspend fun call(pkg: String, method: String, arg: String?, extras: Bundle = Bundle()): JSONObject {
-        val authority = authorityFor(pkg)
         extras.putBoolean(PluginContract.EXTRA_ACCEPT_GZIP, true)
+        return request(pkg, method, arg, extras) { result ->
+            val packed = result.getByteArray(PluginContract.KEY_JSON_GZIP)
+                ?.let { bytes -> GZIPInputStream(bytes.inputStream()).bufferedReader().use { it.readText() } }
+            JSONObject(packed ?: result.getString(PluginContract.KEY_JSON) ?: throw PluginException("Eklenti boş yanıt verdi."))
+        }
+    }
+
+    private suspend fun <T> request(pkg: String, method: String, arg: String?, extras: Bundle, read: (Bundle) -> T): T {
+        val authority = authorityFor(pkg)
         return withContext(Dispatchers.IO) {
             // "Unstable" istemci: eklenti çökerse ECReader süreci etkilenmez.
             val client = context.contentResolver.acquireUnstableContentProviderClient(authority)
@@ -155,9 +203,7 @@ class PluginRepository(private val context: Context, private val settings: Setti
             try {
                 val result = client.call(method, arg, extras) ?: throw PluginException("Eklenti boş yanıt verdi.")
                 result.getString(PluginContract.KEY_ERROR)?.let { throw PluginException(it) }
-                val packed = result.getByteArray(PluginContract.KEY_JSON_GZIP)
-                    ?.let { bytes -> GZIPInputStream(bytes.inputStream()).bufferedReader().use { it.readText() } }
-                JSONObject(packed ?: result.getString(PluginContract.KEY_JSON) ?: throw PluginException("Eklenti boş yanıt verdi."))
+                read(result)
             } catch (e: RemoteException) {
                 throw PluginException("Eklenti yanıt vermedi.")
             } catch (e: JSONException) {
@@ -175,4 +221,9 @@ class PluginRepository(private val context: Context, private val settings: Setti
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private companion object {
+        const val MAX_COVERS = 600
+        const val COVER_RETRY_MS = 5 * 60_000L
+    }
 }

@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -52,19 +55,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -83,10 +90,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import coil3.compose.AsyncImage
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
+import io.github.tekno5005.ecreader.plugin.api.NovelItem
 import io.github.tekno5005.ecreader.plugin.api.PluginInfo
 import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
@@ -110,7 +121,9 @@ import io.github.tekno5005.ecreader.ui.theme.SepiaOnSurface
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.io.File
 
 // ---------------------------------------------------------------- Eklenti listesi
 
@@ -242,6 +255,24 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
         }
     }
 
+    val list = rememberLazyListState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val withDetails = info?.supportsDetails == true
+    // Yalnızca ekrandaki sonuçların kapağı ve özeti istenir; uygulama arka plandayken sorulmaz.
+    LaunchedEffect(search, withDetails, search.loading) {
+        if (!withDetails || search.loading) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            snapshotFlow {
+                val rows = list.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.substringBefore('|')?.toIntOrNull() }
+                if (rows.isEmpty()) emptyList() else search.results.drop(rows.first()).take(rows.size + 2)
+            }.collectLatest { visible ->
+                delay(400)
+                search.loadDetails(visible)
+            }
+        }
+    }
+    DisposableEffect(search) { onDispose { search.releaseDetails() } }
+
     fun submit() {
         focus.clearFocus()
         val text = query.trim()
@@ -266,6 +297,7 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
         },
     ) { padding ->
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -300,13 +332,7 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
             }
             search.error?.let { msg -> item { ErrorText(msg) } }
             itemsIndexed(search.results, key = { i, it -> "$i|${it.url}" }) { _, item ->
-                Card(Modifier.fillMaxWidth().clickable { onOpenNovel(item.url) }) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(item.title, style = MaterialTheme.typography.titleMedium)
-                        item.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        item.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                }
+                ResultRow(repo, pkg, search.shown(item), withCover = withDetails || item.coverUrl != null) { onOpenNovel(item.url) }
             }
             if (search.finished && search.results.isEmpty()) {
                 item { Text("Sonuç yok.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -320,6 +346,41 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
                     }
                 }
             }
+        }
+    }
+}
+
+/** Solda kapak; sağda ad, yazar, kısa özet ve not. */
+@Composable
+private fun ResultRow(repo: PluginRepository, pkg: String, item: NovelItem, withCover: Boolean, onClick: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (withCover) ResultCover(repo, pkg, item.coverUrl, Modifier.width(80.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                item.author?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                item.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                item.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultCover(repo: PluginRepository, pkg: String, url: String?, modifier: Modifier) {
+    val file by produceState<File?>(null, pkg, url) { value = url?.let { repo.cover(pkg, it) } }
+    Box(
+        modifier.aspectRatio(2f / 3f).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+        file?.let {
+            AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
     }
 }

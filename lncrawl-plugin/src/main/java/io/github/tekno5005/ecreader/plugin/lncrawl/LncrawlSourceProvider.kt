@@ -7,16 +7,25 @@ package io.github.tekno5005.ecreader.plugin.lncrawl
 
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
+import io.github.tekno5005.ecreader.plugin.api.NovelSummary
 import io.github.tekno5005.ecreader.plugin.api.PluginInfo
 import io.github.tekno5005.ecreader.plugin.api.SearchPage
 import io.github.tekno5005.ecreader.plugin.api.SourcePluginProvider
+import java.io.IOException
 
 /** Kullanıcının kendi lncrawl sunucusunu ECReader kaynağı olarak sunar. */
 class LncrawlSourceProvider : SourcePluginProvider() {
     private var source: LncrawlSource? = null
     private var revision = -1
+    private val web = HttpsWeb()
 
-    override fun info() = PluginInfo(id = "lncrawl", name = "lncrawl sunucum", language = "mul", supportsLinks = true)
+    override fun info() = PluginInfo(
+        id = "lncrawl",
+        name = "lncrawl sunucum",
+        language = "mul",
+        supportsLinks = true,
+        supportsDetails = true,
+    )
 
     override fun search(query: String, page: Int): SearchPage = source().search(query, page)
 
@@ -26,17 +35,33 @@ class LncrawlSourceProvider : SourcePluginProvider() {
 
     override fun chapter(url: String): ChapterContent = source().chapter(url)
 
+    override fun details(urls: List<String>): List<NovelSummary> = source().details(urls)
+
+    /** Kapak sunucudan değil, kitabın sitesinden gelir: sunucudaki kopya API'nin dışında kalır. */
+    override fun cover(url: String): ByteArray? {
+        checkCaller()
+        return try {
+            web.get(url)
+        } catch (e: IOException) {
+            null
+        }
+    }
+
+    /** Sağlayıcı dışa açık: başka uygulamalar kullanıcının sunucusunu kullanamasın. */
+    private fun checkCaller() {
+        if (callingPackage != ECREADER) throw SecurityException("Bu eklentiyi yalnızca ECReader kullanabilir.")
+    }
+
     @Synchronized
     private fun source(): LncrawlSource {
-        // Sağlayıcı dışa açık: başka uygulamalar kullanıcının sunucusunu kullanamasın.
-        if (callingPackage != ECREADER) throw SecurityException("Bu eklentiyi yalnızca ECReader kullanabilir.")
+        checkCaller()
         val store = AccountStore(requireNotNull(context))
         val saved = store.revision
         source?.takeIf { revision == saved }?.let { return it }
         val account = store.load()
             ?: throw LncrawlException("Önce sağ üstteki ayar düğmesinden sunucu adresini ve giriş bilgilerini yazın.")
         revision = saved
-        return LncrawlSource(LncrawlClient(account, store, HttpsTransport()), store, store).also { source = it }
+        return LncrawlSource(LncrawlClient(account, store, HttpsTransport()), store, store, store, web).also { source = it }
     }
 
     private companion object {

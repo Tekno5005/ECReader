@@ -22,7 +22,8 @@ import javax.crypto.spec.GCMParameterSpec
  * Hesap bilgileri ve oturum anahtarı. Android Keystore'da üretilen ve telefondan çıkarılamayan
  * bir anahtarla (AES-GCM) şifrelenip eklentinin özel alanında saklanır; yedeklere girmez.
  */
-class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf {
+class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf, InfoStore {
+    private val infos = context.applicationContext.getSharedPreferences("infos", Context.MODE_PRIVATE)
     private val shelf = context.applicationContext.getSharedPreferences("books", Context.MODE_PRIVATE)
     private val prefs = context.applicationContext.getSharedPreferences("account", Context.MODE_PRIVATE)
 
@@ -50,6 +51,7 @@ class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf {
 
     fun clear() {
         shelf.edit().clear().apply()
+        infos.edit().clear().apply()
         prefs.edit().clear().putInt("revision", revision + 1).apply()
         try {
             KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
@@ -83,6 +85,27 @@ class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf {
         val json = JSONObject().put("url", book.url).put("id", book.id).put("title", book.title)
             .put("author", book.author).put("chapters", book.chapters).put("at", System.currentTimeMillis())
         shelf.edit().putString(book.url, json.toString()).apply()
+    }
+
+    override fun info(url: String): NovelInfo? = try {
+        infos.getString(url, null)?.let {
+            val o = JSONObject(it)
+            NovelInfo(o.text("author"), o.text("description"), o.text("cover"), o.optInt("chapters"))
+        }
+    } catch (e: JSONException) {
+        null
+    }
+
+    override fun putInfo(url: String, info: NovelInfo) {
+        val edit = infos.edit()
+        val all = infos.all
+        if (all.size >= MAX_INFOS) {
+            all.entries.sortedBy { (_, v) -> Regex("\"at\":(\\d+)").find(v.toString())?.groupValues?.get(1)?.toLong() ?: 0 }
+                .take(MAX_INFOS / 4).forEach { edit.remove(it.key) }
+        }
+        val json = JSONObject().put("author", info.author).put("description", info.description)
+            .put("cover", info.coverUrl).put("chapters", info.chapters).put("at", System.currentTimeMillis())
+        edit.putString(url, json.toString()).apply()
     }
 
     private fun key(): SecretKey {
@@ -121,5 +144,6 @@ class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf {
         const val ALIAS = "lncrawl-account"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
+        const val MAX_INFOS = 400
     }
 }

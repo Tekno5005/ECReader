@@ -17,14 +17,28 @@ data class PluginInfo(
     val baseUrl: String? = null,
     /** true ise [SourcePluginProvider.novel] kullanıcının yapıştırdığı site bağlantılarını da kabul eder. */
     val supportsLinks: Boolean = false,
+    /** true ise ECReader ekrandaki sonuçlar için [SourcePluginProvider.details] çağırır. */
+    val supportsDetails: Boolean = false,
 )
 
 data class NovelItem(
     val url: String,
     val title: String,
     val author: String? = null,
+    /** Doluysa kapak [SourcePluginProvider.cover] ile istenir; ECReader ağa kendisi çıkmaz. */
     val coverUrl: String? = null,
     /** Listede gösterilecek kısa ek bilgi, örn. site adı. */
+    val note: String? = null,
+    /** Kısa tanıtım; listede birkaç satırı gösterilir. */
+    val description: String? = null,
+)
+
+/** Arama sonucunun sonradan gelen bilgileri; dolu alanlar [NovelItem]'dakilerin yerine geçer. */
+data class NovelSummary(
+    val url: String,
+    val author: String? = null,
+    val description: String? = null,
+    val coverUrl: String? = null,
     val note: String? = null,
 )
 
@@ -64,7 +78,7 @@ object PluginJson {
 
     fun info(v: PluginInfo) = JSONObject()
         .put("id", v.id).put("name", v.name).put("language", v.language).put("baseUrl", v.baseUrl)
-        .put("supportsLinks", v.supportsLinks)
+        .put("supportsLinks", v.supportsLinks).put("supportsDetails", v.supportsDetails)
 
     fun info(o: JSONObject) = PluginInfo(
         id = o.getString("id"),
@@ -72,11 +86,12 @@ object PluginJson {
         language = o.optString("language", "und"),
         baseUrl = o.optStr("baseUrl"),
         supportsLinks = o.optBoolean("supportsLinks", false),
+        supportsDetails = o.optBoolean("supportsDetails", false),
     )
 
     private fun item(v: NovelItem) = JSONObject()
         .put("url", v.url).put("title", v.title).put("author", v.author).put("coverUrl", v.coverUrl)
-        .put("note", v.note)
+        .put("note", v.note).put("description", v.description)
 
     private fun item(o: JSONObject) = NovelItem(
         url = o.getString("url"),
@@ -84,7 +99,34 @@ object PluginJson {
         author = o.optStr("author"),
         coverUrl = o.optStr("coverUrl"),
         note = o.optStr("note"),
+        description = o.optStr("description"),
     )
+
+    fun urls(v: List<String>) = JSONArray(v)
+
+    fun urls(a: JSONArray): List<String> = List(a.length()) { a.getString(it) }
+
+    fun summaries(v: List<NovelSummary>) = JSONObject().put(
+        "items",
+        JSONArray(v.map {
+            JSONObject().put("url", it.url).put("author", it.author).put("description", it.description)
+                .put("coverUrl", it.coverUrl).put("note", it.note)
+        }),
+    )
+
+    fun summaries(o: JSONObject): List<NovelSummary> {
+        val arr = o.getJSONArray("items")
+        return List(arr.length()) {
+            val s = arr.getJSONObject(it)
+            NovelSummary(
+                url = s.getString("url"),
+                author = s.optStr("author"),
+                description = s.optStr("description"),
+                coverUrl = s.optStr("coverUrl"),
+                note = s.optStr("note"),
+            )
+        }
+    }
 
     fun searchPage(v: SearchPage) = JSONObject()
         .put("items", JSONArray(v.items.map(::item)))

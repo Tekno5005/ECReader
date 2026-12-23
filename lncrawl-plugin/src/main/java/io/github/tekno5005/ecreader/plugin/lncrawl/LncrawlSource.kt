@@ -9,10 +9,12 @@ import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.ChapterItem
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.plugin.api.NovelItem
+import io.github.tekno5005.ecreader.plugin.api.NovelSummary
 import io.github.tekno5005.ecreader.plugin.api.SearchPage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 
@@ -30,6 +32,23 @@ interface Shelf {
     fun put(book: Book)
 }
 
+/** Arama listesinde gösterilen bilgiler. */
+data class NovelInfo(val author: String?, val description: String?, val coverUrl: String?, val chapters: Int) {
+    companion object {
+        /** Listede birkaç satır görünür; uzun özetin tamamı saklanmaz. */
+        fun shorten(html: String): String {
+            val text = HtmlText.line(html)
+            return if (text.length <= 300) text else text.take(300).substringBeforeLast(' ') + "…"
+        }
+    }
+}
+
+/** Bir kez alınan kitap bilgileri; anahtar kitabın adresi. */
+interface InfoStore {
+    fun info(url: String): NovelInfo?
+    fun putInfo(url: String, info: NovelInfo)
+}
+
 /**
  * lncrawl sunucusunu ECReader'ın kaynak yöntemlerine uyarlar. Sunucu işleri kuyruğa alır:
  * önce iş oluşturulur, sonra durumu sorulur.
@@ -38,6 +57,8 @@ class LncrawlSource(
     private val client: LncrawlClient,
     private val activeJob: ActiveJob,
     private val shelf: Shelf,
+    private val infos: InfoStore,
+    private val web: Web,
     private val sleep: (Long) -> Unit = Thread::sleep,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -53,7 +74,17 @@ class LncrawlSource(
         var lastFoundAt = startedAt
     }
 
+    /** Bir arama sonucunun bilgilerini getiren sunucu işi. */
+    private class Lookup(val jobId: String, val startedAt: Long)
+
     private var current: Search? = null
+    private val lookups = ConcurrentHashMap<String, Lookup>()
+
+    /** Son aramanın durumu: siteye soruldu mu, bilgisi bulunamayanlar, sonuç satırlarındaki notlar. */
+    private var siteQuery: String? = null
+    private val failed = HashSet<String>()
+    private val notes = HashMap<String, String>()
+
     private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "lncrawl").apply { isDaemon = true } }
 
     // ------------------------------------------------------------ Arama
@@ -85,11 +116,17 @@ class LncrawlSource(
         title = b.title,
         author = b.author,
         note = listOfNotNull(Links.host(b.url), "${b.chapters} bölüm", "daha önce açıldı").joinToString(" · "),
+        coverUrl = infos.info(b.url)?.coverUrl,
+        description = infos.info(b.url)?.description,
     )
 
     private fun startSearch(query: String, page: Int): Search {
         // Sunucu, temel hesaplarda aynı anda tek aramaya izin verir.
         cancelActive()
+        cancelLookups()
+        siteQuery = query
+        failed.clear()
+        notes.clear()
         val site = if (page == 1) client.account.site else ""
         val library = if (page == 1) {
             shelf.books()
@@ -110,10 +147,16 @@ class LncrawlSource(
         val found = job.optJSONObject("extra")?.optJSONArray("search_results").objects().mapNotNull { o ->
             val url = o.text("url") ?: return@mapNotNull null
             val link = Links.novel(url)
+            val note = listOfNotNull(Links.host(link), o.text("info")?.let(HtmlText::line)).joinToString(" · ")
+            notes[link] = note
+            val known = infos.info(link)?.let { summary(link, it) }
             NovelItem(
                 url = link,
                 title = o.text("title") ?: link,
-                note = listOfNotNull(Links.host(link), o.text("info")?.let(HtmlText::line)).joinToString(" · "),
+                author = known?.author,
+                coverUrl = known?.coverUrl,
+                note = known?.note ?: note,
+                description = known?.description,
             )
         }
         val known = search.library.mapTo(HashSet()) { it.url.trimEnd('/') }
@@ -171,15 +214,121 @@ class LncrawlSource(
         }
     }
 
+    // ------------------------------------------------------------ Sonuçların kapağı ve özeti
+
+    /** Beklemez: hazır olanları döndürür, eksikler için iş açar. Boş liste süren işleri durdurur. */
+    @Synchronized
+    fun details(urls: List<String>): List<NovelSummary> {
+        if (urls.isEmpty()) {
+            cancelLookups()
+            return emptyList()
+        }
+        // ECReader aramayı durdurmuşsa sunucudaki iş de dursun; yoksa bilgi işleri onun arkasında bekler.
+        if (current != null) cancelActive()
+        fun missing() = urls.filter { infos.info(it) == null && it !in failed }
+        if (missing().any(Links::isNovelbuddy)) askNovelbuddy(missing())
+        pollLookups()
+        for (url in missing()) {
+            if (!lookups.containsKey(url) && !startLookup(url)) break
+        }
+        return urls.mapNotNull { url ->
+            infos.info(url)?.let { summary(url, it) } ?: if (url in failed) NovelSummary(url) else null
+        }
+    }
+
+    private fun summary(url: String, info: NovelInfo) = NovelSummary(
+        url = url,
+        author = info.author,
+        description = info.description,
+        coverUrl = info.coverUrl,
+        note = notes[url]?.let { if (info.chapters > 0) "$it · ${info.chapters} bölüm" else it },
+    )
+
+    private fun askNovelbuddy(urls: List<String>) {
+        val query = siteQuery ?: return
+        siteQuery = null
+        val found = Novelbuddy.search(web, query)
+        urls.filter(Links::isNovelbuddy).forEach { url -> found[Novelbuddy.slug(url)]?.let { infos.putInfo(url, it) } }
+    }
+
+    private fun pollLookups() {
+        for ((url, lookup) in lookups) {
+            val job = try {
+                client.get("/job/${lookup.jobId}")
+            } catch (e: LncrawlException) {
+                if (e.code != 404) throw e
+                null
+            }
+            when {
+                job == null -> failed += url
+                job.optBoolean("is_done") || job.optInt("done") > 0 -> {
+                    val id = job.optJSONObject("extra")?.text("novel_id")
+                    if (id == null || failure(job) != null) failed += url else remember(url, client.get("/novel/$id"))
+                }
+                now() - lookup.startedAt > LOOKUP_TIMEOUT -> {
+                    failed += url
+                    cancel(lookup.jobId)
+                }
+                else -> continue
+            }
+            lookups.remove(url)
+        }
+    }
+
+    /** Şimdilik yeni iş açılamıyorsa false. */
+    private fun startLookup(url: String): Boolean {
+        shelf.books().firstOrNull { it.url == url }?.let { ready(it.id) }?.let {
+            remember(url, it)
+            return true
+        }
+        if (lookups.size >= MAX_LOOKUPS) return false
+        try {
+            val created = createNovelJob(url)
+            val known = created.optJSONObject("extra")?.text("novel_id")?.let(::ready)
+            if (known != null) {
+                cancel(created.getString("id"))
+                remember(url, known)
+            } else {
+                lookups[url] = Lookup(created.getString("id"), now())
+            }
+        } catch (e: LncrawlException) {
+            // Hesabın iş sınırı dolu; yer açılınca denenir.
+            if (e.code == 429) return false
+            if (e.code !in 400..499 || e.code == 401) throw e
+            failed += url
+        }
+        return true
+    }
+
+    private fun remember(url: String, novel: JSONObject) = infos.putInfo(
+        url,
+        NovelInfo(
+            author = novel.text("authors"),
+            description = novel.text("synopsis")?.let(NovelInfo::shorten),
+            coverUrl = novel.text("cover_url"),
+            chapters = novel.optInt("chapter_count"),
+        ),
+    )
+
+    private fun cancelLookups() {
+        lookups.keys.toList().forEach { url -> lookups.remove(url)?.let { cancel(it.jobId) } }
+    }
+
     // ------------------------------------------------------------ Kitap
+
+    private fun createNovelJob(link: String): JSONObject =
+        client.post("/job/create/fetch-novels", JSONObject().put("urls", JSONArray().put(link)).put("full", false))
 
     fun novel(url: String, refresh: Boolean): NovelDetails {
         val link = Links.novel(url)
+        // Açılan kitabın bilgisi zaten alınıyorsa o iş sürer; diğerleri sırayı tutmasın.
+        val running = lookups.remove(link)
+        cancelLookups()
         if (!refresh) {
             shelf.books().firstOrNull { it.url.trimEnd('/').equals(link.trimEnd('/'), ignoreCase = true) }
                 ?.let { ready(it.id) }?.let { return details(it) }
         }
-        val created = client.post("/job/create/fetch-novels", JSONObject().put("urls", JSONArray().put(link)).put("full", false))
+        val created = running?.let { client.get("/job/${it.jobId}") } ?: createNovelJob(link)
         if (!refresh) {
             // Kitap sunucuda zaten varsa kimliği iş oluşturulurken gelir; yeniden taranması beklenmez.
             created.optJSONObject("extra")?.text("novel_id")?.let(::ready)?.let { novel ->
@@ -223,7 +372,10 @@ class LncrawlSource(
                 .sortedBy { it.optInt("serial") }
                 .distinctBy { it.getString("id") }
                 .map { ChapterItem(CHAPTER_PREFIX + it.getString("id"), it.text("title") ?: "Bölüm ${it.optInt("serial")}") },
-        ).also { shelf.put(Book(it.url, id, it.title, it.author, it.chapters.size)) }
+        ).also {
+            shelf.put(Book(it.url, id, it.title, it.author, it.chapters.size))
+            remember(it.url, novel)
+        }
     }
 
     // ------------------------------------------------------------ Bölüm
@@ -301,6 +453,9 @@ class LncrawlSource(
         private const val ALL_TIMEOUT = 300_000L
         private const val ALL_MINIMUM = 60_000L
         private const val ALL_QUIET = 45_000L
+        /** Temel hesabın 10 iş sınırında okumaya yer kalsın, sunucunun belleği dolmasın. */
+        private const val MAX_LOOKUPS = 3
+        private const val LOOKUP_TIMEOUT = 180_000L
         private const val NOVEL_TIMEOUT = 240_000L
         private const val CHAPTER_TIMEOUT = 120_000L
     }

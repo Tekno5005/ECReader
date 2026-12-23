@@ -20,7 +20,12 @@ kodunu kendi sürecine yüklemez; eklentinin `ContentProvider`'ını çağırır
 Uzun süren aramalar: beklemeden `SearchPage(pending = true, message = …)` ile eldeki sonuçları
 döndürün; ECReader aynı sorguyu tekrar tekrar sorar, kullanıcı bu sırada aramayı durdurabilir.
 `PluginInfo.supportsLinks = true` ise arama kutusuna yapıştırılan bağlantı `novel(url)` ile açılır.
-`novel(url, refresh)` ezilirse yenile düğmesi ayırt edilebilir. Bu alanların hepsi isteğe bağlıdır.
+`novel(url, refresh)` ezilirse yenile düğmesi ayırt edilebilir.
+
+Kapak ve özet: arama yanıtında hazırsa `NovelItem.coverUrl` ve `description` doldurun. Sonradan alınacaksa
+`PluginInfo.supportsDetails = true` yapıp `details(urls)` yöntemini uygulayın; ECReader ekrandaki sonuçlar için
+hepsi dönene dek sorar, boş listeyle işi durdurur. ECReader ağa çıkmadığından resmi `cover(url)` verir;
+küçültme temel sınıfta yapılır. Bu alanların hepsi isteğe bağlıdır.
 
 Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni sunar).
 
