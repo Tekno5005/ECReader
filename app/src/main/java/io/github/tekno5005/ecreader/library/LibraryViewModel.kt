@@ -18,6 +18,7 @@ import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.ScanReport
 import io.github.tekno5005.ecreader.data.ShelfEntity
+import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.SettingsRepository
@@ -298,6 +299,10 @@ class LibraryViewModel(
 
     fun setTheme(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setAccent(accent: AccentColor) {
+        viewModelScope.launch { settings.setAccent(accent) }
     }
 
     fun markOpened(bookId: Long) {

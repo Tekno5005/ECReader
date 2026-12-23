@@ -142,13 +142,12 @@ fun EpubReaderScreen(
 
 /**
  * Uygulama ayarlarını Readium tercihlerine çevirir. Satır aralığı, hizalama, tireleme ve
- * kalınlık yayıncı stilleri kapalıyken uygulanır; hepsi özgünse yayıncı stilleri korunur.
+ * kalınlık yalnızca yayıncı stilleri kapalıyken uygulanır; satır aralığı her zaman bir sayı
+ * olduğundan yayıncı stilleri hep kapalıdır. null kalan ayarda kitabınki geçerlidir.
  */
 @OptIn(ExperimentalReadiumApi::class)
-private fun epubPreferences(pageTheme: ThemeMode, style: ReadingStyle, turn: PageTurn, twoPages: Boolean): EpubPreferences {
-    val custom = style.lineHeight != null || style.align != TextAlignment.ORIGINAL || style.hyphens ||
-        abs(style.fontWeight - 1.0) > 0.01
-    return EpubPreferences(
+private fun epubPreferences(pageTheme: ThemeMode, style: ReadingStyle, turn: PageTurn, twoPages: Boolean): EpubPreferences =
+    EpubPreferences(
         theme = when (pageTheme) {
             ThemeMode.NIGHT -> Theme.DARK
             ThemeMode.SEPIA -> Theme.SEPIA
@@ -156,7 +155,7 @@ private fun epubPreferences(pageTheme: ThemeMode, style: ReadingStyle, turn: Pag
         },
         fontSize = style.fontSize,
         fontFamily = style.font.css?.let(::FontFamily),
-        fontWeight = if (custom) style.fontWeight else null,
+        fontWeight = style.fontWeight.takeIf { abs(it - 1.0) > 0.01 },
         lineHeight = style.lineHeight,
         textAlign = when (style.align) {
             TextAlignment.ORIGINAL -> null
@@ -165,14 +164,13 @@ private fun epubPreferences(pageTheme: ThemeMode, style: ReadingStyle, turn: Pag
             TextAlignment.CENTER -> ReadiumTextAlign.CENTER
             TextAlignment.RIGHT -> ReadiumTextAlign.RIGHT
         },
-        hyphens = if (custom) style.hyphens else null,
-        publisherStyles = !custom,
+        hyphens = style.hyphens,
+        publisherStyles = false,
         pageMargins = if (style.margins) 1.4 else 0.4,
         scroll = turn == PageTurn.VERTICAL,
         // AUTO: geniş ekranda (yatay telefon, açık katlanabilir) iki sütun.
         columnCount = if (twoPages) ColumnCount.AUTO else ColumnCount.ONE,
     )
-}
 
 @OptIn(ExperimentalReadiumApi::class, FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable

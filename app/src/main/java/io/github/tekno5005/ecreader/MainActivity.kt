@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
 import io.github.tekno5005.ecreader.reader.SelectionMenu
 import io.github.tekno5005.ecreader.reader.VolumeKeys
+import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
 
@@ -57,7 +58,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             val themeMode by container.settings.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-            ECReaderTheme(themeMode = themeMode) {
+            val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
+            ECReaderTheme(themeMode = themeMode, accent = accent) {
                 ECReaderNavHost(container = container)
             }
         }

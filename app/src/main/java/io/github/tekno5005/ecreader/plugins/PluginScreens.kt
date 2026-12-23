@@ -434,7 +434,7 @@ fun PluginChapterScreen(
                             paragraph,
                             color = fg,
                             fontSize = (18 * fontSize).sp,
-                            lineHeight = (18 * fontSize * (style.lineHeight ?: 1.5)).sp,
+                            lineHeight = (18 * fontSize * style.lineHeight).sp,
                             fontFamily = family,
                             fontWeight = FontWeight((400 * style.fontWeight).toInt().coerceIn(100, 900)),
                             textAlign = when (style.align) {

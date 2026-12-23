@@ -5,43 +5,34 @@
  */
 package io.github.tekno5005.ecreader.reader
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,18 +40,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.tekno5005.ecreader.settings.BuiltInStyles
-import io.github.tekno5005.ecreader.settings.NamedStyle
+import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.ReadingFont
 import io.github.tekno5005.ecreader.settings.ReadingStyle
@@ -76,17 +71,17 @@ import kotlin.math.roundToInt
 enum class ReaderKind { PDF, EPUB, PLUGIN }
 
 /**
- * Okuyucu ayarları tek panelde: sayfa çevirme, renk düzeni, metin tarzı, yazı tipi,
- * boyut, kalınlık, satır aralığı, hizalama, iki sayfa, kenar boşluğu ve genel tercihler.
- * Değerler doğrudan [SettingsRepository]'ye yazılır; okuyucular akışlardan izler.
+ * Okuyucu ayarları tek panelde. Her ayarın adı üstte, altında hep aynı ‹ değer › kontrolü var:
+ * oklar bir adım değiştirir, ortadaki değere dokununca sayı yazılır, liste açılır ya da
+ * açık/kapalı değişir. Değerler doğrudan [SettingsRepository]'ye yazılır.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val theme by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+    val accent by settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
     val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
-    val custom by settings.customStyles.collectAsStateWithLifecycle(initialValue = emptyList())
     val turnFlow = if (kind == ReaderKind.PDF) settings.pdfPageTurn else settings.epubPageTurn
     val pageTurn by turnFlow.collectAsStateWithLifecycle(initialValue = PageTurn.HORIZONTAL)
     val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
@@ -97,217 +92,237 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
         scope.launch { settings.updateReadingStyle(change) }
     }
 
-    var saveDialog by remember { mutableStateOf(false) }
-    var deleteTarget by remember { mutableStateOf<NamedStyle?>(null) }
-    val reflow = kind != ReaderKind.PDF
-
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 20.dp),
         ) {
+            OptionSetting(
+                "Renk düzeni", ThemeMode.entries, theme, { it.label() },
+                hint = if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) "Sayfalar orijinal renkleriyle gösterilir." else null,
+                first = true,
+            ) { scope.launch { settings.setThemeMode(it) } }
+            OptionSetting("Vurgu rengi", AccentColor.entries, accent, { it.label }) {
+                scope.launch { settings.setAccent(it) }
+            }
             if (kind != ReaderKind.PLUGIN) {
-                SettingRow("Sayfa çevirme") {
-                    ChipRow(PageTurn.entries, pageTurn, { it.label }) {
-                        scope.launch {
-                            if (kind == ReaderKind.PDF) settings.setPdfPageTurn(it) else settings.setEpubPageTurn(it)
-                        }
+                OptionSetting("Sayfa çevirme", PageTurn.entries, pageTurn, { it.label }) {
+                    scope.launch {
+                        if (kind == ReaderKind.PDF) settings.setPdfPageTurn(it) else settings.setEpubPageTurn(it)
                     }
                 }
             }
-            SettingRow("Renk düzeni") {
-                ChipRow(ThemeMode.entries, theme, { it.label() }) { scope.launch { settings.setThemeMode(it) } }
-            }
-            if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) {
-                Hint("Sistem ve Açık düzende sayfalar orijinal renkleriyle gösterilir.")
-            }
 
-            if (reflow) {
-                HorizontalDivider()
-                Text("Metin tarzı", style = MaterialTheme.typography.titleSmall)
-                StyleChips(
-                    styles = BuiltInStyles + custom,
-                    current = style,
-                    onSelect = { s ->
-                        scope.launch {
-                            settings.setReadingStyle(s.style)
-                            s.theme?.let { settings.setThemeMode(it) }
-                        }
-                    },
-                    onDelete = { s -> deleteTarget = s },
-                    onAdd = { saveDialog = true },
-                )
-
-                SettingRow("Yazı tipi") { FontPicker(style.font) { f -> update { it.copy(font = f) } } }
-
-                SettingRow("Yazı boyutu") {
-                    PercentStepper(
-                        value = style.fontSize,
-                        min = ReadingStyle.MIN_SIZE,
-                        max = ReadingStyle.MAX_SIZE,
-                        step = 0.05,
-                    ) { v -> update { it.copy(fontSize = v) } }
+            if (kind != ReaderKind.PDF) {
+                val families = rememberFontFamilies()
+                OptionSetting("Yazı tipi", ReadingFont.entries, style.font, { it.label }, family = { families[it] }) { f ->
+                    update { it.copy(font = f) }
                 }
-
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Yazı kalınlığı", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Text("%${(style.fontWeight * 100).roundToInt()}", style = MaterialTheme.typography.labelLarge)
-                    }
-                    // Kaydırırken yalnızca yerel değer değişir; bırakınca kaydedilir (her adımda yeniden sayfalama olmasın).
-                    var local by remember(style.fontWeight) { mutableFloatStateOf(style.fontWeight.toFloat()) }
-                    Slider(
-                        value = local,
-                        onValueChange = { local = it },
-                        onValueChangeFinished = { update { s -> s.copy(fontWeight = local.toDouble()) } },
-                        valueRange = ReadingStyle.MIN_WEIGHT.toFloat()..ReadingStyle.MAX_WEIGHT.toFloat(),
-                    )
+                NumberSetting(
+                    "Yazı boyutu (%)", style.fontSize, ReadingStyle.MIN_SIZE..ReadingStyle.MAX_SIZE, 0.05, Percent,
+                ) { v -> update { it.copy(fontSize = v) } }
+                NumberSetting(
+                    "Yazı kalınlığı (%)", style.fontWeight, ReadingStyle.MIN_WEIGHT..ReadingStyle.MAX_WEIGHT, 0.1, Percent,
+                ) { v -> update { it.copy(fontWeight = v) } }
+                NumberSetting(
+                    "Satır aralığı", style.lineHeight, ReadingStyle.MIN_LINE..ReadingStyle.MAX_LINE, 0.1, Decimal,
+                ) { v -> update { it.copy(lineHeight = v) } }
+                OptionSetting("Metin hizalama", TextAlignment.entries, style.align, { it.label }) { a ->
+                    update { it.copy(align = a) }
                 }
-
-                SettingRow("Satır aralığı") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = style.lineHeight == null,
-                            onClick = { update { it.copy(lineHeight = if (it.lineHeight == null) 1.5 else null) } },
-                            label = { Text("Özgün") },
-                        )
-                        if (style.lineHeight != null) {
-                            PercentStepper(
-                                value = style.lineHeight!!,
-                                min = ReadingStyle.MIN_LINE,
-                                max = ReadingStyle.MAX_LINE,
-                                step = 0.1,
-                            ) { v -> update { it.copy(lineHeight = v) } }
-                        }
-                    }
-                }
-
-                SettingRow("Metin hizalama") {
-                    EnumDropdown(TextAlignment.entries, style.align, { it.label }) { a -> update { it.copy(align = a) } }
-                }
-                SwitchRow("Sözcük kesme (tireleme)", style.hyphens) { on -> update { it.copy(hyphens = on) } }
-                SwitchRow("Sayfa kenar boşluğu", style.margins) { on -> update { it.copy(margins = on) } }
+                SwitchSetting("Sözcük kesme (tireleme)", style.hyphens) { on -> update { it.copy(hyphens = on) } }
+                SwitchSetting("Sayfa kenar boşluğu", style.margins) { on -> update { it.copy(margins = on) } }
             }
 
-            HorizontalDivider()
             if (kind != ReaderKind.PLUGIN) {
-                SwitchRow(
+                SwitchSetting(
                     "Yatay yönde iki sayfa",
                     twoPages,
                     hint = if (kind == ReaderKind.PDF) "Yatay sayfa çevirmede, ekran genişken iki sayfa yan yana." else
                         "Telefon yatayken veya katlanabilir ekran açıkken iki sütun.",
                 ) { scope.launch { settings.setTwoPagesLandscape(it) } }
             }
-            SwitchRow("Ses tuşlarıyla sayfa çevir", volumeKeys) { scope.launch { settings.setVolumeKeys(it) } }
-            SwitchRow(
+            SwitchSetting("Ses tuşlarıyla sayfa çevir", volumeKeys) { scope.launch { settings.setVolumeKeys(it) } }
+            SwitchSetting(
                 "Açılışta son kitabı aç",
                 autoOpen,
                 hint = "Uygulama açılınca en son okunan kitap kaldığı yerden açılır.",
             ) { scope.launch { settings.setAutoOpenLast(it) } }
         }
     }
-
-    if (saveDialog) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { saveDialog = false },
-            title = { Text("Metin tarzını kaydet") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Şu anki yazı tipi, boyut, kalınlık, satır aralığı, hizalama ve renk düzeni kaydedilir.")
-                    OutlinedTextField(value = name, onValueChange = { name = it.take(32) }, label = { Text("Ad") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank(),
-                    onClick = {
-                        scope.launch { settings.saveCustomStyle(name.trim(), style, theme) }
-                        saveDialog = false
-                    },
-                ) { Text("Kaydet") }
-            },
-            dismissButton = { TextButton(onClick = { saveDialog = false }) { Text("Vazgeç") } },
-        )
-    }
-    deleteTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("\"${target.name}\" silinsin mi?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch { settings.deleteCustomStyle(target.id) }
-                    deleteTarget = null
-                }) { Text("Sil") }
-            },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Vazgeç") } },
-        )
-    }
 }
 
 // ------------------------------------------------------------------ parçalar
 
+/** Ad üstte, kontrol altta; ayarlar yarı geçirgen ince çizgiyle ayrılır. */
 @Composable
-private fun SettingRow(label: String, content: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 8.dp))
-        content()
-    }
-}
-
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+private fun Setting(label: String, hint: String? = null, first: Boolean = false, control: @Composable () -> Unit) {
+    Column {
+        if (!first) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
+        Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
-            hint?.let { Hint(it) }
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-@Composable
-private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun <T> ChipRow(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items.forEach { item ->
-            FilterChip(selected = item == selected, onClick = { onSelect(item) }, label = { Text(label(item)) })
-        }
-    }
-}
-
-@Composable
-private fun <T> EnumDropdown(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }, shape = MaterialTheme.shapes.small) {
-            Text(label(selected))
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-        }
-        AppMenu(expanded = open, onDismiss = { open = false }) {
-            items.forEach { item ->
-                AppMenuItem(text = label(item), selected = item == selected, onClick = {
-                    open = false
-                    onSelect(item)
-                })
+            control()
+            hint?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** Bütün ayarların ortak kontrolü: ‹ değer ›. Bir yönde adım yoksa o ok null'dır. */
+@Composable
+private fun Stepper(label: String, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, value: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).border(1.dp, MaterialTheme.colorScheme.outline),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "$label: önceki")
+        }
+        Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { value() }
+        IconButton(onClick = { onNext?.invoke() }, enabled = onNext != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "$label: sonraki")
+        }
+    }
+}
+
+@Composable
+private fun ValueText(text: String, onClick: () -> Unit, family: FontFamily? = null) {
+    Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            fontFamily = family,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun <T> OptionSetting(
+    label: String,
+    items: List<T>,
+    selected: T,
+    text: (T) -> String,
+    hint: String? = null,
+    first: Boolean = false,
+    family: (T) -> FontFamily? = { null },
+    onSelect: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val index = items.indexOf(selected)
+    Setting(label, hint, first) {
+        Stepper(
+            label,
+            onPrevious = if (index > 0) ({ onSelect(items[index - 1]) }) else null,
+            onNext = if (index < items.lastIndex) ({ onSelect(items[index + 1]) }) else null,
+        ) {
+            ValueText(text(selected), onClick = { open = true }, family = family(selected))
+            AppMenu(expanded = open, onDismiss = { open = false }) {
+                items.forEach { item ->
+                    AppMenuItem(
+                        text = text(item),
+                        selected = item == selected,
+                        fontFamily = family(item),
+                        onClick = {
+                            open = false
+                            onSelect(item)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchSetting(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+    Setting(label, hint) {
+        Stepper(
+            label,
+            onPrevious = if (checked) ({ onChange(false) }) else null,
+            onNext = if (!checked) ({ onChange(true) }) else null,
+        ) {
+            ValueText(if (checked) "Açık" else "Kapalı", onClick = { onChange(!checked) })
+        }
+    }
+}
+
+/** Sayının ekrandaki yazılışı. */
+private class NumberFormat(val keyboard: KeyboardType, val show: (Double) -> String, val read: (String) -> Double?)
+
+/** 1.05 <-> "105"; ayarın adında (%) yazar. */
+private val Percent = NumberFormat(
+    keyboard = KeyboardType.Number,
+    show = { (it * 100).roundToInt().toString() },
+    read = { text -> text.toIntOrNull()?.let { it / 100.0 } },
+)
+
+/** 1.5 <-> "1,5" */
+private val Decimal = NumberFormat(
+    keyboard = KeyboardType.Decimal,
+    show = { v -> ((v * 100).roundToInt() / 100.0).toString().replace('.', ',') },
+    read = { text -> text.replace(',', '.').toDoubleOrNull() },
+)
+
+@Composable
+private fun NumberSetting(
+    label: String,
+    value: Double,
+    range: ClosedFloatingPointRange<Double>,
+    step: Double,
+    format: NumberFormat,
+    onChange: (Double) -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    var text by remember(value) { mutableStateOf(format.show(value)) }
+    // Panel açılırken de "odak yok" olayı gelir; yalnızca gerçekten düzenlendiyse kaydedilir.
+    var wasFocused by remember { mutableStateOf(false) }
+    // Yazılıp henüz kaydedilmemiş sayı varsa oklar ondan devam eder.
+    val current = format.read(text) ?: value
+
+    fun set(v: Double) {
+        val next = Math.round(v.coerceIn(range) * 100) / 100.0
+        text = format.show(next)
+        onChange(next)
+    }
+
+    Setting(label) {
+        Stepper(
+            label,
+            onPrevious = if (current > range.start) ({ set(current - step) }) else null,
+            onNext = if (current < range.endInclusive) ({ set(current + step) }) else null,
+        ) {
+            val textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            BasicTextField(
+                value = text,
+                onValueChange = { input -> text = input.filter { it.isDigit() || (format === Decimal && it in ",.") }.take(4) },
+                singleLine = true,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(keyboardType = format.keyboard, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = label }
+                    .onFocusChanged {
+                        if (wasFocused && !it.isFocused) set(format.read(text) ?: value)
+                        wasFocused = it.isFocused
+                    },
+            )
         }
     }
 }
 
 @OptIn(ExperimentalTextApi::class)
 @Composable
-private fun FontPicker(selected: ReadingFont, onSelect: (ReadingFont) -> Unit) {
+private fun rememberFontFamilies(): Map<ReadingFont, FontFamily> {
     val assets = LocalContext.current.assets
-    val families = remember(assets) {
+    return remember(assets) {
         ReadingFont.entries.associateWith { f ->
             when {
                 f.regular != null -> FontFamily(Font(f.regular, assets))
@@ -316,95 +331,6 @@ private fun FontPicker(selected: ReadingFont, onSelect: (ReadingFont) -> Unit) {
                 else -> FontFamily.Serif
             }
         }
-    }
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }, shape = MaterialTheme.shapes.small) {
-            Text(selected.label, fontFamily = families[selected])
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-        }
-        AppMenu(expanded = open, onDismiss = { open = false }) {
-            ReadingFont.entries.forEach { f ->
-                AppMenuItem(
-                    text = f.label,
-                    selected = f == selected,
-                    fontFamily = families[f],
-                    onClick = {
-                        open = false
-                        onSelect(f)
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** − [ %değer ] + ; ortadaki kutuya elle yüzde yazılabilir. */
-@Composable
-private fun PercentStepper(value: Double, min: Double, max: Double, step: Double, onChange: (Double) -> Unit) {
-    fun emit(v: Double) = onChange((Math.round(v.coerceIn(min, max) * 100) / 100.0))
-    var text by remember(value) { mutableStateOf((value * 100).roundToInt().toString()) }
-    // Yalnızca gerçekten düzenlendiyse kaydet: panel açılırken de "odak yok" olayı gelir.
-    var wasFocused by remember { mutableStateOf(false) }
-    fun commit() {
-        val percent = text.filter { it.isDigit() }.toIntOrNull()
-        if (percent == null) text = (value * 100).roundToInt().toString() else emit(percent / 100.0)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilledTonalIconButton(onClick = { emit(value - step) }, shape = MaterialTheme.shapes.small, enabled = value > min) {
-            Icon(Icons.Filled.Remove, contentDescription = "Azalt")
-        }
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it.filter(Char::isDigit).take(3) },
-            singleLine = true,
-            suffix = { Text("%") },
-            textStyle = TextStyle(textAlign = TextAlign.End),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { commit() }),
-            modifier = Modifier.width(92.dp).onFocusChanged {
-                if (wasFocused && !it.isFocused) commit()
-                wasFocused = it.isFocused
-            },
-        )
-        FilledTonalIconButton(onClick = { emit(value + step) }, shape = MaterialTheme.shapes.small, enabled = value < max) {
-            Icon(Icons.Filled.Add, contentDescription = "Artır")
-        }
-    }
-}
-
-@Composable
-private fun StyleChips(
-    styles: List<NamedStyle>,
-    current: ReadingStyle,
-    onSelect: (NamedStyle) -> Unit,
-    onDelete: (NamedStyle) -> Unit,
-    onAdd: () -> Unit,
-) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        styles.forEach { s ->
-            FilterChip(
-                selected = s.style == current,
-                onClick = { onSelect(s) },
-                label = { Text(s.name) },
-                // Kullanıcı tarzlarında silme düğmesi.
-                trailingIcon = if (s.builtIn) null else {
-                    {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = "Sil",
-                            modifier = Modifier.size(18.dp).clickable { onDelete(s) },
-                        )
-                    }
-                },
-            )
-        }
-        FilterChip(
-            selected = false,
-            onClick = onAdd,
-            label = { Text("Kaydet") },
-            leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-        )
     }
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -53,6 +54,7 @@ fun AppMenuItem(
     text: String,
     onClick: () -> Unit,
     icon: ImageVector? = null,
+    iconTint: Color? = null,
     selected: Boolean? = null,
     fontFamily: FontFamily? = null,
 ) {
@@ -67,7 +69,7 @@ fun AppMenuItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = iconTint ?: color, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
         }
         Text(text, color = color, fontFamily = fontFamily, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

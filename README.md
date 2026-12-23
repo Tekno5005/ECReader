@@ -20,8 +20,8 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
 - **Sözlük ve çeviri:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
-- **Metin tarzları:** 10 hazır tarz ve kullanıcının kaydettiği tarzlar; 11 yazı tipi, boyut, kalınlık,
-  satır aralığı, hizalama, tireleme, kenar boşluğu.
+- **Okuma ayarları:** 11 yazı tipi, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
+  hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
 - **Yer imleri ve notlar:** PDF ve EPUB için; EPUB notları metinde vurgulanır.
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
 - **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
@@ -32,6 +32,7 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
+  Vurgu rengi varsayılan olarak gridir, kütüphane menüsünden veya okuma ayarlarından değiştirilir.
 
 ## Mimari
 Tek modül, paketlere bölünmüş:

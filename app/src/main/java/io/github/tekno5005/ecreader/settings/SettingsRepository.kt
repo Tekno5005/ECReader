@@ -26,6 +26,7 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 class SettingsRepository(private val context: Context) {
 
     val themeMode: Flow<ThemeMode> = enumPref(KEY_THEME, ThemeMode.SYSTEM)
+    val accent: Flow<AccentColor> = enumPref(KEY_ACCENT, AccentColor.GRAY)
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
     val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.LIST)
     /**
@@ -47,11 +48,6 @@ class SettingsRepository(private val context: Context) {
         }
         .distinctUntilChanged()
 
-    /** Kullanıcının kaydettiği metin tarzları. */
-    val customStyles: Flow<List<NamedStyle>> = context.dataStore.data
-        .map { NamedStyle.listFromJson(it[KEY_CUSTOM_STYLES]) }
-        .distinctUntilChanged()
-
     val epubPageTurn: Flow<PageTurn> = enumPref(KEY_EPUB_TURN, PageTurn.HORIZONTAL)
     val pdfPageTurn: Flow<PageTurn> = enumPref(KEY_PDF_TURN, PageTurn.VERTICAL)
     val twoPagesLandscape: Flow<Boolean> = boolPref(KEY_TWO_PAGES, true)
@@ -61,15 +57,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setReadingStyle(style: ReadingStyle) = put(KEY_STYLE, style.toJson().toString())
     suspend fun updateReadingStyle(change: (ReadingStyle) -> ReadingStyle) =
         setReadingStyle(change(readingStyle.first()))
-
-    suspend fun saveCustomStyle(name: String, style: ReadingStyle, theme: ThemeMode?) {
-        val list = customStyles.first() + NamedStyle("c-" + java.util.UUID.randomUUID(), name, style, theme)
-        put(KEY_CUSTOM_STYLES, NamedStyle.listToJson(list))
-    }
-
-    suspend fun deleteCustomStyle(id: String) {
-        put(KEY_CUSTOM_STYLES, NamedStyle.listToJson(customStyles.first().filterNot { it.id == id }))
-    }
 
     suspend fun setEpubPageTurn(turn: PageTurn) = put(KEY_EPUB_TURN, turn.name)
     suspend fun setPdfPageTurn(turn: PageTurn) = put(KEY_PDF_TURN, turn.name)
@@ -117,6 +104,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
+    suspend fun setAccent(accent: AccentColor) = put(KEY_ACCENT, accent.name)
     suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
 
@@ -138,6 +126,7 @@ class SettingsRepository(private val context: Context) {
 
     companion object {
         private val KEY_THEME = stringPreferencesKey("theme_mode")
+        private val KEY_ACCENT = stringPreferencesKey("accent_color")
         private val KEY_SORT = stringPreferencesKey("library_sort")
         private val KEY_VIEW = stringPreferencesKey("library_view")
         private val KEY_FONT = stringPreferencesKey("reading_font")
@@ -148,7 +137,6 @@ class SettingsRepository(private val context: Context) {
         // Eski sürümden; yalnızca aktarım için okunur.
         private val KEY_FONT_SIZE = doublePreferencesKey("epub_font_size")
         private val KEY_STYLE = stringPreferencesKey("reading_style")
-        private val KEY_CUSTOM_STYLES = stringPreferencesKey("custom_styles")
         private val KEY_EPUB_TURN = stringPreferencesKey("epub_page_turn")
         private val KEY_PDF_TURN = stringPreferencesKey("pdf_page_turn")
         private val KEY_TWO_PAGES = booleanPreferencesKey("two_pages_landscape")

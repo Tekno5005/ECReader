@@ -45,7 +45,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Square
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
@@ -85,11 +87,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
+import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.components.AppMenu
 import io.github.tekno5005.ecreader.ui.components.AppMenuItem
+import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +107,7 @@ fun LibraryScreen(
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val theme by container.settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+    val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
     val snackbar = remember { SnackbarHostState() }
 
     var searching by remember { mutableStateOf(false) }
@@ -163,6 +168,7 @@ fun LibraryScreen(
             LibraryTopBar(
                 state = state,
                 theme = theme,
+                accent = accent,
                 searching = searching,
                 onSearchChange = { active ->
                     searching = active
@@ -172,6 +178,7 @@ fun LibraryScreen(
                 onToggleView = vm::toggleViewMode,
                 onSort = vm::setSort,
                 onTheme = vm::setTheme,
+                onAccent = vm::setAccent,
                 onFolders = { showFolders = true },
                 onVocabulary = onOpenVocabulary,
                 onPlugins = onOpenPlugins,
@@ -288,12 +295,14 @@ fun LibraryScreen(
 private fun LibraryTopBar(
     state: LibraryUiState,
     theme: ThemeMode,
+    accent: AccentColor,
     searching: Boolean,
     onSearchChange: (Boolean) -> Unit,
     onQueryChange: (String) -> Unit,
     onToggleView: () -> Unit,
     onSort: (LibrarySort) -> Unit,
     onTheme: (ThemeMode) -> Unit,
+    onAccent: (AccentColor) -> Unit,
     onFolders: () -> Unit,
     onVocabulary: () -> Unit,
     onPlugins: () -> Unit,
@@ -302,6 +311,7 @@ private fun LibraryTopBar(
     var sortMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var themeMenu by remember { mutableStateOf(false) }
+    var accentMenu by remember { mutableStateOf(false) }
 
     TopAppBar(
         navigationIcon = {
@@ -409,6 +419,28 @@ private fun LibraryTopBar(
                                 themeMenu = true
                             },
                         )
+                        AppMenuItem(
+                            text = "Vurgu rengi",
+                            icon = Icons.Filled.Palette,
+                            onClick = {
+                                moreMenu = false
+                                accentMenu = true
+                            },
+                        )
+                    }
+                    AppMenu(expanded = accentMenu, onDismiss = { accentMenu = false }) {
+                        AccentColor.entries.forEach { color ->
+                            AppMenuItem(
+                                text = color.label,
+                                icon = Icons.Filled.Square,
+                                iconTint = Color(if (LocalUiTheme.current == ThemeMode.NIGHT) color.dark else color.light),
+                                selected = color == accent,
+                                onClick = {
+                                    accentMenu = false
+                                    onAccent(color)
+                                },
+                            )
+                        }
                     }
                     AppMenu(expanded = themeMenu, onDismiss = { themeMenu = false }) {
                         ThemeMode.entries.forEach { mode ->

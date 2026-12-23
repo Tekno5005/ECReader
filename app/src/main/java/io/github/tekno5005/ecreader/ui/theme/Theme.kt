@@ -15,11 +15,14 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.ThemeMode
 
 /**
@@ -36,68 +39,69 @@ private fun ColorScheme.withPalette(
     muted: Color,
     line: Color,
     lineSoft: Color,
-    selected: Color,
-): ColorScheme = copy(
-    primary = accent,
-    onPrimary = onAccent,
-    primaryContainer = selected,
-    onPrimaryContainer = text,
-    inversePrimary = selected,
-    secondary = accent,
-    onSecondary = onAccent,
-    secondaryContainer = selected,
-    onSecondaryContainer = text,
-    tertiary = accent,
-    onTertiary = onAccent,
-    tertiaryContainer = selected,
-    onTertiaryContainer = text,
-    background = background,
-    onBackground = text,
-    surface = surface,
-    onSurface = text,
-    surfaceVariant = selected,
-    onSurfaceVariant = muted,
-    // Yükseklik rengi değiştirmez: düz yüzeyler.
-    surfaceTint = surface,
-    inverseSurface = text,
-    inverseOnSurface = surface,
-    outline = line,
-    outlineVariant = lineSoft,
-    surfaceBright = surface,
-    surfaceDim = background,
-    surfaceContainer = surface,
-    surfaceContainerHigh = surface,
-    surfaceContainerHighest = selected,
-    surfaceContainerLow = surface,
-    surfaceContainerLowest = surface,
-)
+): ColorScheme {
+    val selected = accent.copy(alpha = 0.18f).compositeOver(surface)
+    return copy(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = selected,
+        onPrimaryContainer = text,
+        inversePrimary = selected,
+        secondary = accent,
+        onSecondary = onAccent,
+        secondaryContainer = selected,
+        onSecondaryContainer = text,
+        tertiary = accent,
+        onTertiary = onAccent,
+        tertiaryContainer = selected,
+        onTertiaryContainer = text,
+        background = background,
+        onBackground = text,
+        surface = surface,
+        onSurface = text,
+        surfaceVariant = selected,
+        onSurfaceVariant = muted,
+        // Yükseklik rengi değiştirmez: düz yüzeyler.
+        surfaceTint = surface,
+        inverseSurface = text,
+        inverseOnSurface = surface,
+        outline = line,
+        outlineVariant = lineSoft,
+        surfaceBright = surface,
+        surfaceDim = background,
+        surfaceContainer = surface,
+        surfaceContainerHigh = surface,
+        surfaceContainerHighest = selected,
+        surfaceContainerLow = surface,
+        surfaceContainerLowest = surface,
+    )
+}
 
-private val LightColors = lightColorScheme().withPalette(
-    accent = LightPrimary,
+private fun lightColors(accent: AccentColor) = lightColorScheme().withPalette(
+    accent = Color(accent.light),
     onAccent = Color.White,
     background = LightBackground,
     surface = LightSurface,
     text = LightOnSurface,
-    muted = Color(0xFF665D55),
-    line = Color(0xFF85796E),
-    lineSoft = Color(0xFFDCD3CA),
-    selected = Color(0xFFEFE3D8),
+    muted = Color(0xFF5E5E5E),
+    line = Color(0xFF7D7D7D),
+    lineSoft = Color(0xFFD6D6D6),
 )
 
-private val NightColors = darkColorScheme().withPalette(
-    accent = NightPrimary,
-    onAccent = Color(0xFF2B1A0C),
+private fun nightColors(accent: AccentColor) = darkColorScheme().withPalette(
+    accent = Color(accent.dark),
+    onAccent = Color(0xFF1A1A1A),
     background = NightBackground,
     surface = NightSurface,
     text = NightOnSurface,
-    muted = Color(0xFFA79F97),
-    line = Color(0xFF7D756E),
-    lineSoft = Color(0xFF3A3633),
-    selected = Color(0xFF3B3028),
+    muted = Color(0xFFA3A3A3),
+    line = Color(0xFF7A7A7A),
+    lineSoft = Color(0xFF383838),
 )
 
-private val SepiaColors = lightColorScheme().withPalette(
-    accent = SepiaPrimary,
+/** Kâğıt rengi temanın kendisidir; vurgu rengi diğer temalardaki gibi ayardan gelir. */
+private fun sepiaColors(accent: AccentColor) = lightColorScheme().withPalette(
+    accent = Color(accent.light),
     onAccent = Color.White,
     background = SepiaBackground,
     surface = SepiaSurface,
@@ -105,7 +109,6 @@ private val SepiaColors = lightColorScheme().withPalette(
     muted = Color(0xFF76604E),
     line = Color(0xFF94795F),
     lineSoft = Color(0xFFDDCDB0),
-    selected = Color(0xFFEBDCBD),
 )
 
 /** Keskin köşeler: menü, panel, pencere, kart, çip ve metin kutuları. */
@@ -138,15 +141,17 @@ fun pageThemeFor(themeMode: ThemeMode): ThemeMode = when (themeMode) {
 }
 
 @Composable
-fun ECReaderTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
+fun ECReaderTheme(themeMode: ThemeMode, accent: AccentColor, content: @Composable () -> Unit) {
     val resolved = when (themeMode) {
         ThemeMode.SYSTEM -> if (isSystemInDarkTheme()) ThemeMode.NIGHT else ThemeMode.LIGHT
         else -> themeMode
     }
-    val colors: ColorScheme = when (resolved) {
-        ThemeMode.NIGHT -> NightColors
-        ThemeMode.SEPIA -> SepiaColors
-        else -> LightColors
+    val colors: ColorScheme = remember(resolved, accent) {
+        when (resolved) {
+            ThemeMode.NIGHT -> nightColors(accent)
+            ThemeMode.SEPIA -> sepiaColors(accent)
+            else -> lightColors(accent)
+        }
     }
 
     val view = LocalView.current
