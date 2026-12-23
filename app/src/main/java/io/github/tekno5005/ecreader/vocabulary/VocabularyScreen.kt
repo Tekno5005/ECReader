@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +50,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.VocabularyEntity
+import io.github.tekno5005.ecreader.ui.components.BackButton
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -68,11 +68,7 @@ fun VocabularyScreen(words: WordService, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(items?.let { "Sözlüğüm (${it.size})" } ?: "Sözlüğüm") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
-                    }
-                },
+                navigationIcon = { BackButton(onBack) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

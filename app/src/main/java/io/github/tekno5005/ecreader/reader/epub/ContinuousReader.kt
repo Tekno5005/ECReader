@@ -73,8 +73,7 @@ class ContinuousReader(
     }
 
     private val links = publication.readingOrder
-    private val hrefs = links.map { it.url().toString() }
-    private val indexes = hrefs.withIndex().associate { (i, href) -> href to i }
+    private val indexes = chapterIndexes(links)
     private val assets = context.applicationContext.assets
     private val rtl = publication.metadata.languages.firstOrNull().orEmpty().substringBefore('-').lowercase(Locale.ROOT) in RTL
     private var notes: List<Locator> = emptyList()
@@ -154,7 +153,7 @@ class ContinuousReader(
         if (started) return
         started = true
         val config = JSONObject()
-            .put("order", JSONArray(hrefs))
+            .put("order", JSONArray(links.map { it.url().toString() }))
             .put("css", css())
             .put("look", look())
             .put("notes", notesJson())
@@ -179,14 +178,11 @@ class ContinuousReader(
         return list[at].copyWithLocations(progression = progression)
     }
 
-    private fun target(locator: Locator?): JSONObject {
-        val href = locator?.href?.toString().orEmpty()
-        return JSONObject()
-            .put("i", indexes[href.substringBefore('#')] ?: 0)
-            .put("progression", locator?.locations?.progression ?: 0.0)
-            .put("fragment", locator?.locations?.fragments?.firstOrNull() ?: JSONObject.NULL)
-            .put("text", textJson(locator))
-    }
+    private fun target(locator: Locator?) = JSONObject()
+        .put("i", indexes[locator?.chapterHref] ?: 0)
+        .put("progression", locator?.locations?.progression ?: 0.0)
+        .put("fragment", locator?.locations?.fragments?.firstOrNull() ?: JSONObject.NULL)
+        .put("text", textJson(locator))
 
     private fun textJson(locator: Locator?): Any {
         val highlight = locator?.text?.highlight ?: return JSONObject.NULL
@@ -194,7 +190,7 @@ class ContinuousReader(
     }
 
     private fun notesJson() = JSONArray(
-        notes.filter { it.text.highlight != null && it.href.toString() in indexes }.map(::target),
+        notes.filter { it.text.highlight != null && it.chapterHref in indexes }.map(::target),
     )
 
     // ---------------------------------------------------------------- görünüm

@@ -5,6 +5,7 @@
  */
 package io.github.tekno5005.ecreader.reader
 
+import android.content.res.AssetManager
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +63,7 @@ import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
-import io.github.tekno5005.ecreader.ui.components.AppMenu
-import io.github.tekno5005.ecreader.ui.components.AppMenuItem
+import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -101,7 +101,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                 .padding(horizontal = 20.dp),
         ) {
             OptionSetting(
-                "Renk düzeni", ThemeMode.entries, theme, { it.label() },
+                "Renk düzeni", ThemeMode.entries, theme, { it.label },
                 hint = if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) "Sayfalar orijinal renkleriyle gösterilir." else null,
                 first = true,
             ) { scope.launch { settings.setThemeMode(it) } }
@@ -121,7 +121,8 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
             }
 
             if (kind != ReaderKind.PDF) {
-                val families = rememberFontFamilies()
+                val assets = LocalContext.current.assets
+                val families = remember(assets) { ReadingFont.entries.associateWith { it.family(assets) } }
                 OptionSetting("Yazı tipi", ReadingFont.entries, style.font, { it.label }, family = { families[it] }) { f ->
                     update { it.copy(font = f) }
                 }
@@ -226,19 +227,7 @@ private fun <T> OptionSetting(
             onNext = if (index < items.lastIndex) ({ onSelect(items[index + 1]) }) else null,
         ) {
             ValueText(text(selected), onClick = { open = true }, family = family(selected))
-            AppMenu(expanded = open, onDismiss = { open = false }) {
-                items.forEach { item ->
-                    AppMenuItem(
-                        text = text(item),
-                        selected = item == selected,
-                        fontFamily = family(item),
-                        onClick = {
-                            open = false
-                            onSelect(item)
-                        },
-                    )
-                }
-            }
+            ChoiceMenu(open, { open = false }, items, selected, text, fontFamily = family, onSelect = onSelect)
         }
     }
 }
@@ -322,25 +311,11 @@ private fun NumberSetting(
     }
 }
 
+/** Uygulamanın kendi çizdiği metinde kullanılacak aile; dosyası olmayanlarda sistemin en yakını. */
 @OptIn(ExperimentalTextApi::class)
-@Composable
-private fun rememberFontFamilies(): Map<ReadingFont, FontFamily> {
-    val assets = LocalContext.current.assets
-    return remember(assets) {
-        ReadingFont.entries.associateWith { f ->
-            when {
-                f.regular != null -> FontFamily(Font(f.regular, assets))
-                f == ReadingFont.SANS -> FontFamily.SansSerif
-                f == ReadingFont.MONO || f == ReadingFont.DUOSPACE -> FontFamily.Monospace
-                else -> FontFamily.Serif
-            }
-        }
-    }
-}
-
-private fun ThemeMode.label() = when (this) {
-    ThemeMode.SYSTEM -> "Sistem"
-    ThemeMode.LIGHT -> "Açık"
-    ThemeMode.NIGHT -> "Gece"
-    ThemeMode.SEPIA -> "Sepya"
+fun ReadingFont.family(assets: AssetManager): FontFamily = when {
+    regular != null -> FontFamily(Font(regular, assets))
+    this == ReadingFont.SANS -> FontFamily.SansSerif
+    this == ReadingFont.MONO || this == ReadingFont.DUOSPACE -> FontFamily.Monospace
+    else -> FontFamily.Serif
 }

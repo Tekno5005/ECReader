@@ -21,13 +21,7 @@ import java.util.zip.GZIPOutputStream
 internal class OfflineStore(private val root: File) {
 
     fun books(): List<OfflineBook> = root.listFiles().orEmpty().mapNotNull { dir ->
-        try {
-            OfflineBook.fromJson(JSONObject(File(dir, BOOK).readText()))
-        } catch (e: IOException) {
-            null
-        } catch (e: JSONException) {
-            null
-        }
+        readOrNull { OfflineBook.fromJson(JSONObject(File(dir, BOOK).readText())) }
     }
 
     /** Bölüm numarası -> dosya boyu. */
@@ -57,17 +51,22 @@ internal class OfflineStore(private val root: File) {
     fun chapter(id: String, chapter: Int): ChapterContent? {
         val file = File(File(root, id), "$chapter$CHAPTER")
         if (!file.isFile) return null
-        return try {
+        return readOrNull {
             PluginJson.chapter(JSONObject(GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() }))
-        } catch (e: IOException) {
-            null
-        } catch (e: JSONException) {
-            null
         }
     }
 
     fun delete(id: String) {
         File(root, id).deleteRecursively()
+    }
+
+    /** Dosya yoksa veya bozuksa null. */
+    private inline fun <T> readOrNull(read: () -> T): T? = try {
+        read()
+    } catch (e: IOException) {
+        null
+    } catch (e: JSONException) {
+        null
     }
 
     private fun write(dir: File, name: String, block: (File) -> Unit) {

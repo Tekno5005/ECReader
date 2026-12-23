@@ -451,8 +451,4 @@ class LibraryRepository(
 
     private fun titleFromFileName(name: String): String =
         name.substringBeforeLast('.').removeSuffix(".fb2").replace('_', ' ').trim().ifEmpty { name }
-
-    private companion object {
-        const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-    }
 }

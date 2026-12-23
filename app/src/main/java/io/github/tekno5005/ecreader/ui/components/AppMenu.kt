@@ -48,6 +48,36 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Colum
     )
 }
 
+/** Tek seçimli menü; seçilince kapanır. */
+@Composable
+fun <T> ChoiceMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    items: List<T>,
+    selected: T,
+    text: (T) -> String,
+    icon: ImageVector? = null,
+    iconTint: (T) -> Color? = { null },
+    fontFamily: (T) -> FontFamily? = { null },
+    onSelect: (T) -> Unit,
+) {
+    AppMenu(expanded, onDismiss) {
+        items.forEach { item ->
+            AppMenuItem(
+                text = text(item),
+                icon = icon,
+                iconTint = iconTint(item),
+                selected = item == selected,
+                fontFamily = fontFamily(item),
+                onClick = {
+                    onDismiss()
+                    onSelect(item)
+                },
+            )
+        }
+    }
+}
+
 /** @param selected seçim menülerinde seçili olup olmadığı; komut menülerinde null. */
 @Composable
 fun AppMenuItem(

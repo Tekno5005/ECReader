@@ -72,6 +72,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,9 +80,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -99,6 +102,8 @@ import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.components.AppMenu
 import io.github.tekno5005.ecreader.ui.components.AppMenuItem
+import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,10 +161,11 @@ fun LibraryScreen(
         }
     }
 
-    BackHandler(enabled = searching) {
-        searching = false
-        vm.setQuery("")
+    fun setSearching(on: Boolean) {
+        searching = on
+        if (!on) vm.setQuery("")
     }
+    BackHandler(enabled = searching) { setSearching(false) }
 
     val actions = remember(vm, context) {
         BookActions(
@@ -182,19 +188,12 @@ fun LibraryScreen(
     Scaffold(
         topBar = {
             LibraryTopBar(
+                vm = vm,
                 state = state,
                 theme = theme,
                 accent = accent,
                 searching = searching,
-                onSearchChange = { active ->
-                    searching = active
-                    if (!active) vm.setQuery("")
-                },
-                onQueryChange = vm::setQuery,
-                onToggleView = vm::toggleViewMode,
-                onSort = vm::setSort,
-                onTheme = vm::setTheme,
-                onAccent = vm::setAccent,
+                onSearchChange = ::setSearching,
                 onFolders = { showFolders = true },
                 onVocabulary = onOpenVocabulary,
                 onPlugins = onOpenPlugins,
@@ -242,8 +241,8 @@ fun LibraryScreen(
                     state.books.isEmpty() -> EmptyMessage(
                         "Eklenen klasörlerde kitap bulunamadı.\nYenilemek için aşağı çekin.",
                     )
-                    state.viewMode == LibraryViewMode.GRID -> BookGrid(state, actions, onLongPress = { sheetFor = it.id })
-                    else -> BookList(state, actions, onLongPress = { sheetFor = it.id })
+                    // Izgara ve liste ayrı kayar: görünüm değişince baştan başlar.
+                    else -> key(state.viewMode) { Books(state, actions, onLongPress = { sheetFor = it.id }) }
                 }
             }
         }
@@ -288,20 +287,17 @@ fun LibraryScreen(
         )
     }
     writeRequest?.let { request ->
-        AlertDialog(
-            onDismissRequest = vm::cancelWriteRequest,
-            title = { Text("Silme izni gerekiyor") },
-            text = {
-                Text(
-                    "ECReader bu klasörü yalnızca okuyabiliyor. Açılacak ekranda aynı klasörü " +
-                        "(\u201c${request.folder.displayName}\u201d) seçip izin verince dosya silinir.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { pickWriteFolder.launch(folderStartUri(request.folder)) }) { Text("Klasörü seç") }
-            },
-            dismissButton = { TextButton(onClick = vm::cancelWriteRequest) { Text("Vazgeç") } },
-        )
+        ConfirmDialog(
+            title = "Silme izni gerekiyor",
+            confirm = "Klasörü seç",
+            onConfirm = { pickWriteFolder.launch(folderStartUri(request.folder)) },
+            onDismiss = vm::cancelWriteRequest,
+        ) {
+            Text(
+                "ECReader bu klasörü yalnızca okuyabiliyor. Açılacak ekranda aynı klasörü " +
+                    "(\u201c${request.folder.displayName}\u201d) seçip izin verince dosya silinir.",
+            )
+        }
     }
 
     if (showFolders) {
@@ -320,16 +316,12 @@ fun LibraryScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryTopBar(
+    vm: LibraryViewModel,
     state: LibraryUiState,
     theme: ThemeMode,
     accent: AccentColor,
     searching: Boolean,
     onSearchChange: (Boolean) -> Unit,
-    onQueryChange: (String) -> Unit,
-    onToggleView: () -> Unit,
-    onSort: (LibrarySort) -> Unit,
-    onTheme: (ThemeMode) -> Unit,
-    onAccent: (AccentColor) -> Unit,
     onFolders: () -> Unit,
     onVocabulary: () -> Unit,
     onPlugins: () -> Unit,
@@ -352,12 +344,12 @@ private fun LibraryTopBar(
             if (searching) {
                 TextField(
                     value = state.query,
-                    onValueChange = onQueryChange,
+                    onValueChange = vm::setQuery,
                     placeholder = { Text("Başlık veya dosya adı") },
                     singleLine = true,
                     trailingIcon = {
                         if (state.query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }) {
+                            IconButton(onClick = { vm.setQuery("") }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Temizle")
                             }
                         }
@@ -377,7 +369,7 @@ private fun LibraryTopBar(
                 IconButton(onClick = { onSearchChange(true) }) {
                     Icon(Icons.Filled.Search, contentDescription = "Ara")
                 }
-                IconButton(onClick = onToggleView) {
+                IconButton(onClick = vm::toggleViewMode) {
                     if (state.viewMode == LibraryViewMode.GRID) {
                         Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "Liste görünümü")
                     } else {
@@ -388,99 +380,37 @@ private fun LibraryTopBar(
                     IconButton(onClick = { sortMenu = true }) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sırala")
                     }
-                    AppMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
-                        LibrarySort.entries.forEach { sort ->
-                            AppMenuItem(
-                                text = sort.label(),
-                                selected = sort == state.sort,
-                                onClick = {
-                                    sortMenu = false
-                                    onSort(sort)
-                                },
-                            )
-                        }
-                    }
+                    ChoiceMenu(sortMenu, { sortMenu = false }, LibrarySort.entries, state.sort, { it.label }, onSelect = vm::setSort)
                 }
                 Box {
                     IconButton(onClick = { moreMenu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "Diğer")
                     }
                     AppMenu(expanded = moreMenu, onDismiss = { moreMenu = false }) {
-                        AppMenuItem(
-                            text = "Klasörler",
-                            icon = Icons.Filled.Folder,
+                        @Composable
+                        fun Item(text: String, icon: ImageVector, action: () -> Unit) = AppMenuItem(
+                            text = text,
+                            icon = icon,
                             onClick = {
                                 moreMenu = false
-                                onFolders()
+                                action()
                             },
                         )
-                        AppMenuItem(
-                            text = "Sözlüğüm",
-                            icon = Icons.AutoMirrored.Filled.MenuBook,
-                            onClick = {
-                                moreMenu = false
-                                onVocabulary()
-                            },
-                        )
-                        AppMenuItem(
-                            text = "Eklentiler",
-                            icon = Icons.Filled.Extension,
-                            onClick = {
-                                moreMenu = false
-                                onPlugins()
-                            },
-                        )
-                        AppMenuItem(
-                            text = "Eşitleme",
-                            icon = Icons.Filled.Sync,
-                            onClick = {
-                                moreMenu = false
-                                onSync()
-                            },
-                        )
-                        AppMenuItem(
-                            text = "Tema",
-                            icon = Icons.Filled.Contrast,
-                            onClick = {
-                                moreMenu = false
-                                themeMenu = true
-                            },
-                        )
-                        AppMenuItem(
-                            text = "Vurgu rengi",
-                            icon = Icons.Filled.Palette,
-                            onClick = {
-                                moreMenu = false
-                                accentMenu = true
-                            },
-                        )
+                        Item("Klasörler", Icons.Filled.Folder, onFolders)
+                        Item("Sözlüğüm", Icons.AutoMirrored.Filled.MenuBook, onVocabulary)
+                        Item("Eklentiler", Icons.Filled.Extension, onPlugins)
+                        Item("Eşitleme", Icons.Filled.Sync, onSync)
+                        Item("Tema", Icons.Filled.Contrast) { themeMenu = true }
+                        Item("Vurgu rengi", Icons.Filled.Palette) { accentMenu = true }
                     }
-                    AppMenu(expanded = accentMenu, onDismiss = { accentMenu = false }) {
-                        AccentColor.entries.forEach { color ->
-                            AppMenuItem(
-                                text = color.label,
-                                icon = Icons.Filled.Square,
-                                iconTint = Color(if (LocalUiTheme.current == ThemeMode.NIGHT) color.dark else color.light),
-                                selected = color == accent,
-                                onClick = {
-                                    accentMenu = false
-                                    onAccent(color)
-                                },
-                            )
-                        }
-                    }
-                    AppMenu(expanded = themeMenu, onDismiss = { themeMenu = false }) {
-                        ThemeMode.entries.forEach { mode ->
-                            AppMenuItem(
-                                text = mode.label(),
-                                selected = mode == theme,
-                                onClick = {
-                                    themeMenu = false
-                                    onTheme(mode)
-                                },
-                            )
-                        }
-                    }
+                    val night = LocalUiTheme.current == ThemeMode.NIGHT
+                    ChoiceMenu(
+                        accentMenu, { accentMenu = false }, AccentColor.entries, accent, { it.label },
+                        icon = Icons.Filled.Square,
+                        iconTint = { Color(if (night) it.dark else it.light) },
+                        onSelect = vm::setAccent,
+                    )
+                    ChoiceMenu(themeMenu, { themeMenu = false }, ThemeMode.entries, theme, { it.label }, onSelect = vm::setTheme)
                 }
             }
         },
@@ -526,49 +456,34 @@ private fun LibraryFilter.emptyText() = when (this) {
     LibraryFilter.Hidden -> "Kaldırılan kitap yok."
 }
 
+/** Kapaklar (ızgara) ya da kartlar (liste); kartlar geniş ekranda (açık katlanabilir, tablet) iki sütundur. */
 @Composable
-private fun BookGrid(state: LibraryUiState, actions: BookActions, onLongPress: (LibraryBook) -> Unit) {
+private fun Books(state: LibraryUiState, actions: BookActions, onLongPress: (LibraryBook) -> Unit) {
+    val grid = state.viewMode == LibraryViewMode.GRID
+    // Kartlar kenara daha yakın durur; başlıklar iki görünümde de aynı hizadadır.
+    val side = if (grid) 16.dp else 12.dp
+    val inset = 16.dp - side
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 108.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        columns = GridCells.Adaptive(minSize = if (grid) 108.dp else 320.dp),
+        contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (state.continueReading.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                ContinueReadingRow(state.continueReading, actions, onLongPress, horizontalPadding = 0.dp)
+                ContinueReadingRow(state.continueReading, actions, onLongPress, horizontalPadding = inset)
             }
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                SectionTitle("Tüm kitaplar (${state.books.size})", Modifier.padding(top = 8.dp))
+                SectionTitle("Tüm kitaplar (${state.books.size})", Modifier.padding(start = inset, end = inset, top = 8.dp))
             }
         }
         items(state.books, key = { it.id }, contentType = { "book" }) { book ->
-            BookGridItem(book.book, onClick = { actions.open(book) }, onLongClick = { onLongPress(book) })
-        }
-    }
-}
-
-/** Kartlar; geniş ekranda (açık katlanabilir, tablet) yan yana iki sütun. */
-@Composable
-private fun BookList(state: LibraryUiState, actions: BookActions, onLongPress: (LibraryBook) -> Unit) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 320.dp),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        if (state.continueReading.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                ContinueReadingRow(state.continueReading, actions, onLongPress, horizontalPadding = 4.dp)
+            if (grid) {
+                BookGridItem(book.book, onClick = { actions.open(book) }, onLongClick = { onLongPress(book) })
+            } else {
+                BookCard(book, actions)
             }
-            item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                SectionTitle("Tüm kitaplar (${state.books.size})", Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
-            }
-        }
-        items(state.books, key = { it.id }, contentType = { "book" }) { book ->
-            BookCard(book, actions)
         }
     }
 }
@@ -578,7 +493,7 @@ private fun ContinueReadingRow(
     books: List<LibraryBook>,
     actions: BookActions,
     onLongPress: (LibraryBook) -> Unit,
-    horizontalPadding: androidx.compose.ui.unit.Dp,
+    horizontalPadding: Dp,
 ) {
     Column {
         SectionTitle("Okumaya devam et", Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp))
@@ -661,35 +576,19 @@ private fun FoldersDialog(
     )
 
     confirm?.let { folder ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Klasör kaldırılsın mı?") },
-            text = {
-                Text(
-                    "\"${folder.displayName}\" kütüphaneden kaldırılacak. " +
-                        "Dosyalarınız silinmez, yalnızca listeden çıkar.",
-                )
+        ConfirmDialog(
+            title = "Klasör kaldırılsın mı?",
+            confirm = "Kaldır",
+            onConfirm = {
+                onRemove(folder)
+                confirm = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    onRemove(folder)
-                    confirm = null
-                }) { Text("Kaldır") }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } },
-        )
+            onDismiss = { confirm = null },
+        ) {
+            Text(
+                "\"${folder.displayName}\" kütüphaneden kaldırılacak. " +
+                    "Dosyalarınız silinmez, yalnızca listeden çıkar.",
+            )
+        }
     }
-}
-
-private fun LibrarySort.label() = when (this) {
-    LibrarySort.TITLE -> "Başlık (A-Z)"
-    LibrarySort.RECENT -> "Son okunan"
-    LibrarySort.ADDED -> "Son eklenen"
-}
-
-private fun ThemeMode.label() = when (this) {
-    ThemeMode.SYSTEM -> "Sistem"
-    ThemeMode.LIGHT -> "Açık"
-    ThemeMode.NIGHT -> "Gece"
-    ThemeMode.SEPIA -> "Sepya"
 }

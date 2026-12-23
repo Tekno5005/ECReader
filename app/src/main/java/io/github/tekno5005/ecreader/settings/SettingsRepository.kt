@@ -39,55 +39,43 @@ class SettingsRepository(private val context: Context) {
     val accent: Flow<AccentColor> = enumPref(KEY_ACCENT, AccentColor.GRAY)
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
     val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.LIST)
-    /**
-     * Yeniden akan metnin görünümü. Önceki sürümün ayrı tuttuğu yazı tipi ve boyut
-     * tercihleri varsa ilk okumada bunlardan oluşturulur.
-     */
-    val readingStyle: Flow<ReadingStyle> = context.dataStore.data
-        .map { prefs ->
-            prefs[KEY_STYLE]?.let { json ->
-                try {
-                    ReadingStyle.fromJson(JSONObject(json))
-                } catch (e: JSONException) {
-                    null
-                }
-            } ?: ReadingStyle(
-                font = ReadingFont.entries.firstOrNull { it.name == prefs[KEY_FONT] } ?: ReadingFont.LITERATA,
-                fontSize = prefs[KEY_FONT_SIZE] ?: 1.0,
-            )
-        }
-        .distinctUntilChanged()
+
+    /** Yeniden akan metnin görünümü. */
+    val readingStyle: Flow<ReadingStyle> = read(::styleOf)
 
     val epubPageTurn: Flow<PageTurn> = enumPref(KEY_EPUB_TURN, PageTurn.HORIZONTAL)
     val pdfPageTurn: Flow<PageTurn> = enumPref(KEY_PDF_TURN, PageTurn.VERTICAL)
-    val twoPagesLandscape: Flow<Boolean> = boolPref(KEY_TWO_PAGES, true)
-    val volumeKeys: Flow<Boolean> = boolPref(KEY_VOLUME_KEYS, true)
-    val autoOpenLast: Flow<Boolean> = boolPref(KEY_AUTO_OPEN, false)
+    val twoPagesLandscape: Flow<Boolean> = pref(KEY_TWO_PAGES, true)
+    val volumeKeys: Flow<Boolean> = pref(KEY_VOLUME_KEYS, true)
+    val autoOpenLast: Flow<Boolean> = pref(KEY_AUTO_OPEN, false)
+    val speechSpeed: Flow<Double> = pref(KEY_SPEECH_SPEED, 1.0)
 
     /** Kitap indirme ve otomatik yeni bölüm denetimi mobil ağda çalışmaz. */
-    val downloadWifiOnly: Flow<Boolean> = boolPref(KEY_WIFI_ONLY, true)
-
-    val speechSpeed: Flow<Double> = context.dataStore.data.map { it[KEY_SPEECH_SPEED] ?: 1.0 }.distinctUntilChanged()
-
-    suspend fun setSpeechSpeed(speed: Double) {
-        context.dataStore.edit { it[KEY_SPEECH_SPEED] = speed.coerceIn(0.5, 3.0) }
-    }
-
-    suspend fun setReadingStyle(style: ReadingStyle) = put(KEY_STYLE, style.toJson().toString())
-    suspend fun updateReadingStyle(change: (ReadingStyle) -> ReadingStyle) =
-        setReadingStyle(change(readingStyle.first()))
-
-    suspend fun setEpubPageTurn(turn: PageTurn) = put(KEY_EPUB_TURN, turn.name)
-    suspend fun setPdfPageTurn(turn: PageTurn) = put(KEY_PDF_TURN, turn.name)
-    suspend fun setTwoPagesLandscape(on: Boolean) = putBool(KEY_TWO_PAGES, on)
-    suspend fun setVolumeKeys(on: Boolean) = putBool(KEY_VOLUME_KEYS, on)
-    suspend fun setDownloadWifiOnly(on: Boolean) = putBool(KEY_WIFI_ONLY, on)
-    suspend fun setAutoOpenLast(on: Boolean) = putBool(KEY_AUTO_OPEN, on)
+    val downloadWifiOnly: Flow<Boolean> = pref(KEY_WIFI_ONLY, true)
 
     /** Kullanıcının etkinleştirdiği eklentiler: "paket:imzaSHA256". */
-    val trustedPlugins: Flow<Set<String>> = context.dataStore.data
-        .map { it[KEY_PLUGINS].orEmpty() }
-        .distinctUntilChanged()
+    val trustedPlugins: Flow<Set<String>> = pref(KEY_PLUGINS, emptySet())
+
+    /** Eşitleme klasörü (SAF ağaç URI'si); null = eşitleme kapalı. */
+    val syncFolder: Flow<String?> = read { it[KEY_SYNC_FOLDER] }
+    val lastSyncAt: Flow<Long> = pref(KEY_LAST_SYNC, 0L)
+
+    suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
+    suspend fun setAccent(accent: AccentColor) = put(KEY_ACCENT, accent.name)
+    suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
+    suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
+    suspend fun setEpubPageTurn(turn: PageTurn) = put(KEY_EPUB_TURN, turn.name)
+    suspend fun setPdfPageTurn(turn: PageTurn) = put(KEY_PDF_TURN, turn.name)
+    suspend fun setTwoPagesLandscape(on: Boolean) = put(KEY_TWO_PAGES, on)
+    suspend fun setVolumeKeys(on: Boolean) = put(KEY_VOLUME_KEYS, on)
+    suspend fun setAutoOpenLast(on: Boolean) = put(KEY_AUTO_OPEN, on)
+    suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
+    suspend fun setDownloadWifiOnly(on: Boolean) = put(KEY_WIFI_ONLY, on)
+    suspend fun setLastSyncAt(at: Long) = put(KEY_LAST_SYNC, at)
+
+    suspend fun updateReadingStyle(change: (ReadingStyle) -> ReadingStyle) {
+        context.dataStore.edit { it[KEY_STYLE] = change(styleOf(it)).toJson().toString() }
+    }
 
     suspend fun setPluginTrusted(key: String, trusted: Boolean) {
         context.dataStore.edit { prefs ->
@@ -96,22 +84,8 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** Eşitleme klasörü (SAF ağaç URI'si); null = eşitleme kapalı. */
-    val syncFolder: Flow<String?> = context.dataStore.data.map { it[KEY_SYNC_FOLDER] }.distinctUntilChanged()
-    val lastSyncAt: Flow<Long> = context.dataStore.data.map { it[KEY_LAST_SYNC] ?: 0L }.distinctUntilChanged()
-
     suspend fun setSyncFolder(uri: String?) {
-        context.dataStore.edit { prefs ->
-            if (uri == null) {
-                prefs.remove(KEY_SYNC_FOLDER)
-            } else {
-                prefs[KEY_SYNC_FOLDER] = uri
-            }
-        }
-    }
-
-    suspend fun setLastSyncAt(at: Long) {
-        context.dataStore.edit { it[KEY_LAST_SYNC] = at }
+        if (uri == null) context.dataStore.edit { it.remove(KEY_SYNC_FOLDER) } else put(KEY_SYNC_FOLDER, uri)
     }
 
     /**
@@ -128,26 +102,26 @@ class SettingsRepository(private val context: Context) {
         id
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
-    suspend fun setAccent(accent: AccentColor) = put(KEY_ACCENT, accent.name)
-    suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
-    suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
-
-    private suspend fun put(key: Preferences.Key<String>, value: String) {
-        context.dataStore.edit { it[key] = value }
+    /** Kayıt yoksa önceki sürümün ayrı tuttuğu yazı tipi ve boyut tercihleri kullanılır. */
+    private fun styleOf(prefs: Preferences): ReadingStyle {
+        val saved = try {
+            prefs[KEY_STYLE]?.let { ReadingStyle.fromJson(JSONObject(it)) }
+        } catch (e: JSONException) {
+            null
+        }
+        return saved ?: ReadingStyle(font = enumOr(prefs[KEY_FONT], ReadingFont.LITERATA), fontSize = prefs[KEY_FONT_SIZE] ?: 1.0)
     }
 
-    private suspend fun putBool(key: Preferences.Key<Boolean>, value: Boolean) {
-        context.dataStore.edit { it[key] = value }
-    }
+    private fun <T> read(value: (Preferences) -> T): Flow<T> = context.dataStore.data.map { value(it) }.distinctUntilChanged()
 
-    private fun boolPref(key: Preferences.Key<Boolean>, default: Boolean): Flow<Boolean> =
-        context.dataStore.data.map { it[key] ?: default }.distinctUntilChanged()
+    private fun <T> pref(key: Preferences.Key<T>, default: T): Flow<T> = read { it[key] ?: default }
 
     private inline fun <reified E : Enum<E>> enumPref(key: Preferences.Key<String>, default: E): Flow<E> =
-        context.dataStore.data
-            .map { prefs -> prefs[key]?.let { name -> enumValues<E>().firstOrNull { it.name == name } } ?: default }
-            .distinctUntilChanged()
+        read { enumOr(it[key], default) }
+
+    private suspend fun <T> put(key: Preferences.Key<T>, value: T) {
+        context.dataStore.edit { it[key] = value }
+    }
 
     companion object {
         private val KEY_THEME = stringPreferencesKey("theme_mode")

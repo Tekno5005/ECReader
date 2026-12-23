@@ -7,12 +7,8 @@ package io.github.tekno5005.ecreader.reader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -20,8 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
@@ -57,7 +51,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
         Lookup.Loading -> Box(Modifier.fillMaxSize()) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
-        Lookup.Missing -> Message("Kitap bulunamadı.", onBack)
+        Lookup.Missing -> ReaderMessage("Kitap bulunamadı.", onBack)
         is Lookup.Found -> when (l.book.format) {
             BookFormat.PDF, BookFormat.CBZ -> {
                 // Çizgi romanda gece/sepya resimlerin renklerini ters çevirmesin; yalnızca arayüz koyulaşır.
@@ -66,10 +60,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                     PdfReaderScreen(
                         vm = viewModel(key = "pdf-$bookId", factory = PdfReaderViewModel.factory(bookId, container)),
                         bookId = bookId,
-                        settings = container.settings,
-                        words = container.words,
-                        annotations = container.annotations,
-                        readAloud = container.readAloud,
+                        container = container,
                         onBack = onBack,
                     )
                 }
@@ -77,22 +68,9 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
             BookFormat.EPUB, BookFormat.TXT, BookFormat.FB2 -> EpubReaderScreen(
                 vm = viewModel(key = "epub-$bookId", factory = EpubReaderViewModel.factory(bookId, container)),
                 bookId = bookId,
-                settings = container.settings,
-                words = container.words,
-                annotations = container.annotations,
-                readAloud = container.readAloud,
+                container = container,
                 onBack = onBack,
             )
-        }
-    }
-}
-
-@Composable
-private fun Message(text: String, onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, textAlign = TextAlign.Center)
-            TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
         }
     }
 }

@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.data
 
 import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -17,6 +18,9 @@ import java.io.IOException
  * takılı değilse yanıt vermez, istemediği isteği herhangi bir hatayla reddeder. İzin dışındaki sorunların hepsi
  * burada IOException olur; "klasör boş" ile "klasöre ulaşılamadı" karışmaz.
  */
+
+/** Klasörü okuma ve yazma izni. */
+const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
 /** Ağacın kök klasörü. */
 fun treeRoot(tree: Uri): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))

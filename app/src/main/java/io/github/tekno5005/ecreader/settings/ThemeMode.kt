@@ -5,10 +5,10 @@
  */
 package io.github.tekno5005.ecreader.settings
 
-enum class ThemeMode {
+enum class ThemeMode(val label: String) {
     /** Sistemin açık/koyu ayarını izler. */
-    SYSTEM,
-    LIGHT,
-    NIGHT,
-    SEPIA,
+    SYSTEM("Sistem"),
+    LIGHT("Açık"),
+    NIGHT("Gece"),
+    SEPIA("Sepya"),
 }

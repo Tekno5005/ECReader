@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -45,14 +44,14 @@ sealed interface EpubUiState {
 
 /** Okuma yerini sayfa ve bölüm numarasına çevirir. */
 class EpubPages(readingOrder: List<Link>, toc: List<Link>, val count: Int) {
-    private val indexes = readingOrder.withIndex().associate { (i, link) -> link.url().toString() to i }
+    private val indexes = chapterIndexes(readingOrder)
 
     /** İçindekilerde adı geçen bölümlerin okuma sırasındaki yerleri; kapak, künye gibi dosyalar sayılmaz. */
     private val chapters: List<Int> = buildSet { collect(toc) }.sorted()
 
     private fun MutableSet<Int>.collect(links: List<Link>) {
         for (link in links) {
-            indexes[link.url().toString().substringBefore('#')]?.let(::add)
+            indexes[link.chapterHref]?.let(::add)
             collect(link.children)
         }
     }
@@ -66,7 +65,7 @@ class EpubPages(readingOrder: List<Link>, toc: List<Link>, val count: Int) {
     /** "Bölüm 5 / 18"; içindekiler yoksa ya da ilk bölümden önceyse null. */
     fun chapterText(locator: Locator?): String? {
         if (chapters.size < 2) return null
-        val index = indexes[locator?.href?.toString()?.substringBefore('#')] ?: return null
+        val index = indexes[locator?.chapterHref] ?: return null
         val found = chapters.binarySearch(index)
         val number = if (found >= 0) found + 1 else -found - 1
         return if (number > 0) "Bölüm $number / ${chapters.size}" else null
@@ -97,45 +96,36 @@ class EpubReaderViewModel(
     }
 
     private suspend fun load() {
-        val initial = repo.book(bookId)
-        if (initial == null) {
-            _state.value = EpubUiState.Error("Kitap bulunamadı. Kütüphaneyi yenileyin.")
-            return
-        }
+        val initial = repo.book(bookId) ?: return fail("Kitap bulunamadı. Kütüphaneyi yenileyin.")
         val saved = repo.loadPosition(initial)
         val current = repo.book(bookId) ?: initial
         val customTitle = repo.customTitle(current)
         positions = PositionSaver(repo, appScope, current, saved)
         timing.mark("veritabanı ve kayıtlı konum")
 
-        val opened = try {
+        val (opened, pages) = try {
             // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın (bkz. keepOrClose).
             withContext(Dispatchers.IO + NonCancellable) { openPublication(current) }
         } catch (e: EpubOpenException) {
-            _state.value = EpubUiState.Error("Kitap açılamadı: ${e.message}")
-            return
+            return fail("Kitap açılamadı: ${e.message}")
         } catch (e: ConvertException) {
-            _state.value = EpubUiState.Error("Kitap açılamadı: ${e.message}")
-            return
+            return fail("Kitap açılamadı: ${e.message}")
         } catch (e: IOException) {
-            _state.value = EpubUiState.Error("Kitap okunamadı. Dosya taşınmış olabilir.")
-            return
+            return fail("Kitap okunamadı. Dosya taşınmış olabilir.")
         } catch (e: SecurityException) {
-            _state.value = EpubUiState.Error("Kitap açılamadı. Klasör izni kaldırılmış olabilir.")
-            return
+            return fail("Kitap açılamadı. Klasör izni kaldırılmış olabilir.")
         }
 
-        val locator = saved?.locator
-            ?.takeIf { it.startsWith("{") }
-            ?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
         val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
-        val count = opened.publication.findService(PositionsService::class)?.positions()?.size ?: 0
-        val pages = withContext(Dispatchers.Default) { EpubPages(opened.publication.readingOrder, opened.toc, count) }
         this.pages = pages
-        _state.value = EpubUiState.Ready(title, opened.publication, opened.toc, locator, pages)
+        _state.value = EpubUiState.Ready(title, opened.publication, opened.toc, saved?.locator?.let(::parseLocator), pages)
     }
 
-    private suspend fun openPublication(book: BookEntity): OpenedEpub {
+    private fun fail(message: String) {
+        _state.value = EpubUiState.Error(message)
+    }
+
+    private suspend fun openPublication(book: BookEntity): Pair<OpenedEpub, EpubPages> {
         val opened = readium.open(
             converted.epubUri(book),
             positionsKey = book.fingerprint?.takeIf { it.isNotEmpty() },
@@ -147,7 +137,7 @@ class EpubReaderViewModel(
         val count = service?.positions()?.size ?: 0
         val source = if ((service as? StoredPositionsService)?.fromDisk == true) "diskten" else "hesaplandı"
         timing.mark("konum listesi ($count konum, $source)")
-        return opened
+        return opened to EpubPages(opened.publication.readingOrder, opened.toc, count)
     }
 
     /** Ekran, kitap açılırken kapandıysa dosya açık kalmasın. */

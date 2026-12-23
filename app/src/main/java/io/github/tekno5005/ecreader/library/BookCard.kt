@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import java.util.Locale
 
 /** Kart düğmelerinin yaptığı işler. */
@@ -227,58 +228,52 @@ fun shareBook(context: Context, book: BookEntity) {
 @Composable
 fun RemoveBookDialog(item: LibraryBook, onConfirm: (deleteFile: Boolean) -> Unit, onDismiss: () -> Unit) {
     var deleteFile by rememberSaveable(item.id) { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (deleteFile) "Dosya silinsin mi?" else "Kütüphaneden kaldırılsın mı?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("\u201c${item.book.title}\u201d")
-                Text(
-                    if (deleteFile) {
-                        "${item.book.fileName} telefondan kalıcı olarak silinir. Bu işlem geri alınamaz."
-                    } else {
-                        "Dosya telefonda kalır. Kitabı \u201cKaldırılanlar\u201d filtresinden geri alabilirsiniz."
-                    },
-                    color = if (deleteFile) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                CheckRow("Dosyayı da telefondan sil", deleteFile) { deleteFile = it }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(deleteFile) }) {
-                if (deleteFile) Text("Dosyayı sil", color = MaterialTheme.colorScheme.error) else Text("Kaldır")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
-    )
+    ConfirmDialog(
+        title = if (deleteFile) "Dosya silinsin mi?" else "Kütüphaneden kaldırılsın mı?",
+        confirm = if (deleteFile) "Dosyayı sil" else "Kaldır",
+        danger = deleteFile,
+        onConfirm = { onConfirm(deleteFile) },
+        onDismiss = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("\u201c${item.book.title}\u201d")
+            Text(
+                if (deleteFile) {
+                    "${item.book.fileName} telefondan kalıcı olarak silinir. Bu işlem geri alınamaz."
+                } else {
+                    "Dosya telefonda kalır. Kitabı \u201cKaldırılanlar\u201d filtresinden geri alabilirsiniz."
+                },
+                color = if (deleteFile) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            CheckRow("Dosyayı da telefondan sil", deleteFile) { deleteFile = it }
+        }
+    }
 }
 
 @Composable
 fun EditBookDialog(item: LibraryBook, onSave: (title: String, author: String) -> Unit, onDismiss: () -> Unit) {
     var title by rememberSaveable(item.id) { mutableStateOf(item.book.title) }
     var author by rememberSaveable(item.id) { mutableStateOf(item.book.author.orEmpty()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Kitap bilgisi") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, maxLines = 3)
-                OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true)
-                Text(
-                    "Yalnızca kütüphanedeki görünüm değişir, dosyaya dokunulmaz.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                TextButton(onClick = {
-                    title = item.originalTitle
-                    author = item.originalAuthor.orEmpty()
-                }) { Text("Dosyadaki bilgiye dön") }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(title.trim(), author.trim()) }, enabled = title.isNotBlank()) { Text("Kaydet") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
-    )
+    ConfirmDialog(
+        title = "Kitap bilgisi",
+        confirm = "Kaydet",
+        enabled = title.isNotBlank(),
+        onConfirm = { onSave(title.trim(), author.trim()) },
+        onDismiss = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, maxLines = 3)
+            OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true)
+            Text(
+                "Yalnızca kütüphanedeki görünüm değişir, dosyaya dokunulmaz.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = {
+                title = item.originalTitle
+                author = item.originalAuthor.orEmpty()
+            }) { Text("Dosyadaki bilgiye dön") }
+        }
+    }
 }
 
 @Composable
@@ -328,18 +323,15 @@ fun ShelvesDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
     )
     confirm?.let { shelf ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Raf silinsin mi?") },
-            text = { Text("\u201c${shelf.name}\u201d rafı silinir. İçindeki kitaplar kütüphanede kalır.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDeleteShelf(shelf)
-                    confirm = null
-                }) { Text("Sil") }
+        ConfirmDialog(
+            title = "Raf silinsin mi?",
+            confirm = "Sil",
+            onConfirm = {
+                onDeleteShelf(shelf)
+                confirm = null
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } },
-        )
+            onDismiss = { confirm = null },
+        ) { Text("\u201c${shelf.name}\u201d rafı silinir. İçindeki kitaplar kütüphanede kalır.") }
     }
 }
 

@@ -6,12 +6,12 @@
 package io.github.tekno5005.ecreader
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.AnnotationRepository
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.data.READ_WRITE
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.offline.OfflineNetwork
@@ -77,10 +77,7 @@ class AppContainer(context: Context) {
             offline.books.value.values.any { it.book.folder == treeUri }
         if (used) return
         try {
-            appContext.contentResolver.releasePersistableUriPermission(
-                Uri.parse(treeUri),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
+            appContext.contentResolver.releasePersistableUriPermission(Uri.parse(treeUri), READ_WRITE)
         } catch (e: SecurityException) {
             // İzin zaten yok.
         }

@@ -42,13 +42,13 @@ class EpubSpeech(
     private val savePosition: (Locator) -> Unit,
 ) : SpeechSource {
     private val links = publication.readingOrder
-    private val indexes = links.withIndex().associate { (i, link) -> link.url().toString() to i }
+    private val indexes = chapterIndexes(links)
     private var positions: List<List<Locator>> = emptyList()
 
     override val locale: Locale? = publication.metadata.languages.firstOrNull()?.let(Locale::forLanguageTag)
     override val unitCount: Int = links.size
 
-    fun unitOf(locator: Locator?): Int = indexes[locator?.href?.toString()?.substringBefore('#')] ?: 0
+    fun unitOf(locator: Locator?): Int = indexes[locator?.chapterHref] ?: 0
 
     override suspend fun sentences(unit: Int): List<Sentence> = withContext(Dispatchers.Default) {
         if (positions.isEmpty()) positions = publication.positionsByReadingOrder()
@@ -124,10 +124,9 @@ suspend fun EpubNavigatorFragment.visibleText(unit: Int): VisibleText? {
 
 /** Okunan cümle ekranda değilse oraya gider. */
 suspend fun EpubNavigatorFragment.follow(place: EpubPlace, scroll: Boolean) {
-    val here = currentLocator.value.href.toString().substringBefore('#')
     val css = place.locator.locations.cssSelector
     // Kaydırmalı görünümde her cümlede en üste sıçramasın; sayfalı görünümde aynı sayfaya gitmek zaten bir şey değiştirmez.
-    if (scroll && css != null && here == place.locator.href.toString().substringBefore('#')) {
+    if (scroll && css != null && currentLocator.value.chapterHref == place.locator.chapterHref) {
         val y = evaluateJavascript(
             "(function(){var e=document.querySelector(${JSONObject.quote(css)});if(!e)return -1;" +
                 "var r=e.getBoundingClientRect();return (r.top+r.height*${place.part})/window.innerHeight})()",

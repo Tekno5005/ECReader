@@ -7,6 +7,10 @@ package io.github.tekno5005.ecreader.settings
 
 import org.json.JSONObject
 
+/** Kayıtlı adın karşılığı; tanınmıyorsa (eski ya da yeni sürüm) [default]. */
+internal inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+    enumValues<E>().firstOrNull { it.name == name } ?: default
+
 /**
  * Okuma yazı tipleri. [css] Readium'a verilen aile adı (null = kitabın kendi yazı tipi);
  * [regular]/[italic] assets içindeki dosyalar (null = sistem ya da Readium'un gömülü yazı tipi).
@@ -91,8 +95,5 @@ data class ReadingStyle(
             hyphens = o.optBoolean("hyphens", false),
             margins = o.optBoolean("margins", true),
         )
-
-        private inline fun <reified E : Enum<E>> enumOr(name: String, default: E): E =
-            enumValues<E>().firstOrNull { it.name == name } ?: default
     }
 }

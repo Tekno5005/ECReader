@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +27,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 
 /** Kitabın yer imleri ve notları; dokununca o konuma gidilir. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,24 +114,24 @@ private fun placeText(item: AnnotationEntity, pageCount: Int): String {
 @Composable
 fun NoteDialog(quote: String?, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial.isEmpty()) "Not al" else "Notu düzenle") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                quote?.takeIf { it.isNotBlank() }?.let {
-                    Text("“$it”", fontStyle = FontStyle.Italic, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Not") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    ConfirmDialog(
+        title = if (initial.isEmpty()) "Not al" else "Notu düzenle",
+        confirm = "Kaydet",
+        enabled = text.isNotBlank(),
+        onConfirm = { onSave(text.trim()) },
+        onDismiss = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            quote?.takeIf { it.isNotBlank() }?.let {
+                Text("“$it”", fontStyle = FontStyle.Italic, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
-        },
-        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim()) }) { Text("Kaydet") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
-    )
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Not") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }

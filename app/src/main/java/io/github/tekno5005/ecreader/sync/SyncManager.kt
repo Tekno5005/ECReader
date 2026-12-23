@@ -6,13 +6,13 @@
 package io.github.tekno5005.ecreader.sync
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.room.withTransaction
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.data.READ_WRITE
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
 import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.data.createInTree
@@ -73,11 +73,7 @@ class SyncManager(
         scope.launch {
             mutex.withLock {
                 try {
-                    treeUri?.let {
-                        resolver.takePersistableUriPermission(
-                            it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                        )
-                    }
+                    treeUri?.let { resolver.takePersistableUriPermission(it, READ_WRITE) }
                 } catch (e: SecurityException) {
                     _status.value = SyncStatus.Failed("Klasöre erişim izni alınamadı. Başka bir klasör seçin.")
                     return@launch

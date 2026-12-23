@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
@@ -40,7 +39,6 @@ import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,13 +80,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.Hyphens
@@ -117,7 +112,7 @@ import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.WordSheet
-import io.github.tekno5005.ecreader.settings.ReadingFont
+import io.github.tekno5005.ecreader.reader.family
 import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
@@ -127,6 +122,8 @@ import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
 import io.github.tekno5005.ecreader.speech.stateFor
+import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.NightBackground
 import io.github.tekno5005.ecreader.ui.theme.NightOnSurface
@@ -197,7 +194,7 @@ fun PluginsScreen(
                         Text("Eklentiler", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
-                itemsIndexed(list, key = { _, p -> p.packageName }) { _, plugin ->
+                items(list, key = { it.packageName }) { plugin ->
                     val enabled = plugin.trustKey in trusted
                     Card(
                         Modifier
@@ -237,26 +234,23 @@ fun PluginsScreen(
     }
 
     confirm?.let { plugin ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Eklenti etkinleştirilsin mi?") },
-            text = {
-                Text(
-                    "${plugin.label} (${plugin.packageName}) ECReader'a içerik sağlayacak. Eklenti kendi " +
-                        "uygulamasında çalışır ve ECReader'daki dosyalarınıza erişemez; yine de yalnızca " +
-                        "güvendiğiniz kaynaklardan eklenti kurun.\n\nİmza (SHA-256): " +
-                        plugin.certSha256.take(16).chunked(4).joinToString(" ") + "…\n" +
-                        "İmza değişirse eklenti otomatik olarak devre dışı kalır.",
-                )
+        ConfirmDialog(
+            title = "Eklenti etkinleştirilsin mi?",
+            confirm = "Etkinleştir",
+            onConfirm = {
+                scope.launch { repo.setTrusted(plugin, true) }
+                confirm = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch { repo.setTrusted(plugin, true) }
-                    confirm = null
-                }) { Text("Etkinleştir") }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } },
-        )
+            onDismiss = { confirm = null },
+        ) {
+            Text(
+                "${plugin.label} (${plugin.packageName}) ECReader'a içerik sağlayacak. Eklenti kendi " +
+                    "uygulamasında çalışır ve ECReader'daki dosyalarınıza erişemez; yine de yalnızca " +
+                    "güvendiğiniz kaynaklardan eklenti kurun.\n\nİmza (SHA-256): " +
+                    plugin.certSha256.take(16).chunked(4).joinToString(" ") + "…\n" +
+                    "İmza değişirse eklenti otomatik olarak devre dışı kalır.",
+            )
+        }
     }
 }
 
@@ -651,7 +645,7 @@ fun NovelScreen(
 
 // ---------------------------------------------------------------- Bölüm okuma
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalTextApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PluginChapterScreen(
     repo: PluginRepository,
@@ -690,13 +684,7 @@ fun PluginChapterScreen(
     val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
     val fontSize = style.fontSize
     val assets = LocalContext.current.assets
-    val family = remember(assets, style.font) {
-        style.font.regular?.let { FontFamily(Font(it, assets)) } ?: when (style.font) {
-            ReadingFont.SANS -> FontFamily.SansSerif
-            ReadingFont.MONO, ReadingFont.DUOSPACE -> FontFamily.Monospace
-            else -> FontFamily.Serif
-        }
-    }
+    val family = remember(assets, style.font) { style.font.family(assets) }
     val (bg, fg) = when (LocalPageTheme.current) {
         ThemeMode.NIGHT -> NightBackground to NightOnSurface
         ThemeMode.SEPIA -> SepiaBackground to SepiaOnSurface
@@ -885,11 +873,6 @@ private fun Modifier.pointerInputLongPress(key: Any, onLongPress: (Offset) -> Un
     this.then(Modifier.pointerInput(key) { detectTapGestures(onLongPress = onLongPress) })
 
 // ---------------------------------------------------------------- Ortak parçalar
-
-@Composable
-private fun BackButton(onBack: () -> Unit) {
-    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }
-}
 
 @Composable
 private fun Centered(padding: PaddingValues, content: @Composable () -> Unit) {

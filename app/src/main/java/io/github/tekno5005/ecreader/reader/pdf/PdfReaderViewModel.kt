@@ -38,6 +38,18 @@ sealed interface PdfUiState {
     ) : PdfUiState
 }
 
+/** Kayıtlı konum: "pdf:sayfa:oran". [fraction] sayfanın ne kadarının yukarıda kaldığı, 0..1. */
+class PdfLocator(val page: Int, val fraction: Float) {
+    override fun toString() = "pdf:$page:$fraction"
+
+    companion object {
+        fun parse(text: String): PdfLocator? {
+            val parts = text.split(':').takeIf { it.size == 3 && it[0] == "pdf" } ?: return null
+            return PdfLocator(parts[1].toIntOrNull() ?: return null, parts[2].toFloatOrNull() ?: 0f)
+        }
+    }
+}
+
 class PdfReaderViewModel(
     private val bookId: Long,
     private val repo: LibraryRepository,
@@ -57,11 +69,7 @@ class PdfReaderViewModel(
     }
 
     private suspend fun load() {
-        val book = repo.book(bookId)
-        if (book == null) {
-            _state.value = PdfUiState.Error("Kitap bulunamadı. Kütüphaneyi yenileyin.")
-            return
-        }
+        val book = repo.book(bookId) ?: return fail("Kitap bulunamadı. Kütüphaneyi yenileyin.")
         val saved = repo.loadPosition(book)
         positions = PositionSaver(repo, appScope, book, saved)
 
@@ -69,51 +77,40 @@ class PdfReaderViewModel(
             // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın, aşağıda kapatılır.
             withContext(NonCancellable) { PagedDocument.open(context, readium, book) }
         } catch (e: SecurityException) {
-            _state.value = PdfUiState.Error(
-                "Kitap açılamadı. Dosya parola korumalı olabilir ya da klasör izni kaldırılmış olabilir.",
-            )
-            return
+            return fail("Kitap açılamadı. Dosya parola korumalı olabilir ya da klasör izni kaldırılmış olabilir.")
         } catch (e: IOException) {
-            _state.value = PdfUiState.Error("Kitap açılamadı. Dosya bozuk veya taşınmış olabilir.")
-            return
+            return fail("Kitap açılamadı. Dosya bozuk veya taşınmış olabilir.")
         } catch (e: EpubOpenException) {
-            _state.value = PdfUiState.Error("Çizgi roman açılamadı. Dosya bozuk ya da zip biçiminde değil.")
-            return
+            return fail("Çizgi roman açılamadı. Dosya bozuk ya da zip biçiminde değil.")
         }
         if (!viewModelScope.isActive) {
             appScope.launch { doc.close() }
             return
         }
         document = doc
-        if (doc.pageCount == 0) {
-            _state.value = PdfUiState.Error("Bu PDF'te sayfa yok.")
-            return
-        }
+        if (doc.pageCount == 0) return fail("Bu PDF'te sayfa yok.")
 
-        val (page, fraction) = parseLocator(saved?.locator, doc.pageCount)
+        val at = saved?.locator?.let(PdfLocator::parse)
+        val page = (at?.page ?: 0).coerceIn(0, doc.pageCount - 1)
         doc.primeAspects(page)
         doc.loadAllAspects(viewModelScope)
-        _state.value = PdfUiState.Ready(book.title, doc, page, fraction)
+        _state.value = PdfUiState.Ready(book.title, doc, page, (at?.fraction ?: 0f).coerceIn(0f, 1f))
+    }
+
+    private fun fail(message: String) {
+        _state.value = PdfUiState.Error(message)
     }
 
     fun savePosition(page: Int, fraction: Float, progress: Float) {
         val count = document?.pageCount ?: return
         // Sona gelindiğinde üstteki değil son sayfa okunmuş sayılır.
         val pages = PageProgress(if (progress >= 1f) count else page + 1, count)
-        positions?.save("pdf:$page:${fraction.coerceIn(0f, 1f)}", progress, pages)
+        positions?.save(PdfLocator(page, fraction.coerceIn(0f, 1f)).toString(), progress, pages)
     }
 
     override fun onCleared() {
         document?.let { doc -> appScope.launch { doc.close() } }
         document = null
-    }
-
-    private fun parseLocator(locator: String?, pageCount: Int): Pair<Int, Float> {
-        val parts = locator?.split(':') ?: return 0 to 0f
-        if (parts.size != 3 || parts[0] != "pdf") return 0 to 0f
-        val page = parts[1].toIntOrNull()?.coerceIn(0, pageCount - 1) ?: 0
-        val fraction = parts[2].toFloatOrNull()?.coerceIn(0f, 1f) ?: 0f
-        return page to fraction
     }
 
     companion object {

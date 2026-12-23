@@ -30,8 +30,6 @@ class WordService(
 
     fun observeAll(): Flow<List<VocabularyEntity>> = dao.observeAll()
 
-    fun observeCount(): Flow<Int> = dao.observeCount()
-
     /** @return eklendiyse true; aynı kelime aynı cümleyle zaten varsa false. */
     suspend fun add(ctx: WordContext, bookId: Long?, bookTitle: String?): Boolean {
         val word = TextTools.cleanWord(ctx.word)

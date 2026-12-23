@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import java.util.UUID
 
+/** Yer imi ya da not konan yer. [locator] okuyucunun kendi konum biçimindedir, [quote] seçilen metindir. */
+class MarkPlace(val locator: String, val progress: Float, val label: String?, val quote: String? = null)
+
 /** Yer imleri ve notlar; kitap kimliğinden cihazlar arası anahtara çevirir. */
 class AnnotationRepository(private val library: LibraryRepository, private val dao: AnnotationDao) {
 
@@ -21,37 +24,31 @@ class AnnotationRepository(private val library: LibraryRepository, private val d
         emitAll(if (key == null) emptyFlow() else dao.observe(key))
     }
 
-    suspend fun add(
-        bookId: Long,
-        kind: Int,
-        locator: String,
-        progress: Float,
-        label: String?,
-        quote: String? = null,
-        note: String? = null,
-    ): Boolean {
-        val key = keyOf(bookId) ?: return false
+    suspend fun add(bookId: Long, kind: Int, place: MarkPlace, note: String? = null) {
+        val key = keyOf(bookId) ?: return
         val now = System.currentTimeMillis()
         dao.insert(
             AnnotationEntity(
                 uid = UUID.randomUUID().toString(),
                 bookKey = key,
                 kind = kind,
-                locator = locator,
-                progress = progress.coerceIn(0f, 1f),
-                label = label,
-                quote = quote,
+                locator = place.locator,
+                progress = place.progress.coerceIn(0f, 1f),
+                label = place.label,
+                quote = place.quote,
                 note = note,
                 createdAt = now,
                 updatedAt = now,
             ),
         )
-        return true
+    }
+
+    /** @param here açık sayfadaki yer imleri; varsa kaldırılır, yoksa [place] eklenir */
+    suspend fun toggleBookmark(bookId: Long, here: List<AnnotationEntity>, place: MarkPlace) {
+        if (here.isEmpty()) add(bookId, AnnotationKind.BOOKMARK, place) else here.forEach { delete(it) }
     }
 
     suspend fun delete(item: AnnotationEntity) = dao.setDeleted(item.id, true, System.currentTimeMillis())
-
-    suspend fun restore(item: AnnotationEntity) = dao.setDeleted(item.id, false, System.currentTimeMillis())
 
     suspend fun editNote(item: AnnotationEntity, note: String) = dao.setNote(item.id, note, System.currentTimeMillis())
 }

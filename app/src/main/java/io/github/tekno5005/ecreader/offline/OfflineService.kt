@@ -31,11 +31,7 @@ import kotlinx.coroutines.launch
 
 /** İndirme sürerken uygulamayı ayakta tutar ve ilerlemeyi bildirimde gösterir. İşin kendisi [OfflineBooks]'tadır. */
 class OfflineService : Service() {
-    private class Shown(val id: String?, val title: String, val done: Int, val total: Int, val waiting: Boolean = false) {
-        override fun equals(other: Any?) = other is Shown && id == other.id && done == other.done &&
-            total == other.total && waiting == other.waiting
-        override fun hashCode() = done
-    }
+    private data class Shown(val id: String?, val title: String, val done: Int, val total: Int, val waiting: Boolean = false)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var offline: OfflineBooks

@@ -5,6 +5,10 @@
  */
 package io.github.tekno5005.ecreader.settings
 
-enum class LibrarySort { TITLE, RECENT, ADDED }
+enum class LibrarySort(val label: String) {
+    TITLE("Başlık (A-Z)"),
+    RECENT("Son okunan"),
+    ADDED("Son eklenen"),
+}
 
 enum class LibraryViewMode { GRID, LIST }

@@ -7,7 +7,6 @@ package io.github.tekno5005.ecreader.offline
 
 import android.Manifest
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.text.format.Formatter
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,7 +43,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.data.READ_WRITE
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import kotlinx.coroutines.launch
 
 /** "120 / 3278 bölüm · 4,2 MB" */
@@ -126,43 +126,38 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
         }
 
         if (confirmDelete) {
-            AlertDialog(
-                onDismissRequest = { confirmDelete = false },
-                title = { Text("İndirilenler silinsin mi?") },
-                text = {
-                    Text(
-                        "${offlineSummary(state)} telefondan silinir; kitabı internetten okumayı sürdürebilirsiniz." +
-                            if (book.file != null) " Klasörünüze yazılan ${book.format.label} silinmez." else "",
-                    )
+            ConfirmDialog(
+                title = "İndirilenler silinsin mi?",
+                confirm = "Sil",
+                onConfirm = {
+                    confirmDelete = false
+                    scope.launch { offline.delete(book.id) }
                 },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmDelete = false
-                        scope.launch { offline.delete(book.id) }
-                    }) { Text("Sil") }
-                },
-                dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Vazgeç") } },
-            )
+                onDismiss = { confirmDelete = false },
+            ) {
+                Text(
+                    "${offlineSummary(state)} telefondan silinir; kitabı internetten okumayı sürdürebilirsiniz." +
+                        if (book.file != null) " Klasörünüze yazılan ${book.format.label} silinmez." else "",
+                )
+            }
         }
         if (showFailed && book.failed.isNotEmpty()) {
-            AlertDialog(
-                onDismissRequest = { showFailed = false },
-                title = { Text("İndirilemeyen bölümler") },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val failed = book.chapters.filter { it.id in book.failed }
-                        for (c in failed.take(MAX_LISTED)) Text("${c.title}\n${book.failed[c.id]}", style = small)
-                        if (failed.size > MAX_LISTED) Text("ve ${failed.size - MAX_LISTED} bölüm daha", style = small)
-                    }
+            ConfirmDialog(
+                title = "İndirilemeyen bölümler",
+                confirm = "Yeniden dene",
+                onConfirm = {
+                    showFailed = false
+                    scope.launch { offline.retryFailed(book.id) }
                 },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showFailed = false
-                        scope.launch { offline.retryFailed(book.id) }
-                    }) { Text("Yeniden dene") }
-                },
-                dismissButton = { TextButton(onClick = { showFailed = false }) { Text("Kapat") } },
-            )
+                onDismiss = { showFailed = false },
+                dismiss = "Kapat",
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val failed = book.chapters.filter { it.id in book.failed }
+                    for (c in failed.take(MAX_LISTED)) Text("${c.title}\n${book.failed[c.id]}", style = small)
+                    if (failed.size > MAX_LISTED) Text("ve ${failed.size - MAX_LISTED} bölüm daha", style = small)
+                }
+            }
         }
     }
 
@@ -203,9 +198,7 @@ private fun OptionsDialog(
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
-            context.contentResolver.takePersistableUriPermission(
-                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
+            context.contentResolver.takePersistableUriPermission(uri, READ_WRITE)
             folder = uri.toString()
             problem = null
         } catch (e: SecurityException) {
@@ -216,67 +209,62 @@ private fun OptionsDialog(
     // Bildirim izni verilmese de indirme çalışır; yalnızca bildirimler görünmez.
     val askNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (state == null) "$chapterCount bölümü indir" else "İndirme ayarları") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Biçim", style = MaterialTheme.typography.titleSmall)
-                OfflineFormat.entries.forEach { f -> Choice(f.label, selected = f == format) { format = f } }
-                Text(
-                    when (format) {
-                        OfflineFormat.APP -> "Kitap eklentideki gibi, internetsiz açılır."
-                        else -> "Kitap uygulamada da internetsiz açılır; ayrıca seçtiğiniz klasöre dosya yazılır. Klasör " +
-                            "kütüphanenizdeyse kitap orada da görünür. Yeni bölüm gelince dosya yenilenir; kaldığınız yer ve notlar korunur."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (format != OfflineFormat.APP) {
-                    OutlinedButton(
-                        shape = MaterialTheme.shapes.small,
-                        onClick = {
-                            try {
-                                pickFolder.launch(null)
-                            } catch (e: ActivityNotFoundException) {
-                                problem = "Telefonda klasör seçici yok."
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    ) { Text(folder?.let { "Klasör: ${folderName(it)}" } ?: "Klasör seç") }
-                }
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Text("Ağ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
-                Choice("Yalnızca Wi-Fi", selected = wifiOnly) { chosenWifiOnly = true }
-                Choice("Wi-Fi veya mobil ağ", selected = !wifiOnly) { chosenWifiOnly = false }
-                Text(
-                    "Bütün kitapların indirilmesi ve otomatik güncellenmesi için geçerlidir.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Yeni bölümleri otomatik indir")
-                        Text(
-                            "İnternet varken yaklaşık 12 saatte bir bakılır; yeni bölüm inince bildirim gelir.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = auto, onCheckedChange = { auto = it })
-                }
-            }
+    ConfirmDialog(
+        title = if (state == null) "$chapterCount bölümü indir" else "İndirme ayarları",
+        confirm = if (state == null) "İndir" else "Uygula",
+        enabled = format == OfflineFormat.APP || folder != null,
+        onConfirm = {
+            if (NewChapterNotice.needsPermission(context)) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS) else start()
         },
-        confirmButton = {
-            TextButton(
-                enabled = format == OfflineFormat.APP || folder != null,
-                onClick = {
-                    if (NewChapterNotice.needsPermission(context)) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS) else start()
+        onDismiss = onDismiss,
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("Biçim", style = MaterialTheme.typography.titleSmall)
+            OfflineFormat.entries.forEach { f -> Choice(f.label, selected = f == format) { format = f } }
+            Text(
+                when (format) {
+                    OfflineFormat.APP -> "Kitap eklentideki gibi, internetsiz açılır."
+                    else -> "Kitap uygulamada da internetsiz açılır; ayrıca seçtiğiniz klasöre dosya yazılır. Klasör " +
+                        "kütüphanenizdeyse kitap orada da görünür. Yeni bölüm gelince dosya yenilenir; kaldığınız yer ve notlar korunur."
                 },
-            ) { Text(if (state == null) "İndir" else "Uygula") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
-    )
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (format != OfflineFormat.APP) {
+                OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = {
+                        try {
+                            pickFolder.launch(null)
+                        } catch (e: ActivityNotFoundException) {
+                            problem = "Telefonda klasör seçici yok."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) { Text(folder?.let { "Klasör: ${folderName(it)}" } ?: "Klasör seç") }
+            }
+            problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            Text("Ağ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
+            Choice("Yalnızca Wi-Fi", selected = wifiOnly) { chosenWifiOnly = true }
+            Choice("Wi-Fi veya mobil ağ", selected = !wifiOnly) { chosenWifiOnly = false }
+            Text(
+                "Bütün kitapların indirilmesi ve otomatik güncellenmesi için geçerlidir.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Yeni bölümleri otomatik indir")
+                    Text(
+                        "İnternet varken yaklaşık 12 saatte bir bakılır; yeni bölüm inince bildirim gelir.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = auto, onCheckedChange = { auto = it })
+            }
+        }
+    }
 }
 
 @Composable

@@ -16,9 +16,6 @@ interface VocabularyDao {
     @Query("SELECT * FROM vocabulary WHERE deleted = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<VocabularyEntity>>
 
-    @Query("SELECT COUNT(*) FROM vocabulary WHERE deleted = 0")
-    fun observeCount(): Flow<Int>
-
     @Query("SELECT COUNT(*) FROM vocabulary WHERE deleted = 0 AND normalized = :normalized AND sentence = :sentence")
     suspend fun count(normalized: String, sentence: String): Int
 
