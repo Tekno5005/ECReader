@@ -63,7 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.BookEntity
-import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import java.util.Locale
@@ -212,7 +211,7 @@ private fun formatSize(bytes: Long): String? = when {
 /** Dosyayı başka bir uygulamayla paylaşır; alıcıya yalnızca bu dosya için okuma izni verilir. */
 fun shareBook(context: Context, book: BookEntity) {
     val send = Intent(Intent.ACTION_SEND)
-        .setType(if (book.format == BookFormat.PDF) "application/pdf" else "application/epub+zip")
+        .setType(book.format.mimeType)
         .putExtra(Intent.EXTRA_STREAM, Uri.parse(book.documentUri))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {

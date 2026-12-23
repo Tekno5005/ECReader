@@ -193,7 +193,7 @@ private fun PdfPages(
 
     fun lookUpWord(page: Int, fx: Float, fy: Float) {
         if (fx !in 0f..1f || fy !in 0f..1f) return
-        if (!PdfText.supported) {
+        if (doc is PdfDocument && !doc.hasText) {
             Toast.makeText(context, "PDF'te kelime seçmek için Android 15 gerekiyor.", Toast.LENGTH_SHORT).show()
             return
         }
@@ -319,7 +319,7 @@ private fun pageOf(locator: String): Int? =
 @OptIn(FlowPreview::class)
 @Composable
 private fun VerticalPages(
-    doc: PdfDocument,
+    doc: PagedDocument,
     nav: PdfNavigator,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
     onTap: () -> Unit,
@@ -518,7 +518,7 @@ private fun VerticalPages(
  */
 @Composable
 private fun PagedPages(
-    doc: PdfDocument,
+    doc: PagedDocument,
     nav: PdfNavigator,
     twoPages: Boolean,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
@@ -715,7 +715,7 @@ private fun PagedPages(
 
 @Composable
 private fun PdfPage(
-    doc: PdfDocument,
+    doc: PagedDocument,
     index: Int,
     widthPx: Int,
     aspect: Float,

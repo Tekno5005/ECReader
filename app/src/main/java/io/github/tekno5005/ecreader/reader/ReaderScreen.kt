@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -28,6 +29,8 @@ import io.github.tekno5005.ecreader.reader.epub.EpubReaderScreen
 import io.github.tekno5005.ecreader.reader.epub.EpubReaderViewModel
 import io.github.tekno5005.ecreader.reader.pdf.PdfReaderScreen
 import io.github.tekno5005.ecreader.reader.pdf.PdfReaderViewModel
+import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 
 private sealed interface Lookup {
     data object Loading : Lookup
@@ -48,15 +51,21 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
         }
         Lookup.Missing -> Message("Kitap bulunamadı.", onBack)
         is Lookup.Found -> when (l.book.format) {
-            BookFormat.PDF -> PdfReaderScreen(
-                vm = viewModel(key = "pdf-$bookId", factory = PdfReaderViewModel.factory(bookId, container)),
-                bookId = bookId,
-                settings = container.settings,
-                words = container.words,
-                annotations = container.annotations,
-                onBack = onBack,
-            )
-            BookFormat.EPUB -> EpubReaderScreen(
+            BookFormat.PDF, BookFormat.CBZ -> {
+                // Çizgi romanda gece/sepya resimlerin renklerini ters çevirmesin; yalnızca arayüz koyulaşır.
+                val pageTheme = if (l.book.format == BookFormat.CBZ) ThemeMode.LIGHT else LocalPageTheme.current
+                CompositionLocalProvider(LocalPageTheme provides pageTheme) {
+                    PdfReaderScreen(
+                        vm = viewModel(key = "pdf-$bookId", factory = PdfReaderViewModel.factory(bookId, container)),
+                        bookId = bookId,
+                        settings = container.settings,
+                        words = container.words,
+                        annotations = container.annotations,
+                        onBack = onBack,
+                    )
+                }
+            }
+            BookFormat.EPUB, BookFormat.TXT, BookFormat.FB2 -> EpubReaderScreen(
                 vm = viewModel(key = "epub-$bookId", factory = EpubReaderViewModel.factory(bookId, container)),
                 bookId = bookId,
                 settings = container.settings,

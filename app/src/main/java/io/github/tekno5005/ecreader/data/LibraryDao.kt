@@ -78,12 +78,12 @@ interface LibraryDao {
 
     // --- Arka plan zenginleştirme ---
 
-    /** PDF kapakları PdfRenderer ile; EPUB kapakları ayrı sorguda Readium ile. */
+    /** PDF kapakları PdfRenderer ile; diğer biçimler ayrı sorguda. */
     @Query("SELECT * FROM books WHERE coverState = 0 AND format = 'PDF' LIMIT :limit")
     suspend fun pendingPdfCovers(limit: Int): List<BookEntity>
 
-    @Query("SELECT * FROM books WHERE coverState = 0 AND format = 'EPUB' LIMIT :limit")
-    suspend fun pendingEpubCovers(limit: Int): List<BookEntity>
+    @Query("SELECT * FROM books WHERE coverState = 0 AND format != 'PDF' LIMIT :limit")
+    suspend fun pendingOtherCovers(limit: Int): List<BookEntity>
 
     /** EPUB meta verisinden gelen başlık/yazar; null gelen alan değiştirilmez. */
     @Query("UPDATE books SET title = COALESCE(:title, title), author = COALESCE(:author, author) WHERE id = :id")

@@ -5,13 +5,14 @@
  */
 package io.github.tekno5005.ecreader.reader.epub
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.convert.ConvertException
+import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
@@ -26,6 +27,7 @@ import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.PositionsService
+import java.io.IOException
 
 sealed interface EpubUiState {
     data object Loading : EpubUiState
@@ -73,6 +75,7 @@ class EpubReaderViewModel(
     private val bookId: Long,
     private val repo: LibraryRepository,
     private val readium: ReadiumServices,
+    private val converted: ConvertedBooks,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -107,10 +110,16 @@ class EpubReaderViewModel(
         val opened = try {
             withContext(Dispatchers.IO) { openPublication(current) }
         } catch (e: EpubOpenException) {
-            _state.value = EpubUiState.Error("EPUB açılamadı: ${e.message}")
+            _state.value = EpubUiState.Error("Kitap açılamadı: ${e.message}")
+            return
+        } catch (e: ConvertException) {
+            _state.value = EpubUiState.Error("Kitap açılamadı: ${e.message}")
+            return
+        } catch (e: IOException) {
+            _state.value = EpubUiState.Error("Kitap okunamadı. Dosya taşınmış olabilir.")
             return
         } catch (e: SecurityException) {
-            _state.value = EpubUiState.Error("EPUB açılamadı. Klasör izni kaldırılmış olabilir.")
+            _state.value = EpubUiState.Error("Kitap açılamadı. Klasör izni kaldırılmış olabilir.")
             return
         }
 
@@ -126,7 +135,7 @@ class EpubReaderViewModel(
 
     private suspend fun openPublication(book: BookEntity): OpenedEpub {
         val opened = readium.open(
-            Uri.parse(book.documentUri),
+            converted.epubUri(book),
             positionsKey = book.fingerprint?.takeIf { it.isNotEmpty() },
             timing = timing,
         )
@@ -165,7 +174,7 @@ class EpubReaderViewModel(
     companion object {
         fun factory(bookId: Long, container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                EpubReaderViewModel(bookId, container.library, container.readium, container.appScope)
+                EpubReaderViewModel(bookId, container.library, container.readium, container.converted, container.appScope)
             }
         }
     }

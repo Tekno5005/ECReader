@@ -34,16 +34,17 @@ import kotlin.math.sqrt
  * tüm erişim tek iş parçacıklı [dispatcher] üzerinden sırayla yapılır.
  * Render edilen sayfalar (sayfa, genişlik) anahtarıyla LRU önbellekte tutulur.
  */
-class PdfDocument private constructor(private val renderer: PdfRenderer) {
+class PdfDocument private constructor(private val renderer: PdfRenderer) : PagedDocument {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val dispatcher = Dispatchers.IO.limitedParallelism(1)
 
-    val pageCount: Int = renderer.pageCount
+    override val hasText: Boolean get() = PdfText.supported
 
-    /** Sayfa en/boy oranları (genişlik / yükseklik). Arka planda doldurulur. */
+    override val pageCount: Int = renderer.pageCount
+
     private val _aspects = MutableStateFlow(FloatArray(pageCount) { DEFAULT_ASPECT })
-    val aspects: StateFlow<FloatArray> = _aspects
+    override val aspects: StateFlow<FloatArray> = _aspects
 
     private val cache = object : LruCache<Long, Bitmap>(cacheBytes()) {
         override fun sizeOf(key: Long, value: Bitmap): Int = value.byteCount
@@ -56,13 +57,13 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) {
      * Önce [page] sayfasının oranını okur ve tüm sayfalara varsayılan olarak verir
      * (çoğu PDF'te sayfalar aynı boyuttadır), sonra kalanları sırayla okur.
      */
-    suspend fun primeAspects(page: Int) = withContext(dispatcher) {
+    override suspend fun primeAspects(page: Int) = withContext(dispatcher) {
         if (pageCount == 0 || closed) return@withContext
         val guess = readAspect(page.coerceIn(0, pageCount - 1))
         _aspects.value = FloatArray(pageCount) { guess }
     }
 
-    fun loadAllAspects(scope: CoroutineScope): Job = scope.launch(dispatcher) {
+    override fun loadAllAspects(scope: CoroutineScope): Job = scope.launch(dispatcher) {
         var start = 0
         while (start < pageCount && !closed) {
             val end = min(start + 32, pageCount)
@@ -84,10 +85,10 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) {
         }
     }
 
-    fun cached(index: Int, width: Int): Bitmap? = cache.get(key(index, width))
+    override fun cached(index: Int, width: Int): Bitmap? = cache.get(key(index, width))
 
     /** [width] piksel genişliğinde render eder; çok büyük sayfalarda piksel sayısı sınırlanır. */
-    suspend fun render(index: Int, width: Int): Bitmap? {
+    override suspend fun render(index: Int, width: Int): Bitmap? {
         if (index !in 0 until pageCount || width <= 0) return null
         val key = key(index, width)
         cache.get(key)?.let { return it }
@@ -122,7 +123,7 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) {
      * Sayfada [fx], [fy] (0..1 oranları) noktasındaki kelimeyi ve geçtiği cümleyi döndürür.
      * Metin katmanı olmayan (taranmış) sayfalarda ve Android 15 öncesinde null.
      */
-    suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? {
+    override suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? {
         if (!PdfText.supported || index !in 0 until pageCount) return null
         return withContext(dispatcher) {
             if (closed) return@withContext null
@@ -137,7 +138,22 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) {
         }
     }
 
-    suspend fun close() = withContext(NonCancellable) {
+    override suspend fun pageText(index: Int): String {
+        if (!PdfText.supported || index !in 0 until pageCount) return ""
+        return withContext(dispatcher) {
+            if (closed) return@withContext ""
+            val page = renderer.openPage(index)
+            try {
+                PdfText.pageText(page)
+            } catch (e: RuntimeException) {
+                ""
+            } finally {
+                page.close()
+            }
+        }
+    }
+
+    override suspend fun close() = withContext(NonCancellable) {
         withContext(dispatcher) {
             if (closed) return@withContext
             closed = true

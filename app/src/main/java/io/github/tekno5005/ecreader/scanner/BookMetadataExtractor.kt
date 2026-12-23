@@ -8,19 +8,45 @@ package io.github.tekno5005.ecreader.scanner
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
+import io.github.tekno5005.ecreader.reader.pdf.CbzDocument
 import org.readium.r2.shared.publication.services.cover
 import java.io.File
 import kotlin.math.roundToInt
 
-/** EPUB'dan başlık, yazar ve kapak çıkarır (Readium ile). */
-class EpubMetadataExtractor(context: Context, private val readium: ReadiumServices) {
+/** PDF dışındaki kitaplardan başlık, yazar ve kapak çıkarır. */
+class BookMetadataExtractor(
+    context: Context,
+    private val readium: ReadiumServices,
+    private val converted: ConvertedBooks,
+) {
     private val dir = File(context.filesDir, "covers")
 
     data class Result(val title: String?, val author: String?, val cover: File?)
 
-    suspend fun extract(book: BookEntity): Result? {
+    suspend fun extract(book: BookEntity): Result? = when (book.format) {
+        BookFormat.EPUB -> epub(book)
+        BookFormat.FB2 -> {
+            val header = converted.fb2Header(book)
+            val cover = header.cover?.let { CbzDocument.decode(it, COVER_WIDTH) }
+            Result(header.title, header.author, cover?.let { saveCover(book, it) })
+        }
+        BookFormat.CBZ -> {
+            val comic = CbzDocument.of(readium.openZip(Uri.parse(book.documentUri)))
+            try {
+                Result(null, null, comic.render(0, COVER_WIDTH)?.let { saveCover(book, it) })
+            } finally {
+                comic.close()
+            }
+        }
+        // TXT'nin başlığı dosya adından gelir, kapağı yoktur.
+        BookFormat.TXT, BookFormat.PDF -> null
+    }
+
+    private suspend fun epub(book: BookEntity): Result? {
         val publication = try {
             readium.open(Uri.parse(book.documentUri)).publication
         } catch (e: Exception) {

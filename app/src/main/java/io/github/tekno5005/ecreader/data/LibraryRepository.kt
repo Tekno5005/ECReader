@@ -11,7 +11,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
 import io.github.tekno5005.ecreader.scanner.CoverGenerator
-import io.github.tekno5005.ecreader.scanner.EpubMetadataExtractor
+import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.Fingerprint
 import io.github.tekno5005.ecreader.scanner.FolderScanner
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +38,7 @@ class LibraryRepository(
     private val db: AppDatabase,
     private val scanner: FolderScanner,
     private val covers: CoverGenerator,
-    private val epubMetadata: EpubMetadataExtractor,
+    private val metadata: BookMetadataExtractor,
     /** Uygulama ömrü boyunca yaşayan kapsam: kapak üretimi ekran değişse de sürsün. */
     private val appScope: CoroutineScope,
 ) {
@@ -245,7 +245,7 @@ class LibraryRepository(
             try {
                 fillMissingPages()
                 generateCovers()
-                generateEpubMetadata()
+                generateMetadata()
                 computeFingerprints()
             } finally {
                 enrichMutex.unlock()
@@ -281,13 +281,13 @@ class LibraryRepository(
         }
     }
 
-    /** EPUB: Readium ile başlık, yazar ve kapak. Dosya başına bir kez (değişirse yeniden). */
-    private suspend fun generateEpubMetadata() {
+    /** PDF dışındakiler: başlık, yazar ve kapak. Dosya başına bir kez (değişirse yeniden). */
+    private suspend fun generateMetadata() {
         while (true) {
-            val batch = dao.pendingEpubCovers(limit = 5)
+            val batch = dao.pendingOtherCovers(limit = 5)
             if (batch.isEmpty()) return
             for (book in batch) {
-                val result = runCatching { epubMetadata.extract(book) }.getOrNull()
+                val result = runCatching { metadata.extract(book) }.getOrNull()
                 val file = result?.cover
                 book.coverPath?.takeIf { it != file?.path }?.let { File(it).delete() }
                 if (result != null) dao.setMetadata(book.id, result.title, result.author)
@@ -349,7 +349,7 @@ class LibraryRepository(
     }
 
     private fun titleFromFileName(name: String): String =
-        name.substringBeforeLast('.').replace('_', ' ').trim().ifEmpty { name }
+        name.substringBeforeLast('.').removeSuffix(".fb2").replace('_', ' ').trim().ifEmpty { name }
 
     private companion object {
         const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

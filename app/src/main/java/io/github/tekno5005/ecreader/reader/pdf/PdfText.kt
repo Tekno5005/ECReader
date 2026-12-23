@@ -23,6 +23,12 @@ internal object PdfText {
     fun wordAt(page: PdfRenderer.Page, fx: Float, fy: Float): PdfWord? =
         if (supported) wordAtApi35(page, fx, fy) else null
 
+    fun pageText(page: PdfRenderer.Page): String =
+        if (supported) pageTextApi35(page) else ""
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun pageTextApi35(page: PdfRenderer.Page): String = page.textContents.joinToString("\n") { it.text }
+
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun wordAtApi35(page: PdfRenderer.Page, fx: Float, fy: Float): PdfWord? {
         val point = Point((fx * page.width).roundToInt(), (fy * page.height).roundToInt())

@@ -1,9 +1,11 @@
 # ECReader
 
-Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
+Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CBZ destekler.
 
 - **PDF:** Android'in yerleşik `PdfRenderer`'ı (ek kütüphane yok)
 - **EPUB:** [Readium Kotlin Toolkit](https://github.com/readium/kotlin-toolkit)
+- **TXT ve FB2:** açılırken önbellekte EPUB'a çevrilir; okuma ayarları, notlar ve yer imleri EPUB ile aynıdır
+- **CBZ (çizgi roman):** zip içindeki resimler, PDF okuyucusunun görünümüyle
 - **Arayüz:** Kotlin + Jetpack Compose (Material 3)
 
 ## Özellikler (v0.1)
@@ -41,7 +43,8 @@ Tek modül, paketlere bölünmüş:
 | Paket | İçerik |
 |---|---|
 | `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`), `LibraryRepository` |
-| `scanner` | SAF klasör tarayıcı, PDF kapak üretici, EPUB meta veri çıkarıcı, parmak izi |
+| `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
+| `convert` | TXT ve FB2 -> EPUB çevirici |
 | `library` | Kütüphane ekranı ve ViewModel'i |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |

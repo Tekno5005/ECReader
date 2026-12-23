@@ -14,13 +14,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.reader.epub.EpubOpenException
+import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 sealed interface PdfUiState {
@@ -28,7 +33,7 @@ sealed interface PdfUiState {
     data class Error(val message: String) : PdfUiState
     data class Ready(
         val title: String,
-        val document: PdfDocument,
+        val document: PagedDocument,
         val initialPage: Int,
         /** İlk sayfanın ne kadarının yukarıda kaldığı, 0..1. */
         val initialFraction: Float,
@@ -40,13 +45,14 @@ class PdfReaderViewModel(
     private val repo: LibraryRepository,
     private val appScope: CoroutineScope,
     private val context: Context,
+    private val readium: ReadiumServices,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<PdfUiState>(PdfUiState.Loading)
     val state: StateFlow<PdfUiState> = _state
 
     private var book: BookEntity? = null
-    private var document: PdfDocument? = null
+    private var document: PagedDocument? = null
 
     init {
         viewModelScope.launch { load() }
@@ -64,14 +70,22 @@ class PdfReaderViewModel(
         book = current
 
         val doc = try {
-            PdfDocument.open(context, Uri.parse(current.documentUri))
+            val uri = Uri.parse(current.documentUri)
+            if (current.format == BookFormat.CBZ) {
+                withContext(Dispatchers.IO) { CbzDocument.of(readium.openZip(uri)) }
+            } else {
+                PdfDocument.open(context, uri)
+            }
         } catch (e: SecurityException) {
             _state.value = PdfUiState.Error(
-                "PDF açılamadı. Dosya parola korumalı olabilir ya da klasör izni kaldırılmış olabilir.",
+                "Kitap açılamadı. Dosya parola korumalı olabilir ya da klasör izni kaldırılmış olabilir.",
             )
             return
         } catch (e: IOException) {
-            _state.value = PdfUiState.Error("PDF açılamadı. Dosya bozuk veya taşınmış olabilir.")
+            _state.value = PdfUiState.Error("Kitap açılamadı. Dosya bozuk veya taşınmış olabilir.")
+            return
+        } catch (e: EpubOpenException) {
+            _state.value = PdfUiState.Error("Çizgi roman açılamadı. Dosya bozuk ya da zip biçiminde değil.")
             return
         }
         if (!viewModelScope.isActive) {
@@ -119,7 +133,7 @@ class PdfReaderViewModel(
     companion object {
         fun factory(bookId: Long, container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                PdfReaderViewModel(bookId, container.library, container.appScope, container.appContext)
+                PdfReaderViewModel(bookId, container.library, container.appScope, container.appContext, container.readium)
             }
         }
     }

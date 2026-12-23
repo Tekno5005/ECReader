@@ -16,12 +16,14 @@ import org.readium.r2.shared.util.FileExtension
 import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.asset.Asset
 import org.readium.r2.shared.util.asset.AssetRetriever
+import org.readium.r2.shared.util.data.Container
 import org.readium.r2.shared.util.format.Format
 import org.readium.r2.shared.util.format.FormatSpecification
 import org.readium.r2.shared.util.format.Specification
 import org.readium.r2.shared.util.getOrElse
 import org.readium.r2.shared.util.http.DefaultHttpClient
 import org.readium.r2.shared.util.mediatype.MediaType
+import org.readium.r2.shared.util.resource.Resource
 import org.readium.r2.shared.util.toAbsoluteUrl
 import org.readium.r2.shared.util.zip.ZipArchiveOpener
 import org.readium.r2.streamer.PublicationOpener
@@ -93,6 +95,17 @@ class ReadiumServices(context: Context) {
         return OpenedEpub(publication, toc)
     }
 
+    /** Zip dosyasını (CBZ) rastgele erişimle açar; çağıran kapatır. */
+    suspend fun openZip(uri: Uri): Container<Resource> {
+        val url = uri.toAbsoluteUrl() ?: throw EpubOpenException("Geçersiz dosya adresi.")
+        val file = SafFileResource.open(appContext.contentResolver, uri, url)
+            ?: throw EpubOpenException("Dosya okunamadı.")
+        return zipOpener.open(ZIP, file).getOrElse {
+            file.close()
+            throw EpubOpenException(it.message)
+        }.container
+    }
+
     /**
      * Biçim araması yapmadan, tek dosya tanıtıcısıyla açar. EPUB'a benzemeyen veya DRM'li
      * dosyada null döner; Readium'un genel yolu doğru hatayı verir.
@@ -116,6 +129,11 @@ class ReadiumServices(context: Context) {
             specification = FormatSpecification(Specification.Zip, Specification.Epub),
             mediaType = MediaType.EPUB,
             fileExtension = FileExtension("epub"),
+        )
+        val ZIP = Format(
+            specification = FormatSpecification(Specification.Zip),
+            mediaType = MediaType.ZIP,
+            fileExtension = FileExtension("zip"),
         )
         val CONTAINER_XML = Url("META-INF/container.xml")!!
         val DRM_FILES = listOf(Url("META-INF/license.lcpl")!!, Url("META-INF/rights.xml")!!)

@@ -206,7 +206,7 @@ fun LibraryScreen(
                 when {
                     !state.loaded -> Unit
                     state.folders.isEmpty() -> EmptyMessage(
-                        "Henüz klasör eklenmedi.\nPDF ve EPUB dosyalarınızın olduğu bir klasör seçin.",
+                        "Henüz klasör eklenmedi.\nKitaplarınızın (PDF, EPUB, TXT, FB2, CBZ) olduğu bir klasör seçin.",
                         action = "Klasör seç",
                         onAction = { pickFolder.launch(null) },
                     )

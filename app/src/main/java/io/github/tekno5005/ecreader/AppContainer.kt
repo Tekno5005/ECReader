@@ -6,14 +6,15 @@
 package io.github.tekno5005.ecreader
 
 import android.content.Context
+import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.AnnotationRepository
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
+import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.CoverGenerator
-import io.github.tekno5005.ecreader.scanner.EpubMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.FolderScanner
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.sync.SyncManager
@@ -36,13 +37,15 @@ class AppContainer(context: Context) {
 
     val readium: ReadiumServices by lazy { ReadiumServices(appContext) }
 
+    val converted: ConvertedBooks by lazy { ConvertedBooks(appContext) }
+
     val library: LibraryRepository by lazy {
         LibraryRepository(
             context = appContext,
             db = database,
             scanner = FolderScanner(appContext.contentResolver),
             covers = CoverGenerator(appContext),
-            epubMetadata = EpubMetadataExtractor(appContext, readium),
+            metadata = BookMetadataExtractor(appContext, readium, converted),
             appScope = appScope,
         )
     }
