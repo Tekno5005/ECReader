@@ -33,6 +33,8 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Refresh
@@ -101,6 +103,7 @@ import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.library.CheckRow
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.offline.OfflinePanel
+import io.github.tekno5005.ecreader.offline.OfflineState
 import io.github.tekno5005.ecreader.offline.offlineSummary
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.FilterOption
@@ -186,18 +189,7 @@ fun PluginsScreen(
             ) {
                 if (downloads.isNotEmpty()) {
                     item(key = "downloads") { Text("İndirilenler", style = MaterialTheme.typography.titleSmall) }
-                    items(downloads, key = { it.book.id }) { d ->
-                        Card(Modifier.fillMaxWidth().clickable { onOpenNovel(d.book.pkg, d.book.url) }) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(d.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    offlineSummary(d) + if (d.book.active) " · indiriliyor" else "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
+                    items(downloads, key = { it.book.id }) { d -> DownloadCard(d) { onOpenNovel(d.book.pkg, d.book.url) } }
                     item(key = "plugins") {
                         Text("Eklentiler", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                     }
@@ -265,11 +257,38 @@ fun PluginsScreen(
     }
 }
 
-// ---------------------------------------------------------------- Kaynak: arama
+@Composable
+private fun DownloadCard(state: OfflineState, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(state.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                offlineSummary(state) + if (state.book.active) " · indiriliyor" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Kaynak: arama ve indirilenler
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> Unit, onBack: () -> Unit) {
+fun SourceScreen(
+    repo: PluginRepository,
+    offline: OfflineBooks,
+    pkg: String,
+    onOpenNovel: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    LaunchedEffect(Unit) { offline.load() }
+    val offlineBooks by offline.books.collectAsStateWithLifecycle()
+    val downloads = remember(offlineBooks, pkg) {
+        offlineBooks.values.filter { it.book.pkg == pkg }.sortedBy { it.book.title.lowercase() }
+    }
+    // Kullanıcı dokunana dek (null): arama yapılmamışsa açık, sonuçlar varken kapalı.
+    var downloadsToggled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var info by remember { mutableStateOf<PluginInfo?>(null) }
@@ -323,6 +342,7 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
 
     fun submit() {
         focus.clearFocus()
+        downloadsToggled = null
         val text = query.trim()
         val link = text.startsWith("https://", ignoreCase = true) || text.startsWith("http://", ignoreCase = true)
         if (link && info?.supportsLinks == true) onOpenNovel(text) else search.search(text)
@@ -388,6 +408,26 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
                         },
                     )
                 }
+            }
+            if (downloads.isNotEmpty()) {
+                val open = downloadsToggled ?: search.shownQuery.isBlank()
+                item(key = "downloads") {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { downloadsToggled = !open }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "İndirilenler (${downloads.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = if (open) "Gizle" else "Göster",
+                        )
+                    }
+                }
+                if (open) items(downloads, key = { "d|${it.book.id}" }) { d -> DownloadCard(d) { onOpenNovel(d.book.url) } }
             }
             if (search.loading || search.message != null) {
                 item {

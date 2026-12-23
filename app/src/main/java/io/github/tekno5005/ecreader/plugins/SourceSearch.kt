@@ -36,7 +36,8 @@ class SourceSearch(private val repo: PluginRepository, private val pkg: String) 
     private var detailsRunning = false
 
     /** Sonuçları gösterilen sorgu (kutuda yazan henüz aranmamış olabilir). */
-    private var shownQuery = ""
+    var shownQuery by mutableStateOf("")
+        private set
 
     var results by mutableStateOf<List<NovelItem>>(emptyList())
         private set

@@ -19,6 +19,7 @@ import io.github.tekno5005.ecreader.reader.ReaderScreen
 import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
 import io.github.tekno5005.ecreader.plugins.NovelScreen
 import io.github.tekno5005.ecreader.plugins.PluginChapterScreen
+import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.PluginsScreen
 import io.github.tekno5005.ecreader.plugins.SourceScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
@@ -56,6 +57,7 @@ fun ECReaderNavHost(container: AppContainer) {
                 onOpenVocabulary = { nav.navigate(Routes.VOCABULARY) },
                 onOpenPlugins = { nav.navigate(Routes.PLUGINS) },
                 onOpenSync = { nav.navigate(Routes.SYNC) },
+                onOpenNovels = { nav.navigate(Routes.source(PluginRepository.LNCRAWL)) },
             )
         }
         composable(
@@ -87,6 +89,7 @@ fun ECReaderNavHost(container: AppContainer) {
             val pkg = e.arguments?.getString("pkg").orEmpty()
             SourceScreen(
                 repo = container.plugins,
+                offline = container.offline,
                 pkg = pkg,
                 onOpenNovel = { url -> nav.navigate(Routes.novel(pkg, url)) },
                 onBack = { nav.popBackStack() },

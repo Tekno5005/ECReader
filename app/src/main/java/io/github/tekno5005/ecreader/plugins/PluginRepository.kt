@@ -28,6 +28,7 @@ import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -139,6 +140,11 @@ class PluginRepository(
 
     suspend fun setTrusted(plugin: InstalledPlugin, trusted: Boolean) =
         settings.setPluginTrusted(plugin.trustKey, trusted)
+
+    /** Kurulu, uyumlu ve etkin mi; kullanıcı eklentiyi açıp kapattıkça yeniden bildirilir. */
+    fun enabled(packageName: String): Flow<Boolean> = trusted.map { keys ->
+        discover().any { it.packageName == packageName && it.compatible && it.trustKey in keys }
+    }
 
     /** Yalnızca kurulu, uyumlu ve kullanıcının (aynı imzayla) etkinleştirdiği eklenti. */
     private suspend fun authorityFor(packageName: String): String {
@@ -265,8 +271,11 @@ class PluginRepository(
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    private companion object {
-        const val MAX_COVERS = 600
-        const val COVER_RETRY_MS = 5 * 60_000L
+    companion object {
+        /** Etkinken kütüphane ekranında kendi düğmesi olan eklenti. */
+        const val LNCRAWL = "io.github.tekno5005.ecreader.plugin.lncrawl"
+
+        private const val MAX_COVERS = 600
+        private const val COVER_RETRY_MS = 5 * 60_000L
     }
 }
