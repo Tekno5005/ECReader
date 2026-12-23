@@ -342,14 +342,20 @@ private fun LibraryTopBar(
         },
         title = {
             if (searching) {
+                // Kutu kendi metnini tutar: durum arka planda hesaplanıp geç geldiğinden hızlı yazarken harf kaybolurdu.
+                var text by rememberSaveable { mutableStateOf("") }
+                fun search(query: String) {
+                    text = query
+                    vm.setQuery(query)
+                }
                 TextField(
-                    value = state.query,
-                    onValueChange = vm::setQuery,
+                    value = text,
+                    onValueChange = ::search,
                     placeholder = { Text("Başlık veya dosya adı") },
                     singleLine = true,
                     trailingIcon = {
-                        if (state.query.isNotEmpty()) {
-                            IconButton(onClick = { vm.setQuery("") }) {
+                        if (text.isNotEmpty()) {
+                            IconButton(onClick = { search("") }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Temizle")
                             }
                         }
