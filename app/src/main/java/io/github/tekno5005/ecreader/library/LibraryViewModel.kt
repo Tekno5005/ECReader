@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
@@ -82,7 +83,8 @@ class LibraryViewModel(
 
     private val query = MutableStateFlow("")
     private val filter = MutableStateFlow<LibraryFilter>(LibraryFilter.All)
-    private val refreshing = MutableStateFlow(false)
+    /** Süren taramalardan kullanıcının beklediklerinin sayısı. */
+    private val refreshing = MutableStateFlow(0)
     private val messageChannel = Channel<LibraryMessage>(Channel.BUFFERED)
     val messages: Flow<LibraryMessage> = messageChannel.receiveAsFlow()
 
@@ -145,27 +147,27 @@ class LibraryViewModel(
                 viewMode = mode,
             )
         }
-            .combine(refreshing) { s, r -> s.copy(isRefreshing = r) }
+            .combine(refreshing) { s, r -> s.copy(isRefreshing = r > 0) }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     init {
         // Liste Room'dan hemen çizilir; değişiklikler sessizce arka planda taranır.
-        refresh(userInitiated = false)
+        viewModelScope.launch { scan(announce = false) }
     }
 
-    fun refresh(userInitiated: Boolean = true) {
-        if (refreshing.value) return
-        viewModelScope.launch {
-            if (userInitiated) refreshing.value = true
-            try {
-                val report = repo.rescanAll()
-                if (userInitiated || report.failedFolders.isNotEmpty()) {
-                    notify(report.describe())
-                }
-            } finally {
-                refreshing.value = false
-            }
+    fun refresh() {
+        if (refreshing.value == 0) viewModelScope.launch { scan(announce = true) }
+    }
+
+    /** @param announce kullanıcı bekliyor: gösterge döner ve sonuç her durumda bildirilir */
+    private suspend fun scan(announce: Boolean) {
+        if (announce) refreshing.update { it + 1 }
+        try {
+            val report = repo.rescanAll()
+            if (announce || report.failedFolders.isNotEmpty()) notify(report.describe())
+        } finally {
+            if (announce) refreshing.update { it - 1 }
         }
     }
 
@@ -177,7 +179,9 @@ class LibraryViewModel(
                 notify("Klasöre erişim izni alınamadı.")
                 return@launch
             }
-            if (added) refresh() else notify("Bu klasör zaten ekli.")
+            if (!added) notify("Bu klasör zaten ekli.")
+            // Ekli klasörün izni yenilenmiş olabilir; o da yeniden taranır.
+            scan(announce = added)
         }
     }
 
@@ -322,7 +326,7 @@ class LibraryViewModel(
         if (failedFolders.isNotEmpty()) {
             append(" Erişilemeyen klasör: ")
             append(failedFolders.joinToString())
-            append(" (izin kaldırılmış olabilir).")
+            append(" (izin kaldırılmış veya kart takılı değil).")
         }
     }
 

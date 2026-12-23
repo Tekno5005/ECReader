@@ -32,26 +32,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
     val folder by settings.syncFolder.collectAsStateWithLifecycle(initialValue = null)
     val lastSync by settings.lastSyncAt.collectAsStateWithLifecycle(initialValue = 0L)
     val status by sync.status.collectAsStateWithLifecycle()
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) scope.launch { sync.setFolder(uri) }
+        if (uri != null) sync.setFolder(uri)
     }
 
     Scaffold(
@@ -75,7 +72,7 @@ fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Un
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "Eşitlenenler: okuma konumları ve ilerleme, Sözlüğüm, son açılan kitaplar. Kitap dosyaları " +
+                "Eşitlenenler: okuma konumları ve ilerleme, yer imleri ve notlar, Sözlüğüm, son açılan kitaplar. Kitap dosyaları " +
                     "eşitlenmez; aynı kitap diğer cihazda da kütüphanede olmalıdır (kitapları da eşitlenen bir " +
                     "klasöre koyabilirsiniz).",
                 style = MaterialTheme.typography.bodyMedium,
@@ -105,7 +102,7 @@ fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Un
                             color = MaterialTheme.colorScheme.primary,
                         )
                         is SyncStatus.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error)
-                        else -> Unit
+                        SyncStatus.Idle -> Unit
                     }
                 }
             }
@@ -115,13 +112,13 @@ fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Un
                     Text(if (folder == null) "Klasör seç" else "Klasörü değiştir")
                 }
                 if (folder != null) {
-                    Button(shape = MaterialTheme.shapes.small, enabled = status != SyncStatus.Running, onClick = { scope.launch { sync.syncNow() } }) {
+                    Button(shape = MaterialTheme.shapes.small, enabled = status != SyncStatus.Running, onClick = { sync.syncInBackground() }) {
                         Text("Şimdi eşitle")
                     }
                 }
             }
             if (folder != null) {
-                TextButton(onClick = { scope.launch { sync.disable() } }) { Text("Eşitlemeyi kapat") }
+                TextButton(onClick = { sync.setFolder(null) }) { Text("Eşitlemeyi kapat") }
             }
             Text(
                 "Eşitleme otomatik olarak uygulama açıldığında ve arka plana geçtiğinde yapılır. " +

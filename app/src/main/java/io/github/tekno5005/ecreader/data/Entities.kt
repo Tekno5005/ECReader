@@ -53,7 +53,7 @@ data class BookEntity(
     val lastModified: Long,
     /**
      * Boyut + ilk 64 KB'ın SHA-256'sı. Dosya taşınsa da okuma konumunu bulmak için.
-     * null = henüz hesaplanmadı, "" = hesaplanamadı.
+     * null = henüz hesaplanmadı; dosya okunabildiğinde yeniden denenir ("" eski sürümden kalan aynı durum).
      */
     val fingerprint: String? = null,
     val coverPath: String? = null,
@@ -74,6 +74,7 @@ data class BookSnapshot(
     val sizeBytes: Long,
     val lastModified: Long,
     val coverPath: String?,
+    val fingerprint: String?,
 )
 
 data class FingerprintTodo(

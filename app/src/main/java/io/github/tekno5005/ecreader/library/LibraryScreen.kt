@@ -6,7 +6,6 @@
 package io.github.tekno5005.ecreader.library
 
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -92,6 +91,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
+import io.github.tekno5005.ecreader.data.treeRoot
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
@@ -488,10 +488,7 @@ private fun LibraryTopBar(
 }
 
 /** Klasör seçici doğrudan ilgili klasörde açılsın diye. */
-private fun folderStartUri(folder: FolderEntity): Uri {
-    val tree = Uri.parse(folder.treeUri)
-    return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-}
+private fun folderStartUri(folder: FolderEntity): Uri = treeRoot(Uri.parse(folder.treeUri))
 
 @Composable
 private fun FilterRow(state: LibraryUiState, onFilter: (LibraryFilter) -> Unit) {

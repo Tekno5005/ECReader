@@ -6,6 +6,8 @@
 package io.github.tekno5005.ecreader
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.AnnotationRepository
 import io.github.tekno5005.ecreader.data.AppDatabase
@@ -24,6 +26,7 @@ import io.github.tekno5005.ecreader.sync.SyncManager
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 
 /**
  * Elle yazılmış basit bağımlılık kabı. Uygulama ömrü boyunca tek örnek.
@@ -50,6 +53,7 @@ class AppContainer(context: Context) {
             covers = CoverGenerator(appContext),
             metadata = BookMetadataExtractor(appContext, readium, converted),
             appScope = appScope,
+            releaseFolder = ::releaseFolder,
         )
     }
 
@@ -65,5 +69,22 @@ class AppContainer(context: Context) {
 
     val readAloud: ReadAloud by lazy { ReadAloud(appContext, settings) }
 
-    val sync: SyncManager by lazy { SyncManager(appContext, database, settings, appScope) }
+    val sync: SyncManager by lazy { SyncManager(appContext, database, settings, appScope, ::releaseFolder) }
+
+    /** Klasörün kalıcı iznini bırakır. Kütüphane, eşitleme ve indirilen kitaplar aynı klasörü paylaşabilir: kullanan varsa izin kalır. */
+    private suspend fun releaseFolder(treeUri: String) {
+        offline.load()
+        val used = database.libraryDao().folderByUri(treeUri) != null ||
+            settings.syncFolder.first() == treeUri ||
+            offline.books.value.values.any { it.book.folder == treeUri }
+        if (used) return
+        try {
+            appContext.contentResolver.releasePersistableUriPermission(
+                Uri.parse(treeUri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (e: SecurityException) {
+            // İzin zaten yok.
+        }
+    }
 }

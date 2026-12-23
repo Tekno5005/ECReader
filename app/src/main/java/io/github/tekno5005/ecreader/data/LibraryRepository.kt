@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 data class ScanReport(
@@ -42,6 +43,8 @@ class LibraryRepository(
     private val metadata: BookMetadataExtractor,
     /** Uygulama ömrü boyunca yaşayan kapsam: kapak üretimi ekran değişse de sürsün. */
     private val appScope: CoroutineScope,
+    /** Klasör iznini bırakır; başka kullanan varsa izin kalır. */
+    private val releaseFolder: suspend (treeUri: String) -> Unit,
 ) {
     private val resolver = context.contentResolver
     private val dao = db.libraryDao()
@@ -78,7 +81,10 @@ class LibraryRepository(
     /** Kullanıcı başlığı değiştirdiyse o, değilse null. */
     suspend fun customTitle(book: BookEntity): String? = marksDao.marks(book.knownKey())?.customTitle
 
-    private fun BookEntity.knownKey(): String = fingerprint?.takeIf { it.isNotEmpty() } ?: ("uri:$documentUri")
+    private fun BookEntity.knownKey(): String = keyOf(fingerprint, documentUri)
+
+    private fun keyOf(fingerprint: String?, documentUri: String): String =
+        fingerprint?.takeIf { it.isNotEmpty() } ?: "uri:$documentUri"
 
     private fun BookEntity.withCustom(m: BookMarksEntity?): BookEntity = when {
         m == null || (m.customTitle == null && m.customAuthor == null) -> this
@@ -134,8 +140,9 @@ class LibraryRepository(
         val folder = dao.folder(book.folderId) ?: return@withContext DeleteFileResult.FAILED
         val writable = resolver.persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder.treeUri }
         if (!writable) return@withContext DeleteFileResult.NEEDS_PERMISSION
+        val file = Uri.parse(book.documentUri)
         val deleted = try {
-            DocumentsContract.deleteDocument(resolver, Uri.parse(book.documentUri))
+            DocumentsContract.deleteDocument(resolver, file)
         } catch (e: FileNotFoundException) {
             false
         } catch (e: RuntimeException) {
@@ -143,9 +150,24 @@ class LibraryRepository(
             false
         }
         if (!deleted) return@withContext DeleteFileResult.FAILED
-        scanMutex.withLock { dao.deleteBooks(listOf(book.id)) }
-        book.coverPath?.let { File(it).delete() }
+        scanMutex.withLock {
+            val rows = rowsOf(file)
+            dao.deleteBooks(rows.map { it.id })
+            rows.forEach { row -> row.coverPath?.let { File(it).delete() } }
+        }
         DeleteFileResult.DELETED
+    }
+
+    /**
+     * Dosyanın kayıtları; iç içe klasörler eklendiyse birden çoktur. Aynı dosyanın adresi, hangi klasör izniyle
+     * erişildiğine göre değişir; belge kimliği değişmez.
+     */
+    private suspend fun rowsOf(file: Uri): List<BookEntity> {
+        val documentId = DocumentsContract.getDocumentId(file)
+        return dao.allBooks().filter {
+            val uri = Uri.parse(it.documentUri)
+            uri.authority == file.authority && DocumentsContract.getDocumentId(uri) == documentId
+        }
     }
 
     // --- Uygulamanın yenilediği dosya ---
@@ -166,31 +188,32 @@ class LibraryRepository(
      */
     suspend fun replaceFile(file: Uri, knownKey: String?, size: Long, write: () -> Unit): String? = withContext(Dispatchers.IO) {
         scanMutex.withLock {
-            // Aynı dosyanın adresi, hangi klasör izniyle erişildiğine göre değişir; belge kimliği değişmez.
-            val documentId = DocumentsContract.getDocumentId(file)
-            val rows = dao.allBooks().filter {
-                val uri = Uri.parse(it.documentUri)
-                uri.authority == file.authority && DocumentsContract.getDocumentId(uri) == documentId
-            }
+            val rows = rowsOf(file)
             if (rows.any { it.id in opened }) return@withLock null
             val oldKeys = (rows.map { computeKey(it) } + listOfNotNull(knownKey)).distinct()
             write()
             val key = Fingerprint.of(resolver, file, size) ?: return@withLock ""
             db.withTransaction {
-                oldKeys.filter { it != key }.forEach { moveKey(it, key) }
+                oldKeys.filter { it != key }.forEach { moveKey(it, key, System.currentTimeMillis()) }
                 rows.forEach { dao.setFingerprint(it.id, key) }
             }
             key
         }
     }
 
-    private suspend fun moveKey(from: String, to: String) {
+    /**
+     * Konumu, notları, işaretleri ve rafları yeni anahtara taşır.
+     *
+     * @param notesChangedAt notların yeni değişiklik zamanı. Verilmezse notlar diğer cihazlarda taşınmaz; orada
+     * dosyanın eski kopyası duruyor olabilir.
+     */
+    private suspend fun moveKey(from: String, to: String, notesChangedAt: Long = 0) {
         dao.position(from)?.let { old ->
             val current = dao.position(to)
             if (current == null || current.updatedAt < old.updatedAt) dao.upsertPosition(old.copy(key = to))
             dao.deletePosition(from)
         }
-        db.annotationDao().moveTo(from, to, System.currentTimeMillis())
+        db.annotationDao().moveTo(from, to, notesChangedAt)
         marksDao.marks(from)?.let { old ->
             if (marksDao.marks(to) == null) marksDao.upsertMarks(old.copy(bookKey = to))
             marksDao.deleteMarks(from)
@@ -218,10 +241,8 @@ class LibraryRepository(
                 dao.deleteBooksOfFolder(folder.id)
                 dao.deleteFolder(folder.id)
             }
-            runCatching {
-                resolver.releasePersistableUriPermission(Uri.parse(folder.treeUri), READ_WRITE)
-            }
         }
+        releaseFolder(folder.treeUri)
     }
 
     suspend fun lastOpenedBookId(): Long? = withContext(Dispatchers.IO) { dao.lastOpenedBookId() }
@@ -243,8 +264,8 @@ class LibraryRepository(
                     removed += r
                 } catch (e: SecurityException) {
                     failed += folder.displayName
-                } catch (e: IllegalArgumentException) {
-                    // Klasör silinmiş veya sağlayıcı artık yok.
+                } catch (e: IOException) {
+                    // Kart takılı değil, klasör silinmiş veya sağlayıcı artık yok; kayıtlar olduğu gibi kalır.
                     failed += folder.displayName
                 }
             }
@@ -255,13 +276,12 @@ class LibraryRepository(
     }
 
     private suspend fun syncFolder(folder: FolderEntity): Pair<Int, Int> {
-        val found = scanner.scan(Uri.parse(folder.treeUri))
+        val scan = scanner.scan(Uri.parse(folder.treeUri))
         val existing = dao.snapshots(folder.id).associateBy { it.documentUri }
         val now = System.currentTimeMillis()
 
         val toInsert = mutableListOf<BookEntity>()
-        val changed = mutableListOf<Pair<BookSnapshot, FolderScanner.FoundFile>>()
-        for (file in found) {
+        for (file in scan.files) {
             val old = existing[file.documentUri]
             when {
                 old == null -> toInsert += BookEntity(
@@ -274,33 +294,40 @@ class LibraryRepository(
                     lastModified = file.lastModified,
                     addedAt = now,
                 )
-                old.sizeBytes != file.size || old.lastModified != file.lastModified ->
-                    changed += old to file
+                old.sizeBytes != file.size || old.lastModified != file.lastModified -> fileChanged(old, file)
             }
         }
-        val foundUris = found.mapTo(HashSet()) { it.documentUri }
-        val gone = existing.values.filter { it.documentUri !in foundUris }
+        val foundUris = scan.files.mapTo(HashSet()) { it.documentUri }
+        val gone = if (scan.complete) existing.values.filter { it.documentUri !in foundUris } else emptyList()
 
         db.withTransaction {
             if (toInsert.isNotEmpty()) dao.insertBooks(toInsert)
-            changed.forEach { (old, file) -> dao.markChanged(old.id, file.size, file.lastModified) }
             gone.chunked(500).forEach { chunk -> dao.deleteBooks(chunk.map { it.id }) }
         }
         gone.forEach { it.coverPath?.let { path -> File(path).delete() } }
         return toInsert.size to gone.size
     }
 
-    /** Kapakları, sonra parmak izlerini sırayla üretir. Aynı anda tek çalışma. */
+    /** Dosya uygulama dışında değişmiş: kapağı yeniden üretilir, konumu ve notları yeni parmak izine taşınır. */
+    private suspend fun fileChanged(old: BookSnapshot, file: FolderScanner.FoundFile) {
+        // Şu an okunamıyorsa kayıt eski hâliyle kalır; sonraki tarama yeniden dener.
+        val key = Fingerprint.of(resolver, Uri.parse(file.documentUri), file.size) ?: return
+        val oldKey = keyOf(old.fingerprint, old.documentUri)
+        db.withTransaction {
+            dao.markChanged(old.id, file.size, file.lastModified, key)
+            // Kitabın değişmemiş bir kopyası daha varsa konum ve notlar onda kalır.
+            if (key != oldKey && dao.countWithFingerprint(oldKey) == 0) moveKey(oldKey, key)
+        }
+    }
+
+    /** Parmak izlerini, sonra kapakları sırayla üretir. Aynı anda tek çalışma; yeni istek sırasını bekler. */
     fun enrichInBackground() {
         appScope.launch(Dispatchers.IO) {
-            if (!enrichMutex.tryLock()) return@launch
-            try {
+            enrichMutex.withLock {
                 fillMissingPages()
-                generateCovers()
-                generateMetadata()
                 computeFingerprints()
-            } finally {
-                enrichMutex.unlock()
+                resetLostCovers()
+                generateCovers()
             }
         }
     }
@@ -317,29 +344,29 @@ class LibraryRepository(
         }
     }
 
-    private suspend fun generateCovers() {
-        while (true) {
-            val batch = dao.pendingPdfCovers(limit = 10)
-            if (batch.isEmpty()) return
-            for (book in batch) {
-                val file = runCatching { covers.renderPdfCover(book) }.getOrNull()
-                book.coverPath?.takeIf { it != file?.path }?.let { File(it).delete() }
-                dao.setCover(
-                    id = book.id,
-                    path = file?.path,
-                    state = if (file != null) CoverState.DONE else CoverState.FAILED,
-                )
-            }
-        }
+    /** Kapak dosyaları yedeğe girmez: yedekten dönen kayıtların kapağı yeniden üretilir. */
+    private suspend fun resetLostCovers() {
+        dao.allBooks()
+            .filter { book -> book.coverState == CoverState.DONE && book.coverPath?.let { File(it).exists() } != true }
+            .forEach { dao.setCover(it.id, path = null, state = CoverState.PENDING) }
     }
 
-    /** PDF dışındakiler: başlık, yazar ve kapak. Dosya başına bir kez (değişirse yeniden). */
-    private suspend fun generateMetadata() {
+    /** Kapak; PDF dışındakilerde başlık ve yazar da. Dosya başına bir kez (değişirse yeniden). */
+    private suspend fun generateCovers() {
+        var after = 0L
         while (true) {
-            val batch = dao.pendingOtherCovers(limit = 5)
+            val batch = dao.pendingCovers(after, limit = 10)
             if (batch.isEmpty()) return
+            after = batch.last().id
             for (book in batch) {
-                val result = runCatching { metadata.extract(book) }.getOrNull()
+                if (!canOpen(book)) continue
+                val result = runCatching {
+                    if (book.format == BookFormat.PDF) {
+                        BookMetadataExtractor.Result(null, null, covers.renderPdfCover(book))
+                    } else {
+                        metadata.extract(book)
+                    }
+                }.getOrNull()
                 val file = result?.cover
                 book.coverPath?.takeIf { it != file?.path }?.let { File(it).delete() }
                 if (result != null) dao.setMetadata(book.id, result.title, result.author)
@@ -352,30 +379,51 @@ class LibraryRepository(
         }
     }
 
+    /** Kart takılı değilse, izin yoksa veya bulut çevrimdışıysa false: kitap bozuk sayılmaz, sonraki taramada denenir. */
+    private fun canOpen(book: BookEntity): Boolean = try {
+        resolver.openFileDescriptor(Uri.parse(book.documentUri), "r")?.use { true } == true
+    } catch (e: Exception) {
+        false
+    }
+
     private suspend fun computeFingerprints() {
+        var after = 0L
+        var found = false
         while (true) {
-            val batch = dao.missingFingerprints(limit = 50)
-            if (batch.isEmpty()) return
-            for (todo in batch) {
-                val fp = Fingerprint.of(resolver, Uri.parse(todo.documentUri), todo.sizeBytes)
-                dao.setFingerprint(todo.id, fp ?: "")
+            val batch = dao.missingFingerprints(after, limit = 50)
+            if (batch.isEmpty()) break
+            after = batch.last().id
+            val computed = batch.mapNotNull { todo ->
+                Fingerprint.of(resolver, Uri.parse(todo.documentUri), todo.sizeBytes)?.let { todo to it }
             }
+            if (computed.isEmpty()) continue
+            found = true
+            db.withTransaction { computed.forEach { (todo, key) -> assignFingerprint(todo.id, todo.documentUri, key) } }
         }
+        if (!found) return
+        // Taşınan veya klasörü yeniden eklenen kitap: konumu duruyor, kütüphanedeki kaydı yeni.
+        db.withTransaction {
+            dao.refreshProgressFromPositions()
+            dao.restoreLastOpened()
+        }
+    }
+
+    /** Parmak izi bilinmeden kaydedilenler de yeni anahtara taşınır. */
+    private suspend fun assignFingerprint(id: Long, documentUri: String, fingerprint: String) {
+        moveKey(keyOf(null, documentUri), fingerprint)
+        dao.setFingerprint(id, fingerprint)
     }
 
     /** Kitabın konum anahtarı; parmak izi henüz yoksa şimdi hesaplanır (64 KB okuma). */
     suspend fun positionKey(book: BookEntity): String = withContext(Dispatchers.IO) { computeKey(book) }
 
     private suspend fun computeKey(book: BookEntity): String {
-        val existing = book.fingerprint?.takeIf { it.isNotEmpty() }
-        if (existing != null) return existing
-        val computed = if (book.fingerprint == null) {
-            Fingerprint.of(resolver, Uri.parse(book.documentUri), book.sizeBytes)
-                ?.also { dao.setFingerprint(book.id, it) }
-        } else {
-            null
-        }
-        return computed ?: ("uri:" + book.documentUri)
+        // Okuyucunun elindeki kayıt eskimiş olabilir: parmak izi sonradan hesaplanır, dosya değişince yenilenir.
+        val current = dao.book(book.id) ?: book
+        if (!current.fingerprint.isNullOrEmpty()) return current.fingerprint
+        val computed = Fingerprint.of(resolver, Uri.parse(current.documentUri), current.sizeBytes) ?: return current.knownKey()
+        db.withTransaction { assignFingerprint(current.id, current.documentUri, computed) }
+        return computed
     }
 
     suspend fun loadPosition(book: BookEntity): String? = withContext(Dispatchers.IO) {

@@ -9,15 +9,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
 import androidx.room.withTransaction
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
 import io.github.tekno5005.ecreader.data.VocabularyEntity
+import io.github.tekno5005.ecreader.data.createInTree
+import io.github.tekno5005.ecreader.data.listTree
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -34,10 +35,10 @@ import org.json.JSONObject
 import java.io.IOException
 
 sealed interface SyncStatus {
-    data object Off : SyncStatus
+    /** Klasör seçilmedi veya henüz eşitlenmedi. */
     data object Idle : SyncStatus
     data object Running : SyncStatus
-    data class Done(val devices: Int, val positions: Int, val words: Int, val at: Long) : SyncStatus
+    data class Done(val devices: Int, val positions: Int, val words: Int) : SyncStatus
     data class Failed(val message: String) : SyncStatus
 }
 
@@ -56,7 +57,10 @@ class SyncManager(
     private val context: Context,
     private val db: AppDatabase,
     private val settings: SettingsRepository,
+    /** Uygulama ömrü boyunca yaşayan kapsam: ekrandan çıkılınca eşitleme yarıda kalmasın. */
     private val scope: CoroutineScope,
+    /** Klasör iznini bırakır; başka kullanan varsa izin kalır. */
+    private val releaseFolder: suspend (treeUri: String) -> Unit,
 ) {
     private val mutex = Mutex()
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
@@ -64,34 +68,29 @@ class SyncManager(
 
     private val resolver get() = context.contentResolver
 
-    /** Klasör seçildi: kalıcı okuma/yazma izni alınır ve hemen eşitlenir. */
-    suspend fun setFolder(treeUri: Uri) {
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        resolver.takePersistableUriPermission(treeUri, flags)
-        val old = settings.syncFolder.first()
-        settings.setSyncFolder(treeUri.toString())
-        if (old != null && old != treeUri.toString()) releasePermission(old)
-        syncNow()
-    }
-
-    suspend fun disable() {
-        settings.syncFolder.first()?.let(::releasePermission)
-        settings.setSyncFolder(null)
-        _status.value = SyncStatus.Off
-    }
-
-    private fun releasePermission(uri: String) {
-        try {
-            resolver.releasePersistableUriPermission(
-                Uri.parse(uri),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-        } catch (e: SecurityException) {
-            // Kütüphane klasörüyle aynıysa izin orada kullanılmaya devam eder.
+    /** Klasör seçildi: kalıcı okuma/yazma izni alınır ve hemen eşitlenir. null: eşitleme kapanır. */
+    fun setFolder(treeUri: Uri?) {
+        scope.launch {
+            mutex.withLock {
+                try {
+                    treeUri?.let {
+                        resolver.takePersistableUriPermission(
+                            it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                        )
+                    }
+                } catch (e: SecurityException) {
+                    _status.value = SyncStatus.Failed("Klasöre erişim izni alınamadı. Başka bir klasör seçin.")
+                    return@launch
+                }
+                val old = settings.syncFolder.first()
+                settings.setSyncFolder(treeUri?.toString())
+                if (old != null && old != treeUri?.toString()) releaseFolder(old)
+            }
+            syncNow()
         }
     }
 
-    /** Uygulama açılınca/arka plana geçince çağrılır; klasör yoksa bir şey yapmaz. */
+    /** Uygulama açılınca, arka plana geçince ve kullanıcı isteyince çağrılır; klasör yoksa bir şey yapmaz. */
     fun syncInBackground(delayMs: Long = 0) {
         scope.launch {
             if (delayMs > 0) delay(delayMs)
@@ -99,32 +98,34 @@ class SyncManager(
         }
     }
 
-    suspend fun syncNow(): SyncStatus = withContext(Dispatchers.IO) {
-        val folder = settings.syncFolder.first()
-        if (folder == null) {
-            _status.value = SyncStatus.Off
-            return@withContext SyncStatus.Off
-        }
+    private suspend fun syncNow() = withContext(Dispatchers.IO) {
         mutex.withLock {
+            val folder = settings.syncFolder.first()
+            if (folder == null) {
+                _status.value = SyncStatus.Idle
+                return@withLock
+            }
             _status.value = SyncStatus.Running
-            val result = try {
+            _status.value = try {
                 run(Uri.parse(folder))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: SecurityException) {
                 SyncStatus.Failed("Klasöre erişim izni yok. Klasörü yeniden seçin.")
             } catch (e: IOException) {
                 SyncStatus.Failed("Dosya okunamadı/yazılamadı: ${e.message}")
-            } catch (e: IllegalArgumentException) {
-                SyncStatus.Failed("Klasör bulunamadı. Klasörü yeniden seçin.")
+            } catch (e: RuntimeException) {
+                // Klasörü sunan uygulamanın hatası; eşitleme sonra yeniden denenir.
+                SyncStatus.Failed("Eşitlenemedi: ${e.message}")
             }
-            _status.value = result
-            result
         }
     }
 
     private suspend fun run(tree: Uri): SyncStatus {
         val deviceId = settings.deviceId()
         val ownName = "$PREFIX$deviceId.json"
-        val files = listFiles(tree)
+        val listing = resolver.listTree(tree)
+        val files = listing.entries.filterNot { it.isFolder }
 
         var devices = 0
         var positions = 0
@@ -144,38 +145,16 @@ class SyncManager(
         }
 
         // Birleşik durumu kendi dosyamıza yaz.
-        val target = files.firstOrNull { it.name == ownName }?.uri
-            ?: DocumentsContract.createDocument(
-                resolver,
-                DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)),
-                "application/json",
-                ownName,
-            )
-            ?: throw IOException("Eşitleme dosyası oluşturulamadı")
+        val own = files.firstOrNull { it.name == ownName }?.uri
+        // Dosyamız listede henüz görünmüyor olabilir; ikincisi oluşturulmaz.
+        if (own == null && !listing.complete) throw IOException("Klasörün içeriği henüz yüklenmedi.")
+        val target = own ?: resolver.createInTree(tree, "application/json", ownName)
         val payload = export(deviceId).toString()
         resolver.openOutputStream(target, "wt")?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             ?: throw IOException("Eşitleme dosyası yazılamadı")
 
-        val now = System.currentTimeMillis()
-        settings.setLastSyncAt(now)
-        return SyncStatus.Done(devices, positions, words, now)
-    }
-
-    private data class SyncFile(val name: String, val uri: Uri)
-
-    private fun listFiles(tree: Uri): List<SyncFile> {
-        val parent = DocumentsContract.getTreeDocumentId(tree)
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
-        val out = mutableListOf<SyncFile>()
-        resolver.query(children, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE), null, null, null)
-            ?.use { c ->
-                while (c.moveToNext()) {
-                    if (c.getString(2) == Document.MIME_TYPE_DIR) continue
-                    val name = c.getString(1) ?: continue
-                    out += SyncFile(name, DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)))
-                }
-            }
-        return out
+        settings.setLastSyncAt(System.currentTimeMillis())
+        return SyncStatus.Done(devices, positions, words)
     }
 
     // --- Dışa aktarma ---

@@ -6,22 +6,32 @@
 package io.github.tekno5005.ecreader.settings
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
+import java.util.UUID
 
-private val Context.dataStore by preferencesDataStore(name = "settings")
+private val Context.dataStore by preferencesDataStore(
+    name = "settings",
+    // Dosya bozulduysa uygulama hiç açılamaz; ayarlar varsayılana döner.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 class SettingsRepository(private val context: Context) {
 
@@ -104,13 +114,18 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[KEY_LAST_SYNC] = at }
     }
 
-    /** Bu cihazın kalıcı eşitleme kimliği; ilk istekte üretilir. */
-    suspend fun deviceId(): String {
-        var id: String? = null
-        context.dataStore.edit { prefs ->
-            id = prefs[KEY_DEVICE_ID] ?: java.util.UUID.randomUUID().toString().take(8).also { prefs[KEY_DEVICE_ID] = it }
-        }
-        return id!!
+    /**
+     * Bu cihazın kalıcı eşitleme kimliği; ilk istekte üretilir. Yedeğe ve telefon aktarımına girmeyen klasörde
+     * durur: ayarlarla birlikte taşınsaydı iki telefon aynı kimliği kullanır, birbirinin dosyasını atlardı.
+     */
+    suspend fun deviceId(): String = withContext(Dispatchers.IO) {
+        val file = File(context.noBackupFilesDir, "device_id")
+        file.takeIf { it.exists() }?.readText()?.ifEmpty { null }?.let { return@withContext it }
+        // Önceki sürüm ayarlarda tutuyordu; o kimlik bir kez devralınır.
+        val id = context.dataStore.data.first()[KEY_DEVICE_ID] ?: UUID.randomUUID().toString().take(8)
+        file.writeText(id)
+        context.dataStore.edit { it.remove(KEY_DEVICE_ID) }
+        id
     }
 
     suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
@@ -143,8 +158,8 @@ class SettingsRepository(private val context: Context) {
         private val KEY_PLUGINS = stringSetPreferencesKey("trusted_plugins")
         private val KEY_SYNC_FOLDER = stringPreferencesKey("sync_folder")
         private val KEY_LAST_SYNC = longPreferencesKey("last_sync_at")
-        private val KEY_DEVICE_ID = stringPreferencesKey("device_id")
         // Eski sürümden; yalnızca aktarım için okunur.
+        private val KEY_DEVICE_ID = stringPreferencesKey("device_id")
         private val KEY_FONT_SIZE = doublePreferencesKey("epub_font_size")
         private val KEY_STYLE = stringPreferencesKey("reading_style")
         private val KEY_EPUB_TURN = stringPreferencesKey("epub_page_turn")

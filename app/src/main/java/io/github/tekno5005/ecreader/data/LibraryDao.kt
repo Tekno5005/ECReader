@@ -49,18 +49,21 @@ interface LibraryDao {
     @Query("DELETE FROM reading_positions WHERE `key` = :key")
     suspend fun deletePosition(key: String)
 
-    @Query("SELECT id, documentUri, sizeBytes, lastModified, coverPath FROM books WHERE folderId = :folderId")
+    @Query("SELECT id, documentUri, sizeBytes, lastModified, coverPath, fingerprint FROM books WHERE folderId = :folderId")
     suspend fun snapshots(folderId: Long): List<BookSnapshot>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertBooks(books: List<BookEntity>)
 
-    /** Dosya değişmiş: parmak izi ve kapak yeniden üretilecek. */
+    /** Dosya değişmiş: kapak yeniden üretilecek. */
     @Query(
-        "UPDATE books SET sizeBytes = :size, lastModified = :modified, fingerprint = NULL, " +
+        "UPDATE books SET sizeBytes = :size, lastModified = :modified, fingerprint = :fingerprint, " +
             "coverState = 0 WHERE id = :id",
     )
-    suspend fun markChanged(id: Long, size: Long, modified: Long)
+    suspend fun markChanged(id: Long, size: Long, modified: Long, fingerprint: String)
+
+    @Query("SELECT COUNT(*) FROM books WHERE fingerprint = :fingerprint")
+    suspend fun countWithFingerprint(fingerprint: String): Int
 
     @Query("DELETE FROM books WHERE id IN (:ids)")
     suspend fun deleteBooks(ids: List<Long>)
@@ -83,13 +86,10 @@ interface LibraryDao {
     suspend fun lastOpenedBookId(): Long?
 
     // --- Arka plan zenginleştirme ---
+    // after: önceki öbeğin son numarası. Dosyası açılamadığı için bekleyen kitap aynı turda yeniden gelmez.
 
-    /** PDF kapakları PdfRenderer ile; diğer biçimler ayrı sorguda. */
-    @Query("SELECT * FROM books WHERE coverState = 0 AND format = 'PDF' LIMIT :limit")
-    suspend fun pendingPdfCovers(limit: Int): List<BookEntity>
-
-    @Query("SELECT * FROM books WHERE coverState = 0 AND format != 'PDF' LIMIT :limit")
-    suspend fun pendingOtherCovers(limit: Int): List<BookEntity>
+    @Query("SELECT * FROM books WHERE coverState = 0 AND id > :after ORDER BY id LIMIT :limit")
+    suspend fun pendingCovers(after: Long, limit: Int): List<BookEntity>
 
     /** EPUB meta verisinden gelen başlık/yazar; null gelen alan değiştirilmez. */
     @Query("UPDATE books SET title = COALESCE(:title, title), author = COALESCE(:author, author) WHERE id = :id")
@@ -98,8 +98,11 @@ interface LibraryDao {
     @Query("UPDATE books SET coverPath = :path, coverState = :state WHERE id = :id")
     suspend fun setCover(id: Long, path: String?, state: Int)
 
-    @Query("SELECT id, documentUri, sizeBytes FROM books WHERE fingerprint IS NULL LIMIT :limit")
-    suspend fun missingFingerprints(limit: Int): List<FingerprintTodo>
+    @Query(
+        "SELECT id, documentUri, sizeBytes FROM books " +
+            "WHERE (fingerprint IS NULL OR fingerprint = '') AND id > :after ORDER BY id LIMIT :limit",
+    )
+    suspend fun missingFingerprints(after: Long, limit: Int): List<FingerprintTodo>
 
     @Query("UPDATE books SET fingerprint = :fingerprint WHERE id = :id")
     suspend fun setFingerprint(id: Long, fingerprint: String)
@@ -137,7 +140,14 @@ interface LibraryDao {
     @Query("UPDATE books SET lastOpenedAt = :at WHERE fingerprint = :fingerprint AND (lastOpenedAt IS NULL OR lastOpenedAt < :at)")
     suspend fun raiseLastOpened(fingerprint: String, at: Long)
 
-    /** Kitap ilerlemelerini konum tablosundan yeniler (eşitlemeyle gelen konumlar için). */
+    /** Taşınan veya yeniden eklenen kitap "Okumaya devam et"te eski sırasını alır. */
+    @Query(
+        "UPDATE books SET lastOpenedAt = (SELECT p.updatedAt FROM reading_positions p WHERE p.`key` = books.fingerprint) " +
+            "WHERE lastOpenedAt IS NULL AND fingerprint IN (SELECT `key` FROM reading_positions)",
+    )
+    suspend fun restoreLastOpened()
+
+    /** Kitap ilerlemelerini konum tablosundan yeniler (eşitlemeyle gelen veya dosyası taşınan kitaplar için). */
     @Query(
         "UPDATE books SET " +
             "progress = (SELECT p.progress FROM reading_positions p WHERE p.`key` = " +
