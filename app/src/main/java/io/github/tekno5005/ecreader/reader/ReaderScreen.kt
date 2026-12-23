@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -42,6 +43,13 @@ private sealed interface Lookup {
 @Composable
 fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
+    DisposableEffect(bookId) {
+        container.library.setOpened(bookId, true)
+        onDispose {
+            container.library.setOpened(bookId, false)
+            container.offline.onReaderClosed()
+        }
+    }
     val lookup by produceState<Lookup>(Lookup.Loading, bookId) {
         value = container.library.book(bookId)?.let { Lookup.Found(it) } ?: Lookup.Missing
     }

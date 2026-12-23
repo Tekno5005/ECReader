@@ -11,6 +11,7 @@ import io.github.tekno5005.ecreader.data.AnnotationRepository
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
+import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
@@ -57,7 +58,9 @@ class AppContainer(context: Context) {
 
     val annotations: AnnotationRepository by lazy { AnnotationRepository(library, database.annotationDao()) }
 
-    val plugins: PluginRepository by lazy { PluginRepository(appContext, settings) }
+    val plugins: PluginRepository by lazy { PluginRepository(appContext, settings) { offline } }
+
+    val offline: OfflineBooks by lazy { OfflineBooks(appContext, library, appScope) { plugins } }
 
     val readAloud: ReadAloud by lazy { ReadAloud(appContext, settings) }
 

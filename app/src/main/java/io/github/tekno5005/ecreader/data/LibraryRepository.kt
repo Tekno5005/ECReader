@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
 
 data class ScanReport(
     val added: Int,
@@ -145,6 +146,57 @@ class LibraryRepository(
         scanMutex.withLock { dao.deleteBooks(listOf(book.id)) }
         book.coverPath?.let { File(it).delete() }
         DeleteFileResult.DELETED
+    }
+
+    // --- Uygulamanın yenilediği dosya ---
+
+    /** Okuyucuda açık kitaplar; dosyaları altlarından değiştirilmez. */
+    private val opened = ConcurrentHashMap.newKeySet<Long>()
+
+    fun setOpened(bookId: Long, open: Boolean) {
+        if (open) opened.add(bookId) else opened.remove(bookId)
+    }
+
+    /**
+     * [write] ile dosyanın içeriğini değiştirir. İçerik değişince parmak izi de değiştiğinden konum, notlar,
+     * işaretler ve raflar yeni anahtara taşınır.
+     *
+     * @param knownKey dosyanın son yazılıştaki parmak izi; kitap kütüphanede olmasa da eşitlemeden konumu olabilir
+     * @return yeni parmak izi (hesaplanamadıysa ""); kitap okuyucuda açıksa null, dosyaya dokunulmaz
+     */
+    suspend fun replaceFile(file: Uri, knownKey: String?, size: Long, write: () -> Unit): String? = withContext(Dispatchers.IO) {
+        scanMutex.withLock {
+            // Aynı dosyanın adresi, hangi klasör izniyle erişildiğine göre değişir; belge kimliği değişmez.
+            val documentId = DocumentsContract.getDocumentId(file)
+            val rows = dao.allBooks().filter {
+                val uri = Uri.parse(it.documentUri)
+                uri.authority == file.authority && DocumentsContract.getDocumentId(uri) == documentId
+            }
+            if (rows.any { it.id in opened }) return@withLock null
+            val oldKeys = (rows.map { computeKey(it) } + listOfNotNull(knownKey)).distinct()
+            write()
+            val key = Fingerprint.of(resolver, file, size) ?: return@withLock ""
+            db.withTransaction {
+                oldKeys.filter { it != key }.forEach { moveKey(it, key) }
+                rows.forEach { dao.setFingerprint(it.id, key) }
+            }
+            key
+        }
+    }
+
+    private suspend fun moveKey(from: String, to: String) {
+        dao.position(from)?.let { old ->
+            val current = dao.position(to)
+            if (current == null || current.updatedAt < old.updatedAt) dao.upsertPosition(old.copy(key = to))
+            dao.deletePosition(from)
+        }
+        db.annotationDao().moveTo(from, to, System.currentTimeMillis())
+        marksDao.marks(from)?.let { old ->
+            if (marksDao.marks(to) == null) marksDao.upsertMarks(old.copy(bookKey = to))
+            marksDao.deleteMarks(from)
+        }
+        marksDao.moveShelves(from, to)
+        marksDao.deleteShelves(from)
     }
 
     /** @return yeni eklendiyse true, zaten varsa false. SecurityException fırlatabilir. */

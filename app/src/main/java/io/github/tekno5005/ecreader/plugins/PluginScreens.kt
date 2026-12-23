@@ -99,6 +99,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.library.CheckRow
+import io.github.tekno5005.ecreader.offline.OfflineBooks
+import io.github.tekno5005.ecreader.offline.OfflinePanel
+import io.github.tekno5005.ecreader.offline.offlineSummary
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.FilterOption
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
@@ -134,7 +137,16 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PluginsScreen(repo: PluginRepository, onOpen: (String) -> Unit, onBack: () -> Unit) {
+fun PluginsScreen(
+    repo: PluginRepository,
+    offline: OfflineBooks,
+    onOpenNovel: (pkg: String, url: String) -> Unit,
+    onOpen: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    LaunchedEffect(Unit) { offline.load() }
+    val offlineBooks by offline.books.collectAsStateWithLifecycle()
+    val downloads = remember(offlineBooks) { offlineBooks.values.sortedBy { it.book.title.lowercase() } }
     val scope = rememberCoroutineScope()
     val trusted by repo.trusted.collectAsStateWithLifecycle(initialValue = emptySet())
     var plugins by remember { mutableStateOf<List<InstalledPlugin>?>(null) }
@@ -159,7 +171,7 @@ fun PluginsScreen(repo: PluginRepository, onOpen: (String) -> Unit, onBack: () -
         val list = plugins
         when {
             list == null -> Centered(padding) { CircularProgressIndicator() }
-            list.isEmpty() -> Centered(padding) {
+            list.isEmpty() && downloads.isEmpty() -> Centered(padding) {
                 Text(
                     "Kurulu eklenti yok.\n\nEklentiler ayrı uygulama (APK) olarak kurulur ve burada " +
                         "kendiliğinden görünür. Denemek için ECReader ile gelen \"örnek kaynak\" APK'sını kurun.",
@@ -172,6 +184,24 @@ fun PluginsScreen(repo: PluginRepository, onOpen: (String) -> Unit, onBack: () -
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) {
+                if (downloads.isNotEmpty()) {
+                    item(key = "downloads") { Text("İndirilenler", style = MaterialTheme.typography.titleSmall) }
+                    items(downloads, key = { it.book.id }) { d ->
+                        Card(Modifier.fillMaxWidth().clickable { onOpenNovel(d.book.pkg, d.book.url) }) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(d.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    offlineSummary(d) + if (d.book.active) " · indiriliyor" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    item(key = "plugins") {
+                        Text("Eklentiler", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
                 itemsIndexed(list, key = { _, p -> p.packageName }) { _, plugin ->
                     val enabled = plugin.trustKey in trusted
                     Card(
@@ -473,8 +503,19 @@ private fun ResultCover(repo: PluginRepository, pkg: String, url: String?, modif
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NovelScreen(repo: PluginRepository, pkg: String, url: String, onOpenChapter: (Int) -> Unit, onBack: () -> Unit) {
-    var novel by remember { mutableStateOf<NovelDetails?>(null) }
+fun NovelScreen(
+    repo: PluginRepository,
+    offline: OfflineBooks,
+    pkg: String,
+    url: String,
+    onOpenChapter: (Int) -> Unit,
+    onBack: () -> Unit,
+) {
+    var loaded by remember { mutableStateOf<NovelDetails?>(null) }
+    val offlineBooks by offline.books.collectAsStateWithLifecycle()
+    val download = offlineBooks.values.firstOrNull { it.book.pkg == pkg && url in it.book.aliases }
+    // İndirilen kitapta liste arka planda güncellenebilir.
+    val novel = remember(loaded, download?.book) { loaded?.let { download?.book?.details() ?: it } }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
@@ -486,7 +527,7 @@ fun NovelScreen(repo: PluginRepository, pkg: String, url: String, onOpenChapter:
         try {
             val n = repo.novel(pkg, url, refresh = refresh > 0)
             last = repo.lastChapter(pkg, n.url)
-            novel = n
+            loaded = n
         } catch (e: PluginException) {
             error = e.message
         } finally {
@@ -528,6 +569,7 @@ fun NovelScreen(repo: PluginRepository, pkg: String, url: String, onOpenChapter:
                         n.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         error?.let { ErrorText(it) }
                         Text("${n.chapters.size} bölüm", style = MaterialTheme.typography.labelLarge)
+                        OfflinePanel(offline, pkg, url, n, download)
                         last?.let { i ->
                             n.chapters.getOrNull(i)?.let { chapter ->
                                 OutlinedButton(
@@ -591,7 +633,7 @@ fun PluginChapterScreen(
             val n = repo.novel(pkg, novelUrl)
             novel = n
             val chapter = n.chapters.getOrNull(index) ?: throw PluginException("Bölüm bulunamadı.")
-            content = repo.chapter(pkg, chapter.url)
+            content = repo.chapter(pkg, n.url, chapter)
             repo.setLastChapter(pkg, n.url, index)
         } catch (e: PluginException) {
             error = e.message

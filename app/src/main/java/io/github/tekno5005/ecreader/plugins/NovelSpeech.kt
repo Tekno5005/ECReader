@@ -25,7 +25,7 @@ class NovelSpeech(
     override val unitCount: Int = novel.chapters.size
 
     override suspend fun sentences(unit: Int): List<Sentence> =
-        repo.chapter(pkg, novel.chapters[unit].url).paragraphs.flatMapIndexed { i, paragraph ->
+        repo.chapter(pkg, novel.url, novel.chapters[unit]).paragraphs.flatMapIndexed { i, paragraph ->
             SpeechText.sentences(paragraph, null).map {
                 Sentence(SpeechText.spoken(paragraph.substring(it)), ChapterPlace(i, it, it.first.toFloat() / paragraph.length))
             }

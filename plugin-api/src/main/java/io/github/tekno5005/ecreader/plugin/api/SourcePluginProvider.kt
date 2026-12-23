@@ -44,6 +44,25 @@ abstract class SourcePluginProvider : ContentProvider() {
      */
     open fun details(urls: List<String>): List<NovelSummary> = urls.map { NovelSummary(it) }
 
+    /**
+     * Çevrimdışı okuma için bölümler. [urls] sıradaki eksik bölümlerdir; hazır olanlar döndürülür, eksikler
+     * ECReader'ın sonraki çağrısında yeniden gelir. Uzun iş beklenmeden boş liste de döndürülebilir. Boş [urls]
+     * "indirme durdu" demektir. [fresh]: bölüm kaynakta değişmiş, eldeki kopya kullanılmasın.
+     * Bağlantı hatasında istisna fırlatın; yalnızca o bölüme özgü hata [DownloadedChapter.error] ile bildirilir.
+     *
+     * Varsayılan uygulama bölümleri [chapter] ile birer birer alır.
+     */
+    open fun download(urls: List<String>, fresh: Boolean): List<DownloadedChapter> {
+        val url = urls.firstOrNull() ?: return emptyList()
+        return listOf(
+            try {
+                DownloadedChapter(url, chapter(url))
+            } catch (e: RuntimeException) {
+                DownloadedChapter(url, error = e.message ?: e.javaClass.simpleName)
+            },
+        )
+    }
+
     /** [NovelItem.coverUrl] resminin baytları (JPEG, PNG, WebP…); yoksa null. Küçültme burada yapılır. */
     open fun cover(url: String): ByteArray? = null
 
@@ -72,6 +91,14 @@ abstract class SourcePluginProvider : ContentProvider() {
                 }
                 PluginContract.METHOD_DETAILS ->
                     PluginJson.summaries(details(PluginJson.urls(JSONArray(requireNotNull(arg) { "url eksik" }))))
+                PluginContract.METHOD_DOWNLOAD -> PluginJson.downloads(
+                    fit(
+                        download(
+                            PluginJson.urls(JSONArray(requireNotNull(arg) { "url eksik" })),
+                            extras?.getBoolean(PluginContract.EXTRA_FRESH) ?: false,
+                        ),
+                    ),
+                )
                 else -> throw IllegalArgumentException("Bilinmeyen yöntem: $method")
             }
             val text = json.toString()
@@ -107,6 +134,14 @@ abstract class SourcePluginProvider : ContentProvider() {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(text.toByteArray()) }
         return out.toByteArray()
+    }
+
+    private fun fit(items: List<DownloadedChapter>): List<DownloadedChapter> {
+        var total = 0
+        return items.map { d -> d.copy(content = d.content?.let(::trim)) }.filterIndexed { i, d ->
+            total += d.content?.paragraphs?.sumOf { it.length } ?: 0
+            i == 0 || total <= PluginContract.MAX_DOWNLOAD_CHARS
+        }
     }
 
     private fun trim(c: ChapterContent): ChapterContent {

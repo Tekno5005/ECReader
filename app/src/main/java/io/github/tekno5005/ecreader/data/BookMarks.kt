@@ -83,6 +83,15 @@ interface BookMarksDao {
     @Upsert
     suspend fun upsertMarks(marks: BookMarksEntity)
 
+    @Query("DELETE FROM book_marks WHERE bookKey = :key")
+    suspend fun deleteMarks(key: String)
+
+    @Query("UPDATE OR IGNORE shelf_books SET bookKey = :to WHERE bookKey = :from")
+    suspend fun moveShelves(from: String, to: String)
+
+    @Query("DELETE FROM shelf_books WHERE bookKey = :key")
+    suspend fun deleteShelves(key: String)
+
     @Query("SELECT * FROM shelves ORDER BY name COLLATE NOCASE")
     fun observeShelves(): Flow<List<ShelfEntity>>
 

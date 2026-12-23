@@ -32,6 +32,8 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CB
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
 - **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
   Eklenti kendi sürecinde çalışır, kullanıcı onayıyla etkinleşir; ayrıntılar `plugin-api/README.md`.
+- **Çevrimdışı indirme:** eklentideki kitabın bütün bölümleri indirilir (uygulama içinde, istenirse ayrıca EPUB
+  veya TXT dosyası). Durdurulup sürdürülebilir; kitap başına isteğe bağlı otomatik yeni bölüm denetimi vardır.
 - **lncrawl eklentisi:** kendi [lightnovel-crawler](https://github.com/lncrawl/lightnovel-crawler) (v4.14) sunucunuzdan
   web roman arama, bağlantıyla ekleme ve okuma. Sunucu adresi, giriş bilgileri ve (sunucu istiyorsa) `X-Reader-Key` gizli anahtarı eklentinin ayar ekranından girilir,
   telefonda Android Keystore ile şifreli saklanır; yalnızca HTTPS kabul edilir. Aranacak siteler dile göre gruplu
@@ -60,6 +62,7 @@ Tek modül, paketlere bölünmüş:
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
 | `vocabulary` | Kelime defteri ekranı ve servisi |
+| `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
 | `sync` | Klasör tabanlı eşitleme |
 | `settings` | DataStore tercihleri |

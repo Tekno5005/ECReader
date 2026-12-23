@@ -43,6 +43,12 @@ interface LibraryDao {
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun book(id: Long): BookEntity?
 
+    @Query("SELECT * FROM books")
+    suspend fun allBooks(): List<BookEntity>
+
+    @Query("DELETE FROM reading_positions WHERE `key` = :key")
+    suspend fun deletePosition(key: String)
+
     @Query("SELECT id, documentUri, sizeBytes, lastModified, coverPath FROM books WHERE folderId = :folderId")
     suspend fun snapshots(folderId: Long): List<BookSnapshot>
 

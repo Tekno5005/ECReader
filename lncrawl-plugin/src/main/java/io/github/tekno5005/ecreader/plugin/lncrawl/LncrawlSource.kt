@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.plugin.lncrawl
 
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.ChapterItem
+import io.github.tekno5005.ecreader.plugin.api.DownloadedChapter
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.plugin.api.NovelItem
 import io.github.tekno5005.ecreader.plugin.api.NovelSummary
@@ -462,8 +463,7 @@ class LncrawlSource(
     // ------------------------------------------------------------ Bölüm
 
     fun chapter(url: String): ChapterContent {
-        val id = url.removePrefix(CHAPTER_PREFIX)
-        require(url.startsWith(CHAPTER_PREFIX) && id.all { it.isLetterOrDigit() || it == '-' }) { "Bilinmeyen bölüm." }
+        val id = chapterId(url)
         var reply = read(id)
         if (reply.text("content") == null) {
             // Sunucu, bölümün eski işini bitmiş veya başarısız olsa da döndürür; o zaman yenisi açılır.
@@ -475,14 +475,26 @@ class LncrawlSource(
                 throw LncrawlException("Bölüm indirilemedi: ${failure(ended) ?: "site boş yanıt verdi"}")
             }
         }
-        val title = reply.optJSONObject("chapter")?.text("title") ?: "Bölüm"
-        val paragraphs = HtmlText.paragraphs(reply.getString("content"))
-        if (paragraphs.isEmpty()) throw LncrawlException("Bu bölümde metin yok.")
+        val content = content(reply) ?: throw LncrawlException(NO_TEXT)
         reply.text("next_id")?.let(::prefetch)
+        return content
+    }
+
+    private fun chapterId(url: String): String {
+        val id = url.removePrefix(CHAPTER_PREFIX)
+        require(url.startsWith(CHAPTER_PREFIX) && id.all { it.isLetterOrDigit() || it == '-' }) { "Bilinmeyen bölüm." }
+        return id
+    }
+
+    /** Yanıtta metin yoksa null. */
+    private fun content(reply: JSONObject): ChapterContent? {
+        val title = reply.optJSONObject("chapter")?.text("title") ?: "Bölüm"
+        val paragraphs = HtmlText.paragraphs(reply.text("content").orEmpty())
+        if (paragraphs.isEmpty()) return null
         return ChapterContent(title, if (paragraphs.size > 1 && paragraphs[0] == title) paragraphs.drop(1) else paragraphs)
     }
 
-    private fun read(id: String) = client.get("/chapter/$id/read?auto_fetch=true")
+    private fun read(id: String, fetch: Boolean = true) = client.get("/chapter/$id/read?auto_fetch=$fetch")
 
     private fun retry(chapterId: String, old: JSONObject?): JSONObject = try {
         client.post("/job/create/fetch-chapters", JSONObject().put("chapters", JSONArray().put(chapterId)))
@@ -500,6 +512,82 @@ class LncrawlSource(
             } catch (e: RuntimeException) {
                 // Bölüm açılınca yeniden denenir, hata orada gösterilir.
             }
+        }
+    }
+
+    // ------------------------------------------------------------ Çevrimdışı indirme
+
+    /** Sunucuda birlikte indirilen bölümler. */
+    private class Batch(val jobId: String, val urls: List<String>, val startedAt: Long)
+
+    private val batches = ArrayList<Batch>()
+
+    /**
+     * Beklemez. Sunucuda hazır bölümleri döndürür, eksikler için en çok iki küçük iş açık tutar: aralarında
+     * kullanıcının açtığı bölüm uzun süre sıra beklemesin.
+     */
+    fun download(urls: List<String>, fresh: Boolean): List<DownloadedChapter> = synchronized(batches) {
+        val wanted = urls.toSet()
+        for (batch in batches.filter { b -> b.urls.none { it in wanted } }) {
+            batches.remove(batch)
+            cancel(batch.jobId)
+        }
+        val out = ArrayList<DownloadedChapter>()
+        for (batch in batches.toList()) {
+            val job = try {
+                client.get("/job/${batch.jobId}")
+            } catch (e: LncrawlException) {
+                if (e.code != 404) throw e
+                null
+            }
+            val done = job == null || job.optBoolean("is_done")
+            if (!done && now() - batch.startedAt < BATCH_TIMEOUT) continue
+            val texts = readAll(batch.urls)
+            if (!done) cancel(batch.jobId)
+            batches.remove(batch)
+            // Tek bölümlük işte sunucunun verdiği neden o bölüme aittir.
+            val reason = job?.takeIf { batch.urls.size == 1 }?.let(::failure) ?: "site bölüm metnini vermedi"
+            batch.urls.filter { it in wanted }.mapTo(out) { url ->
+                texts[url]?.let { DownloadedChapter(url, it) } ?: DownloadedChapter(url, error = reason)
+            }
+        }
+        val settled = out.mapTo(HashSet()) { it.url }
+        var rest = urls.filter { url -> url !in settled && batches.none { url in it.urls } }
+        while (rest.isNotEmpty() && batches.size < MAX_BATCHES) {
+            // Sunucu, tek başına istenen bölümü elinde olsa da siteden yeniden indirir; toplu işte indirmez.
+            val group = rest.take(if (fresh) 1 else BATCH_SIZE)
+            rest = rest.drop(group.size)
+            val ready = if (fresh) emptyMap() else readAll(group)
+            ready.mapTo(out) { (url, text) -> DownloadedChapter(url, text) }
+            val missing = group.filter { it !in ready }
+            if (missing.isEmpty()) continue
+            val job = try {
+                client.post("/job/create/fetch-chapters", JSONObject().put("chapters", JSONArray(missing.map(::chapterId))))
+            } catch (e: LncrawlException) {
+                if (e.code == 429) break
+                if (e.code == 404) throw LncrawlException("Sunucuda toplu bölüm indirme kapalı.", 404)
+                throw e
+            }
+            batches += Batch(job.getString("id"), missing, now())
+        }
+        out
+    }
+
+    private fun stored(url: String): ChapterContent? = try {
+        content(read(chapterId(url), fetch = false))
+    } catch (e: LncrawlException) {
+        if (e.code != 404) throw e
+        null // bölüm sunucudaki listeden çıkmış
+    }
+
+    /** Sunucuda metni hazır olanlar. */
+    private fun readAll(urls: List<String>): Map<String, ChapterContent> {
+        val tasks = urls.map { url -> url to pool.submit(Callable { stored(url) }) }
+        return try {
+            tasks.mapNotNull { (url, task) -> task.get()?.let { url to it } }.toMap()
+        } catch (e: ExecutionException) {
+            tasks.forEach { it.second.cancel(false) }
+            throw e.cause ?: e
         }
     }
 
@@ -526,6 +614,10 @@ class LncrawlSource(
     private fun short(message: String) = message.lineSequence().first().take(200)
 
     companion object {
+        private const val NO_TEXT = "Bu bölümde metin yok."
+        private const val BATCH_SIZE = 10
+        private const val MAX_BATCHES = 2
+        private const val BATCH_TIMEOUT = 600_000L
         private const val CHAPTER_PREFIX = "c/"
         private const val CHAPTER_PAGE = 100
         private const val STATUS_FAILED = 3

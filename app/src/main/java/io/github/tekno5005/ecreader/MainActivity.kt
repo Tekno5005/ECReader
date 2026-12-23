@@ -48,7 +48,10 @@ class MainActivity : FragmentActivity() {
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START -> container.sync.syncInBackground()
+                    Lifecycle.Event.ON_START -> {
+                        container.sync.syncInBackground()
+                        container.offline.onForeground()
+                    }
                     Lifecycle.Event.ON_STOP -> container.sync.syncInBackground(delayMs = 1500)
                     else -> Unit
                 }

@@ -76,6 +76,9 @@ data class NovelDetails(
 /** Bölüm içeriği yalnızca düz metin paragraflardır (HTML değil). */
 data class ChapterContent(val title: String, val paragraphs: List<String>)
 
+/** Toplu indirmede bir bölümün sonucu: metin veya indirilememe nedeni. */
+data class DownloadedChapter(val url: String, val content: ChapterContent? = null, val error: String? = null)
+
 /** Modeller ile JSON arasında dönüşüm; hem eklenti hem ECReader aynı kodu kullanır. */
 object PluginJson {
     private fun JSONObject.optStr(name: String): String? =
@@ -174,6 +177,21 @@ object PluginJson {
                 ChapterItem(c.getString("url"), c.getString("title"))
             },
         )
+    }
+
+    fun downloads(v: List<DownloadedChapter>) = JSONObject().put(
+        "items",
+        JSONArray(v.map {
+            JSONObject().put("url", it.url).put("content", it.content?.let(::chapter)).put("error", it.error)
+        }),
+    )
+
+    fun downloads(o: JSONObject): List<DownloadedChapter> {
+        val arr = o.getJSONArray("items")
+        return List(arr.length()) {
+            val d = arr.getJSONObject(it)
+            DownloadedChapter(d.getString("url"), d.optJSONObject("content")?.let(::chapter), d.optStr("error"))
+        }
     }
 
     fun chapter(v: ChapterContent) = JSONObject()

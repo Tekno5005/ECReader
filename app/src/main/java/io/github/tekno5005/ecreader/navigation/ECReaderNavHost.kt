@@ -77,6 +77,8 @@ fun ECReaderNavHost(container: AppContainer) {
         composable(Routes.PLUGINS) {
             PluginsScreen(
                 repo = container.plugins,
+                offline = container.offline,
+                onOpenNovel = { pkg, url -> nav.navigate(Routes.novel(pkg, url)) },
                 onOpen = { pkg -> nav.navigate(Routes.source(pkg)) },
                 onBack = { nav.popBackStack() },
             )
@@ -101,6 +103,7 @@ fun ECReaderNavHost(container: AppContainer) {
             val url = e.arguments?.getString("url").orEmpty()
             NovelScreen(
                 repo = container.plugins,
+                offline = container.offline,
                 pkg = pkg,
                 url = url,
                 onOpenChapter = { i -> nav.navigate(Routes.chapter(pkg, url, i)) },

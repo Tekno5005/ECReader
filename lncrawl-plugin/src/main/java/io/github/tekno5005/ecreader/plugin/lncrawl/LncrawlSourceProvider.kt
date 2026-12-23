@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.plugin.lncrawl
 
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
+import io.github.tekno5005.ecreader.plugin.api.DownloadedChapter
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.plugin.api.NovelSummary
 import io.github.tekno5005.ecreader.plugin.api.PluginInfo
@@ -37,6 +38,8 @@ class LncrawlSourceProvider : SourcePluginProvider() {
     override fun novel(url: String, refresh: Boolean): NovelDetails = source().novel(url, refresh)
 
     override fun chapter(url: String): ChapterContent = source().chapter(url)
+
+    override fun download(urls: List<String>, fresh: Boolean): List<DownloadedChapter> = source().download(urls, fresh)
 
     override fun details(urls: List<String>): List<NovelSummary> = source().details(urls)
 

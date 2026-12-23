@@ -45,12 +45,16 @@ object PluginContract {
     const val METHOD_CHAPTER = "chapter"
     /** İsteğe bağlı; arg: JSON adres dizisi. Bkz. [SourcePluginProvider.details]. */
     const val METHOD_DETAILS = "details"
+    /** Çevrimdışı okuma için toplu indirme; arg: JSON adres dizisi. Bkz. [SourcePluginProvider.download]. */
+    const val METHOD_DOWNLOAD = "download"
     /** İsteğe bağlı; yanıt [KEY_BYTES] içinde küçültülmüş resimdir. */
     const val METHOD_COVER = "cover"
 
     const val EXTRA_PAGE = "page"
     /** search: seçili [FilterOption.id] değerleri (String dizisi). */
     const val EXTRA_FILTERS = "filters"
+    /** download: true ise kaynaktaki eski kopya kullanılmaz. */
+    const val EXTRA_FRESH = "fresh"
     /** novel: true ise bölüm listesi kaynaktan yeniden alınır. */
     const val EXTRA_REFRESH = "refresh"
     /** Çağıran, [KEY_JSON_GZIP] yanıtını okuyabiliyor. */
@@ -67,4 +71,7 @@ object PluginContract {
 
     /** Binder işlem sınırı (~1 MB) için bölüm metni üst sınırı. */
     const val MAX_CHAPTER_CHARS = 300_000
+
+    /** Bir toplu indirme yanıtındaki toplam metin; kalanı ECReader yeniden ister. */
+    const val MAX_DOWNLOAD_CHARS = 600_000
 }

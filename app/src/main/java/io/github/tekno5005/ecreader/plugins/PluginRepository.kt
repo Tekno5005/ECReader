@@ -14,7 +14,10 @@ import android.os.Bundle
 import android.os.RemoteException
 import android.util.LruCache
 import androidx.core.content.pm.PackageInfoCompat
+import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
+import io.github.tekno5005.ecreader.plugin.api.ChapterItem
+import io.github.tekno5005.ecreader.plugin.api.DownloadedChapter
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.plugin.api.NovelSummary
 import io.github.tekno5005.ecreader.plugin.api.PluginContract
@@ -58,7 +61,12 @@ data class InstalledPlugin(
  * Eklenti kodu ECReader sürecine yüklenmez: eklenti kendi sürecinde ContentProvider
  * olarak çalışır, ECReader [ContentResolver] üzerinden çağırır ve yalnızca JSON alır.
  */
-class PluginRepository(private val context: Context, private val settings: SettingsRepository) {
+class PluginRepository(
+    private val context: Context,
+    private val settings: SettingsRepository,
+    offline: () -> OfflineBooks,
+) {
+    private val offline by lazy(offline)
 
     val trusted: Flow<Set<String>> = settings.trustedPlugins
 
@@ -151,17 +159,42 @@ class PluginRepository(private val context: Context, private val settings: Setti
         return PluginJson.searchPage(call(pkg, PluginContract.METHOD_SEARCH, query, extras))
     }
 
+    /** İndirilmiş kitapta liste telefondan gelir; [refresh] ise kaynaktan alınıp indirilene işlenir. */
     suspend fun novel(pkg: String, url: String, refresh: Boolean = false): NovelDetails {
         val key = "$pkg|$url"
-        if (!refresh) novelCache.get(key)?.let { return it }
-        return PluginJson.novel(call(
+        if (!refresh) (offline.find(pkg, url)?.details() ?: novelCache.get(key))?.let { return it }
+        val fresh = PluginJson.novel(call(
             pkg, PluginContract.METHOD_NOVEL, url,
             Bundle().apply { putBoolean(PluginContract.EXTRA_REFRESH, refresh) },
-        )).also { novelCache.put(key, it) }
+        ))
+        novelCache.put(key, fresh)
+        return offline.merge(pkg, url, fresh)?.details() ?: fresh
     }
 
-    suspend fun chapter(pkg: String, url: String): ChapterContent =
-        PluginJson.chapter(call(pkg, PluginContract.METHOD_CHAPTER, url))
+    /** İndirilmişse telefondan, değilse eklentiden. */
+    suspend fun chapter(pkg: String, novelUrl: String, chapter: ChapterItem): ChapterContent =
+        offline.chapter(pkg, novelUrl, chapter)
+            ?: PluginJson.chapter(call(pkg, PluginContract.METHOD_CHAPTER, chapter.url))
+
+    /** Bkz. SourcePluginProvider.download. */
+    suspend fun download(pkg: String, urls: List<String>, fresh: Boolean): List<DownloadedChapter> {
+        val extras = Bundle().apply { putBoolean(PluginContract.EXTRA_FRESH, fresh) }
+        return PluginJson.downloads(call(pkg, PluginContract.METHOD_DOWNLOAD, PluginJson.urls(urls).toString(), extras))
+    }
+
+    /** [block] boyunca eklentinin süreci açık tutulur. */
+    suspend fun <T> connected(pkg: String, block: suspend () -> T): T {
+        val client = try {
+            context.contentResolver.acquireUnstableContentProviderClient(authorityFor(pkg))
+        } catch (e: PluginException) {
+            null // çağrılar aynı hatayı kullanıcıya gösterilecek biçimde verir
+        }
+        return try {
+            block()
+        } finally {
+            client?.close()
+        }
+    }
 
     suspend fun details(pkg: String, urls: List<String>): List<NovelSummary> =
         PluginJson.summaries(call(pkg, PluginContract.METHOD_DETAILS, PluginJson.urls(urls).toString()))

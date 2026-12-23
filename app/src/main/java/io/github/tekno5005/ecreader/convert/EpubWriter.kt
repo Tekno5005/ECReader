@@ -21,9 +21,15 @@ class DraftBook(
 )
 
 /** [title] null ise bölüm içindekilerde görünmez (ör. ilk sayfa ya da uzun bölümün devamı). */
-class DraftChapter(var title: String? = null, var depth: Int = 0, val body: StringBuilder = StringBuilder())
+class DraftChapter(
+    var title: String? = null,
+    var depth: Int = 0,
+    val body: StringBuilder = StringBuilder(),
+    /** Bölümün dosya numarası; null ise sırası. */
+    val file: Int? = null,
+)
 
-class DraftImage(val name: String, val mediaType: String, val bytes: ByteArray)
+class DraftImage(val name: String, val mediaType: String, val bytes: ByteArray, val cover: Boolean = false)
 
 /** Dosyanın içeriği beklenen biçimde değil. */
 class ConvertException(message: String) : Exception(message)
@@ -53,7 +59,8 @@ internal fun escapeXml(text: CharSequence): String = buildString(text.length + 1
 /** En küçük geçerli EPUB 3: Readium'un okuduğu dosyalar dışında bir şey içermez. */
 internal object EpubWriter {
 
-    fun write(book: DraftBook, out: OutputStream) {
+    /** @param body bölümün gövdesi; büyük kitapta sırası gelince üretilebilir. */
+    fun write(book: DraftBook, out: OutputStream, body: (Int) -> CharSequence = { book.chapters[it].body }) {
         ZipOutputStream(out).use { zip ->
             val mimetype = "application/epub+zip".toByteArray()
             zip.putNextEntry(
@@ -73,11 +80,11 @@ internal object EpubWriter {
             val lang = book.language?.let { " lang=\"${escapeXml(it)}\" xml:lang=\"${escapeXml(it)}\"" }.orEmpty()
             book.chapters.forEachIndexed { i, chapter ->
                 zip.text(
-                    "OEBPS/${fileName(i)}",
+                    "OEBPS/${name(book, i)}",
                     "$XML<html xmlns=\"http://www.w3.org/1999/xhtml\"$lang><head><meta charset=\"utf-8\"/>" +
                         "<title>${escapeXml(chapter.title ?: book.title)}</title>" +
                         "<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head>" +
-                        "<body>${chapter.body}</body></html>",
+                        "<body>${body(i)}</body></html>",
                 )
             }
             for (image in book.images) {
@@ -87,6 +94,8 @@ internal object EpubWriter {
             }
         }
     }
+
+    private fun name(book: DraftBook, index: Int) = fileName(book.chapters[index].file ?: index)
 
     fun fileName(index: Int) = "c%05d.xhtml".format(java.util.Locale.ROOT, index + 1)
 
@@ -106,10 +115,10 @@ internal object EpubWriter {
         append("<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>")
         append("<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>")
         book.chapters.indices.forEach {
-            append("<item id=\"c$it\" href=\"${fileName(it)}\" media-type=\"application/xhtml+xml\"/>")
+            append("<item id=\"c$it\" href=\"${name(book, it)}\" media-type=\"application/xhtml+xml\"/>")
         }
         book.images.forEachIndexed { i, image ->
-            append("<item id=\"i$i\" href=\"${image.name}\" media-type=\"${image.mediaType}\"/>")
+            append("<item id=\"i$i\" href=\"${image.name}\" media-type=\"${image.mediaType}\"${if (image.cover) " properties=\"cover-image\"" else ""}/>")
         }
         append("</manifest><spine>")
         book.chapters.indices.forEach { append("<itemref idref=\"c$it\"/>") }
@@ -135,7 +144,7 @@ internal object EpubWriter {
                     open--
                 }
             }
-            append("<li><a href=\"${fileName(i)}\">${escapeXml(title)}</a>")
+            append("<li><a href=\"${name(book, i)}\">${escapeXml(title)}</a>")
         }
         repeat(open) { append("</li></ol>") }
         append("</nav></body></html>")

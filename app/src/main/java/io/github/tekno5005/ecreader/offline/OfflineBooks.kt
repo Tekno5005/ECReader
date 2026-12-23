@@ -1,0 +1,428 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.offline
+
+import android.content.Context
+import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.plugin.api.ChapterContent
+import io.github.tekno5005.ecreader.plugin.api.ChapterItem
+import io.github.tekno5005.ecreader.plugin.api.NovelDetails
+import io.github.tekno5005.ecreader.plugins.PluginException
+import io.github.tekno5005.ecreader.plugins.PluginRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+
+/** Ekranda gösterilen durum. */
+data class OfflineState(
+    val book: OfflineBook,
+    /** İndirilmiş bölüm numarası -> dosya boyu. */
+    val sizes: Map<Int, Long>,
+) {
+    val total: Int get() = book.chapters.size
+    val done: Int by lazy { book.chapters.count { it.id in sizes } }
+    val bytes: Long by lazy { sizes.values.sum() }
+    val missing: Int by lazy { book.missing(sizes.keys).size }
+}
+
+/** Eklentilerden indirilen kitaplar: saklama, indirme, yeni bölüm denetimi ve dosyaya yazma. */
+class OfflineBooks(
+    private val context: Context,
+    private val library: LibraryRepository,
+    private val scope: CoroutineScope,
+    plugins: () -> PluginRepository,
+) {
+    private val plugins by lazy(plugins)
+    private val store = OfflineStore(File(context.noBackupFilesDir, "offline"))
+    private val exporter = OfflineExporter(context, store, library)
+
+    private val lock = Mutex()
+    private var loaded = false
+    private val _books = MutableStateFlow<Map<String, OfflineState>>(emptyMap())
+    val books: StateFlow<Map<String, OfflineState>> = _books
+
+    /** Şu an üzerinde çalışılan kitap. */
+    private val _working = MutableStateFlow<String?>(null)
+    val working: StateFlow<String?> = _working
+
+    private val work = Mutex()
+    private var job: Job? = null
+    private val attempts = HashMap<String, Long>()
+
+    // ------------------------------------------------------------ Okuma
+
+    suspend fun load() = withContext(Dispatchers.IO) { lock.withLock { ensureLoaded() } }
+
+    private fun ensureLoaded() {
+        if (loaded) return
+        _books.value = store.books().associate { it.id to OfflineState(it, store.sizes(it.id)) }
+        loaded = true
+    }
+
+    suspend fun find(pkg: String, url: String): OfflineBook? {
+        load()
+        return _books.value.values.firstOrNull { it.book.pkg == pkg && url in it.book.aliases }?.book
+    }
+
+    /** İndirilmiş metin; yoksa null. */
+    suspend fun chapter(pkg: String, novelUrl: String, item: ChapterItem): ChapterContent? {
+        val book = find(pkg, novelUrl) ?: return null
+        val chapter = book.chapters.firstOrNull { it.url == item.url && it.title == item.title } ?: return null
+        return withContext(Dispatchers.IO) { store.chapter(book.id, chapter.id) }
+    }
+
+    /** Kaynaktan yeni alınan listeyi kitaba işler. */
+    suspend fun merge(pkg: String, url: String, fresh: NovelDetails): OfflineBook? {
+        val id = find(pkg, url)?.id ?: return null
+        val before = _books.value[id]?.book ?: return null
+        // Kaynak geçici olarak boş liste verdiyse eldeki korunur.
+        if (fresh.chapters.isEmpty()) return before
+        val after = change(id) { it.updated(fresh, _books.value[id]?.sizes?.keys.orEmpty()).copy(checkedAt = System.currentTimeMillis()) }
+            ?: return null
+        // Kalınan bölümün sırası kaymış olabilir.
+        plugins.lastChapter(pkg, before.url)?.let { i ->
+            val chapter = before.chapters.getOrNull(i)?.id
+            val now = after.chapters.indexOfFirst { it.id == chapter }
+            if (now >= 0 && now != i) plugins.setLastChapter(pkg, before.url, now)
+        }
+        return after
+    }
+
+    private suspend fun change(id: String, block: (OfflineBook) -> OfflineBook): OfflineBook? =
+        withContext(NonCancellable + Dispatchers.IO) {
+            lock.withLock {
+                ensureLoaded()
+                val state = _books.value[id] ?: return@withLock null
+                val book = block(state.book)
+                if (book != state.book) {
+                    store.save(book)
+                    _books.value += id to state.copy(book = book)
+                }
+                book
+            }
+        }
+
+    // ------------------------------------------------------------ Kullanıcının seçimleri
+
+    /** İndirmeyi başlatır; kitap zaten indirildiyse biçimini ve ayarını değiştirir. */
+    suspend fun start(pkg: String, askedUrl: String, novel: NovelDetails, format: OfflineFormat, folder: String?, autoUpdate: Boolean) {
+        val id = find(pkg, novel.url)?.id ?: withContext(Dispatchers.IO) {
+            val book = OfflineBook.of(UUID.randomUUID().toString(), pkg, askedUrl, novel)
+            lock.withLock {
+                store.save(book)
+                _books.value += book.id to OfflineState(book, emptyMap())
+            }
+            book.id
+        }
+        change(id) { b ->
+            val sameFile = b.format == format && b.folder == folder
+            b.copy(
+                aliases = b.aliases + askedUrl,
+                format = format,
+                folder = folder,
+                file = b.file.takeIf { sameFile },
+                fileKey = b.fileKey.takeIf { sameFile },
+                filePending = format != OfflineFormat.APP && (!sameFile || b.filePending),
+                autoUpdate = autoUpdate,
+                active = true,
+                message = null,
+            )
+        }
+        run()
+    }
+
+    suspend fun resume(id: String) {
+        change(id) { it.copy(active = true, message = null) }
+        run()
+    }
+
+    suspend fun stop(id: String) {
+        change(id) { it.copy(active = false, message = null) }
+    }
+
+    /** İndirilemeyenleri kaynaktan yeniden ister. */
+    suspend fun retryFailed(id: String) {
+        change(id) { b ->
+            b.copy(
+                chapters = b.chapters.map { if (it.id in b.failed) it.copy(stale = true) else it },
+                failed = emptyMap(),
+                active = true,
+                message = null,
+            )
+        }
+        run()
+    }
+
+    suspend fun setAutoUpdate(id: String, on: Boolean) {
+        change(id) { it.copy(autoUpdate = on) }
+        OfflineUpdateJob.schedule(context, needsBackground())
+    }
+
+    /** İndirilen metinleri siler; kullanıcının klasörüne yazılmış dosyaya dokunulmaz. */
+    suspend fun delete(id: String) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            lock.withLock {
+                _books.value -= id
+                store.delete(id)
+            }
+        }
+        OfflineUpdateJob.schedule(context, needsBackground())
+    }
+
+    private fun needsBackground() = _books.value.values.any { it.book.autoUpdate || it.book.active || it.book.filePending }
+
+    // ------------------------------------------------------------ İş
+
+    /** Ekran açıkken çağrılır: bildirimli servis, uygulamadan çıkılınca da indirmeyi sürdürür. */
+    private fun run() {
+        OfflineUpdateJob.schedule(context, needsBackground())
+        launchWork()
+        OfflineService.start(context)
+    }
+
+    @Synchronized
+    private fun launchWork() {
+        if (job?.isActive == true) {
+            // Çalışan iş bitmek üzere olabilir; sıradaki, onun ardından yeniden bakar.
+            val running = job
+            scope.launch {
+                running?.join()
+                if (_books.value.values.any { it.book.active && it.book.message == null }) launchWork()
+            }
+            return
+        }
+        job = scope.launch(Dispatchers.IO) { workAll() }
+    }
+
+    /** Sırada iş kalmayınca döner. */
+    suspend fun awaitIdle() {
+        while (true) {
+            job?.join()
+            delay(500) // ardından başlatılan iş varsa
+            if (job?.isActive != true) return
+        }
+    }
+
+    /** Android servisin süresini doldurdu: iş durur, kitap "sürecek" olarak kalır. */
+    fun interrupt() {
+        job?.cancel()
+    }
+
+    /** Uygulama öne gelince: yarım kalanlar sürer, zamanı gelenler denetlenir. */
+    fun onForeground() {
+        scope.launch(Dispatchers.IO) {
+            load()
+            if (!needsBackground()) {
+                OfflineUpdateJob.schedule(context, false)
+                return@launch
+            }
+            checkForUpdates()
+            if (_books.value.values.any { it.book.active }) run() else exportPending()
+        }
+    }
+
+    /** Arka plan görevi: denetler ve süresi yettiğince indirir. */
+    suspend fun background() {
+        load()
+        checkForUpdates()
+        workAll()
+    }
+
+    private suspend fun checkForUpdates() {
+        val now = System.currentTimeMillis()
+        for (state in _books.value.values) {
+            val book = state.book
+            if (!book.autoUpdate || now - book.checkedAt in 0 until CHECK_EVERY) continue
+            synchronized(attempts) {
+                if (now - (attempts[book.id] ?: 0) < CHECK_RETRY) return@synchronized null
+                attempts[book.id] = now
+            } ?: continue
+            try {
+                plugins.novel(book.pkg, book.url, refresh = true)
+            } catch (e: PluginException) {
+                continue // bağlantı yok ya da kaynak yanıt vermedi; sonraki denetimde
+            }
+            val after = _books.value[book.id] ?: continue
+            // Kullanıcının durdurduğu ilk indirme kendiliğinden başlamaz; yalnızca yeni ve değişen bölümler.
+            val stopped = !book.active && state.missing > 0
+            if (after.missing > 0 && !stopped) change(book.id) { it.copy(active = true, message = null) }
+        }
+    }
+
+    private suspend fun workAll() = work.withLock {
+        try {
+            val visited = HashSet<String>()
+            while (true) {
+                val next = _books.value.values.firstOrNull { it.book.active && it.book.id !in visited } ?: break
+                visited += next.book.id
+                _working.value = next.book.id
+                change(next.book.id) { it.copy(message = null) }
+                plugins.connected(next.book.pkg) { download(next.book.id) }
+            }
+            exportPending()
+        } finally {
+            _working.value = null
+        }
+    }
+
+    private suspend fun download(id: String) {
+        var errors = 0
+        var quietSince = System.currentTimeMillis()
+        // Hiç başarı olmadan art arda gelen hatalar bölümlerin değil bağlantının sorunudur.
+        var succeeded = false
+        val suspects = LinkedHashMap<Int, String>()
+        while (true) {
+            val state = _books.value[id] ?: return
+            val book = state.book
+            if (!book.active) {
+                cancelRemote(book.pkg)
+                return
+            }
+            val missing = book.missing(state.sizes.keys).filter { it.id !in suspects }
+            if (missing.isEmpty()) {
+                change(id) {
+                    it.copy(
+                        active = false,
+                        failed = it.failed + suspects,
+                        chapters = it.chapters.map { c -> if (c.id in suspects) c.copy(stale = false) else c },
+                    )
+                }
+                return
+            }
+            val stale = missing.none { !it.stale }
+            val group = missing.filter { it.stale == stale }.take(WINDOW)
+            val items = try {
+                plugins.download(book.pkg, group.map { it.url }, stale)
+            } catch (e: PluginException) {
+                if (++errors >= MAX_ERRORS) return pause(id, e.message)
+                delay(ERROR_DELAY * errors)
+                continue
+            }
+            errors = 0
+            val now = System.currentTimeMillis()
+            if (items.isEmpty()) {
+                if (now - quietSince > MAX_QUIET) return pause(id, "Kaynak uzun süredir bölüm vermiyor.")
+                delay(POLL_DELAY)
+                continue
+            }
+            quietSince = now
+            val byUrl = group.associateBy { it.url }
+            val saved = HashMap<Int, Long>()
+            for (item in items) {
+                val chapter = byUrl[item.url] ?: continue
+                val content = item.content
+                if (content == null) {
+                    suspects[chapter.id] = item.error ?: "bilinmeyen hata"
+                    continue
+                }
+                saved[chapter.id] = try {
+                    store.saveChapter(id, chapter.id, content)
+                } catch (e: IOException) {
+                    return pause(id, "Kaydedilemedi; telefonda yer kalmamış olabilir.")
+                }
+            }
+            if (saved.isNotEmpty()) succeeded = true
+            if (!succeeded && suspects.size >= MAX_SUSPECTS) return pause(id, suspects.values.last())
+            commit(id, saved, if (succeeded) suspects else emptyMap())
+            if (succeeded) suspects.clear()
+        }
+    }
+
+    private suspend fun commit(id: String, saved: Map<Int, Long>, failed: Map<Int, String>) =
+        withContext(NonCancellable + Dispatchers.IO) {
+            lock.withLock {
+                // Bu arada silindiyse yazılan dosyalar da kalmasın.
+                val state = _books.value[id] ?: return@withLock store.delete(id)
+                val settled = saved.keys + failed.keys
+                val old = state.book
+                val book = old.copy(
+                    chapters = if (old.chapters.any { it.stale && it.id in settled }) {
+                        old.chapters.map { if (it.stale && it.id in settled) it.copy(stale = false) else it }
+                    } else {
+                        old.chapters
+                    },
+                    failed = old.failed + failed,
+                    filePending = old.filePending || (saved.isNotEmpty() && old.format != OfflineFormat.APP),
+                )
+                if (book != old) store.save(book)
+                _books.value += id to OfflineState(book, state.sizes + saved)
+            }
+        }
+
+    /** Kitap "sürecek" olarak kalır: uygulama açılınca veya arka plan görevinde yeniden denenir. */
+    private suspend fun pause(id: String, message: String?) {
+        change(id) { it.copy(message = message ?: "bilinmeyen hata") }
+    }
+
+    private suspend fun cancelRemote(pkg: String) {
+        try {
+            plugins.download(pkg, emptyList(), false)
+        } catch (e: PluginException) {
+            // Sunucudaki iş kendiliğinden biter.
+        }
+    }
+
+    // ------------------------------------------------------------ Dosyaya yazma
+
+    private val exporting = Mutex()
+
+    private suspend fun exportPending() = exporting.withLock {
+        for (state in _books.value.values) {
+            val book = state.book
+            // Yarım kitap her küçük adımda baştan yazılmasın.
+            if (!book.filePending || book.active || state.sizes.isEmpty()) continue
+            try {
+                val cover = book.coverUrl?.let { plugins.cover(book.pkg, it) }
+                val result = withContext(Dispatchers.IO) { exporter.export(book, cover) } ?: continue
+                change(book.id) { now ->
+                    // Bu arada biçim değiştiyse yeni seçim yazılacak.
+                    if (now.format != book.format || now.folder != book.folder) return@change now
+                    now.copy(
+                        file = result.file,
+                        fileKey = result.fileKey,
+                        filePending = now.chapters != book.chapters,
+                        message = null,
+                    )
+                }
+                library.rescanAll()
+            } catch (e: IOException) {
+                change(book.id) { it.copy(message = "Dosya yazılamadı. ${e.message}") }
+            }
+        }
+    }
+
+    /** Okuyucu kapandı: açık olduğu için bekletilen dosya şimdi yazılır. */
+    fun onReaderClosed() {
+        scope.launch(Dispatchers.IO) {
+            delay(READER_GRACE) // okuyucu son konumu kaydetsin
+            load()
+            if (_books.value.values.any { it.book.filePending && !it.book.active }) exportPending()
+        }
+    }
+
+    private companion object {
+        const val WINDOW = 40
+        const val POLL_DELAY = 3_000L
+        const val ERROR_DELAY = 5_000L
+        const val MAX_ERRORS = 6
+        const val MAX_SUSPECTS = 20
+        const val MAX_QUIET = 30 * 60_000L
+        const val CHECK_EVERY = 12 * 3_600_000L
+        const val CHECK_RETRY = 15 * 60_000L
+        const val READER_GRACE = 3_000L
+    }
+}

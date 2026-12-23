@@ -27,6 +27,9 @@ Kapak ve özet: arama yanıtında hazırsa `NovelItem.coverUrl` ve `description`
 hepsi dönene dek sorar, boş listeyle işi durdurur. ECReader ağa çıkmadığından resmi `cover(url)` verir;
 küçültme temel sınıfta yapılır.
 
+Çevrimdışı indirme her eklentide çalışır: ECReader eksik bölümleri `download(urls, fresh)` ile ister, varsayılan
+uygulama `chapter(url)` çağırır. Kaynak toplu indirmeyi destekliyorsa bu yöntemi ezin.
+
 Filtre: `PluginInfo.filters` doluysa arama ekranında filtre düğmesi çıkar; seçilenler
 `search(query, page, filters)` yöntemine gelir, seçimi ECReader hatırlar. Bu alanların hepsi isteğe bağlıdır.
 
