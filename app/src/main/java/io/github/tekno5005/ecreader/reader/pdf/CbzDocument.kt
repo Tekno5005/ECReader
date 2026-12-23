@@ -7,18 +7,6 @@ package io.github.tekno5005.ecreader.reader.pdf
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.RectF
-import android.util.LruCache
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.data.Container
 import org.readium.r2.shared.util.getOrElse
@@ -33,56 +21,17 @@ import kotlin.math.sqrt
 class CbzDocument private constructor(
     private val container: Container<Resource>,
     private val pages: List<Url>,
-) : PagedDocument {
+) : PagedDocument(pages.size, defaultAspect = 1f / 1.5f, aspectBatch = 16) {
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val dispatcher = Dispatchers.IO.limitedParallelism(1)
-
-    override val pageCount: Int = pages.size
-    override val hasText = false
-
-    private val _aspects = MutableStateFlow(FloatArray(pageCount) { DEFAULT_ASPECT })
-    override val aspects: StateFlow<FloatArray> = _aspects
-
-    private val cache = object : LruCache<Long, Bitmap>(
-        min(Runtime.getRuntime().maxMemory() / 4, 256L * 1024 * 1024).toInt(),
-    ) {
-        override fun sizeOf(key: Long, value: Bitmap): Int = value.byteCount
-    }
-
-    @Volatile
-    private var closed = false
-
-    override suspend fun primeAspects(page: Int) = withContext(dispatcher) {
-        if (pageCount == 0 || closed) return@withContext
-        val guess = readAspect(page.coerceIn(0, pageCount - 1)) ?: DEFAULT_ASPECT
-        _aspects.value = FloatArray(pageCount) { guess }
-    }
-
-    override fun loadAllAspects(scope: CoroutineScope): Job = scope.launch(dispatcher) {
-        var start = 0
-        while (start < pageCount && !closed) {
-            val end = min(start + 16, pageCount)
-            val next = _aspects.value.copyOf()
-            for (i in start until end) readAspect(i)?.let { next[i] = it }
-            _aspects.value = next
-            start = end
-            // Bekleyen render işlerine sıra ver.
-            yield()
-        }
-    }
-
-    private suspend fun readAspect(index: Int): Float? {
+    override suspend fun readAspect(index: Int): Float? {
         // Boyut genellikle dosyanın başındadır; büyük EXIF bloğu varsa resmin tamamı okunur.
         val size = read(index, HEADER)?.let(::bounds) ?: read(index)?.let(::bounds) ?: return null
         return pageAspect(size.first, size.second)
     }
 
-    private fun bounds(bytes: ByteArray): Pair<Int, Int>? {
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-        return if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
-    }
+    override suspend fun draw(index: Int, width: Int): Bitmap? = read(index)?.let { decode(it, width) }
+
+    override fun release() = container.close()
 
     private suspend fun read(index: Int, limit: Long? = null): ByteArray? {
         if (closed) return null
@@ -90,45 +39,9 @@ class CbzDocument private constructor(
         return resource.read(limit?.let { 0L until it }).getOrElse { null }
     }
 
-    override fun cached(index: Int, width: Int): Bitmap? = cache.get(key(index, width))
-
-    override suspend fun render(index: Int, width: Int): Bitmap? {
-        if (index !in 0 until pageCount || width <= 0) return null
-        val key = key(index, width)
-        cache.get(key)?.let { return it }
-        return withContext(dispatcher) {
-            cache.get(key)?.let { return@withContext it }
-            try {
-                read(index)?.let { decode(it, width) }?.also { cache.put(key, it) }
-            } catch (e: OutOfMemoryError) {
-                cache.evictAll()
-                null
-            }
-        }
-    }
-
-    override suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? = null
-
-    override suspend fun pageText(index: Int): String = ""
-
-    override suspend fun textBounds(index: Int, range: IntRange): List<RectF> = emptyList()
-
-    override suspend fun close() = withContext(NonCancellable) {
-        withContext(dispatcher) {
-            if (closed) return@withContext
-            closed = true
-            cache.evictAll()
-            container.close()
-        }
-    }
-
     companion object {
-        private const val DEFAULT_ASPECT = 1f / 1.5f
         private const val HEADER = 64L * 1024
-        private const val MAX_PIXELS = 12_000_000L
         private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
-
-        private fun key(index: Int, width: Int): Long = (index.toLong() shl 32) or width.toLong()
 
         /** @throws IOException içinde resim yok */
         fun of(container: Container<Resource>): CbzDocument {
@@ -147,16 +60,21 @@ class CbzDocument private constructor(
             return CbzDocument(container, pages)
         }
 
-        /** En çok [width] genişliğinde; küçük resim büyütülmez. */
-        fun decode(bytes: ByteArray, width: Int): Bitmap? {
+        /** Resmin genişliği ve yüksekliği; resim değilse null. */
+        private fun bounds(bytes: ByteArray): Pair<Int, Int>? {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            if (options.outWidth <= 0 || options.outHeight <= 0) return null
-            var target = min(width, options.outWidth)
-            val pixels = target.toLong() * target * options.outHeight / options.outWidth
+            return if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
+        }
+
+        /** En çok [width] genişliğinde; küçük resim büyütülmez. */
+        fun decode(bytes: ByteArray, width: Int): Bitmap? {
+            val (w, h) = bounds(bytes) ?: return null
+            var target = min(width, w)
+            val pixels = target.toLong() * target * h / w
             if (pixels > MAX_PIXELS) target = max(1, (target * sqrt(MAX_PIXELS.toDouble() / pixels)).toInt())
             var sample = 1
-            while (options.outWidth / (sample * 2) >= target) sample *= 2
+            while (w / (sample * 2) >= target) sample *= 2
             val decoded = BitmapFactory.decodeByteArray(
                 bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
             ) ?: return null

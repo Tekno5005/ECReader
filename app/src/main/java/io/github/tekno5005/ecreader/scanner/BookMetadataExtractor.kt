@@ -13,13 +13,14 @@ import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import io.github.tekno5005.ecreader.reader.pdf.CbzDocument
+import io.github.tekno5005.ecreader.reader.pdf.PagedDocument
 import org.readium.r2.shared.publication.services.cover
 import java.io.File
 import kotlin.math.roundToInt
 
-/** PDF dışındaki kitaplardan başlık, yazar ve kapak çıkarır. */
+/** Kitaplardan başlık, yazar ve kapak çıkarır. Kapaklar filesDir/covers altında JPEG olarak durur. */
 class BookMetadataExtractor(
-    context: Context,
+    private val context: Context,
     private val readium: ReadiumServices,
     private val converted: ConvertedBooks,
 ) {
@@ -34,16 +35,16 @@ class BookMetadataExtractor(
             val cover = header.cover?.let { CbzDocument.decode(it, COVER_WIDTH) }
             Result(header.title, header.author, cover?.let { saveCover(book, it) })
         }
-        BookFormat.CBZ -> {
-            val comic = CbzDocument.of(readium.openZip(Uri.parse(book.documentUri)))
+        // Başlıkları dosya adından gelir; kapak ilk sayfadır.
+        BookFormat.PDF, BookFormat.CBZ -> {
+            val document = PagedDocument.open(context, readium, book)
             try {
-                Result(null, null, comic.render(0, COVER_WIDTH)?.let { saveCover(book, it) })
+                Result(null, null, document.render(0, COVER_WIDTH)?.let { saveCover(book, it) })
             } finally {
-                comic.close()
+                document.close()
             }
         }
-        // TXT'nin başlığı dosya adından gelir, kapağı yoktur.
-        BookFormat.TXT, BookFormat.PDF -> null
+        BookFormat.TXT -> null
     }
 
     private suspend fun epub(book: BookEntity): Result? {

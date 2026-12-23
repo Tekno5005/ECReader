@@ -10,32 +10,25 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.graphics.pdf.models.selection.SelectionBoundary
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import kotlin.math.roundToInt
 
 data class PdfWord(val word: String, val sentence: String)
 
-/** PdfRenderer metin seçimi (API 35, Android 15). */
+/** PdfRenderer metin seçimi (API 35, Android 15); önce [supported] sorulur. */
 internal object PdfText {
 
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
-    fun wordAt(page: PdfRenderer.Page, fx: Float, fy: Float): PdfWord? =
-        if (supported) wordAtApi35(page, fx, fy) else null
-
-    fun pageText(page: PdfRenderer.Page): String =
-        if (supported) pageTextApi35(page) else ""
-
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    private fun pageTextApi35(page: PdfRenderer.Page): String = page.textContents.joinToString("") { it.text }
+    fun pageText(page: PdfRenderer.Page): String = page.textContents.joinToString("") { it.text }
 
     /** Sayfa metnindeki [range]'in kutuları; sayfa boyutuna oranlı (0..1). */
-    fun bounds(page: PdfRenderer.Page, range: IntRange): List<RectF> =
-        if (supported) boundsApi35(page, range) else emptyList()
-
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    private fun boundsApi35(page: PdfRenderer.Page, range: IntRange): List<RectF> {
+    fun bounds(page: PdfRenderer.Page, range: IntRange): List<RectF> {
         val w = page.width.toFloat()
         val h = page.height.toFloat()
         return page.selectContent(SelectionBoundary(range.first), SelectionBoundary(range.last + 1))
@@ -45,12 +38,12 @@ internal object PdfText {
     }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    private fun wordAtApi35(page: PdfRenderer.Page, fx: Float, fy: Float): PdfWord? {
+    fun wordAt(page: PdfRenderer.Page, fx: Float, fy: Float): PdfWord? {
         val point = Point((fx * page.width).roundToInt(), (fy * page.height).roundToInt())
         // Başlangıç ve bitiş aynı nokta: dokunulan kelime seçilir.
         val selection = page.selectContent(SelectionBoundary(point), SelectionBoundary(point))
         val selected = selection?.selectedTextContents.orEmpty().joinToString("") { it.text }
-        val pageText = page.textContents.joinToString("") { it.text }
+        val pageText = pageText(page)
         val start = selection?.start?.index ?: -1
 
         var word = TextTools.cleanWord(selected)

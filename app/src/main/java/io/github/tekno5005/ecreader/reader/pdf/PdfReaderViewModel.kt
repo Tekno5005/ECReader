@@ -6,22 +6,18 @@
 package io.github.tekno5005.ecreader.reader.pdf
 
 import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
-import io.github.tekno5005.ecreader.data.BookEntity
-import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.reader.PositionSaver
 import io.github.tekno5005.ecreader.reader.epub.EpubOpenException
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,7 +67,7 @@ class PdfReaderViewModel(
 
         val doc = try {
             // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın, aşağıda kapatılır.
-            withContext(NonCancellable) { open(book) }
+            withContext(NonCancellable) { PagedDocument.open(context, readium, book) }
         } catch (e: SecurityException) {
             _state.value = PdfUiState.Error(
                 "Kitap açılamadı. Dosya parola korumalı olabilir ya da klasör izni kaldırılmış olabilir.",
@@ -98,15 +94,6 @@ class PdfReaderViewModel(
         doc.primeAspects(page)
         doc.loadAllAspects(viewModelScope)
         _state.value = PdfUiState.Ready(book.title, doc, page, fraction)
-    }
-
-    private suspend fun open(book: BookEntity): PagedDocument {
-        val uri = Uri.parse(book.documentUri)
-        return if (book.format == BookFormat.CBZ) {
-            withContext(Dispatchers.IO) { CbzDocument.of(readium.openZip(uri)) }
-        } else {
-            PdfDocument.open(context, uri)
-        }
     }
 
     fun savePosition(page: Int, fraction: Float, progress: Float) {

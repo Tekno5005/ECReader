@@ -18,7 +18,6 @@ import io.github.tekno5005.ecreader.offline.OfflineNetwork
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
-import io.github.tekno5005.ecreader.scanner.CoverGenerator
 import io.github.tekno5005.ecreader.scanner.FolderScanner
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.speech.ReadAloud
@@ -50,7 +49,6 @@ class AppContainer(context: Context) {
             context = appContext,
             db = database,
             scanner = FolderScanner(appContext.contentResolver),
-            covers = CoverGenerator(appContext),
             metadata = BookMetadataExtractor(appContext, readium, converted),
             appScope = appScope,
             releaseFolder = ::releaseFolder,

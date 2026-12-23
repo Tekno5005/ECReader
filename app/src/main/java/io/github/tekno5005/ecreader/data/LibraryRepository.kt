@@ -10,7 +10,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
-import io.github.tekno5005.ecreader.scanner.CoverGenerator
 import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.Fingerprint
 import io.github.tekno5005.ecreader.scanner.FolderScanner
@@ -39,7 +38,6 @@ class LibraryRepository(
     context: Context,
     private val db: AppDatabase,
     private val scanner: FolderScanner,
-    private val covers: CoverGenerator,
     private val metadata: BookMetadataExtractor,
     /** Uygulama ömrü boyunca yaşayan kapsam: kapak üretimi ekran değişse de sürsün. */
     private val appScope: CoroutineScope,
@@ -351,7 +349,7 @@ class LibraryRepository(
             .forEach { dao.setCover(it.id, path = null, state = CoverState.PENDING) }
     }
 
-    /** Kapak; PDF dışındakilerde başlık ve yazar da. Dosya başına bir kez (değişirse yeniden). */
+    /** Kapak, başlık ve yazar. Dosya başına bir kez (değişirse yeniden). */
     private suspend fun generateCovers() {
         var after = 0L
         while (true) {
@@ -360,13 +358,7 @@ class LibraryRepository(
             after = batch.last().id
             for (book in batch) {
                 if (!canOpen(book)) continue
-                val result = runCatching {
-                    if (book.format == BookFormat.PDF) {
-                        BookMetadataExtractor.Result(null, null, covers.renderPdfCover(book))
-                    } else {
-                        metadata.extract(book)
-                    }
-                }.getOrNull()
+                val result = runCatching { metadata.extract(book) }.getOrNull()
                 val file = result?.cover
                 book.coverPath?.takeIf { it != file?.path }?.let { File(it).delete() }
                 if (result != null) dao.setMetadata(book.id, result.title, result.author)
