@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -123,7 +124,7 @@ fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContaine
 }
 
 /** Okuyucunun ortak konumu; dikey ve yatay görünüm bunu günceller ve kendi hareketlerini kaydeder. */
-private class PdfNavigator(page: Int, fraction: Float) {
+internal class PdfNavigator(page: Int, fraction: Float) {
     var page by mutableIntStateOf(page)
     var fraction by mutableFloatStateOf(fraction)
     var jump: (page: Int, fraction: Float) -> Unit = { _, _ -> }
@@ -146,7 +147,7 @@ private class PdfNavigator(page: Int, fraction: Float) {
 }
 
 /** Sesli okunan cümlenin sayfadaki kutuları. */
-private class SpokenMark(val page: Int, val boxes: List<RectF>) {
+internal class SpokenMark(val page: Int, val boxes: List<RectF>) {
     fun on(index: Int): List<RectF> = if (index == page) boxes else emptyList()
 }
 
@@ -273,10 +274,10 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     )
 }
 
-/** Kesintisiz dikey kaydırma. */
+/** Kesintisiz dikey kaydırma. [gap]: sayfa arası boşluk. */
 @OptIn(FlowPreview::class)
 @Composable
-private fun VerticalPages(
+internal fun VerticalPages(
     doc: PagedDocument,
     nav: PdfNavigator,
     mark: SpokenMark?,
@@ -284,6 +285,7 @@ private fun VerticalPages(
     onTap: () -> Unit,
     onScrollStart: () -> Unit,
     onWord: (page: Int, fx: Float, fy: Float) -> Unit,
+    gap: Dp = PageGap,
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -465,7 +467,7 @@ private fun VerticalPages(
             Box(Modifier.fillMaxSize().horizontalScroll(hScroll, enabled = zoom > 1f)) {
                 LazyColumn(
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(PageGap),
+                    verticalArrangement = Arrangement.spacedBy(gap),
                     modifier = Modifier.width(pageWidthDp).fillMaxHeight(),
                 ) {
                     items(count = doc.pageCount, key = { it }, contentType = { "page" }) { index ->
@@ -734,7 +736,7 @@ private fun PdfPage(
 
 /** "Sayfa 5 / 120" ve sayfaya götüren kaydırıcı. */
 @Composable
-private fun PageSlider(page: Int, pageCount: Int, onJump: (Int) -> Unit) {
+internal fun PageSlider(page: Int, pageCount: Int, onJump: (Int) -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     Text("Sayfa ${(dragging?.roundToInt() ?: page) + 1} / $pageCount", style = MaterialTheme.typography.labelLarge)
     if (pageCount > 1) {

@@ -43,6 +43,11 @@ class CbzDocument private constructor(
         private const val HEADER = 64L * 1024
         private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
 
+        /** Eklentiden gelen resimli bölüm: zip'teki her dosya bir sayfadır, uzantısı olmayabilir. @throws IOException zip boş */
+        fun ofChapter(container: Container<Resource>): CbzDocument = create(
+            container, container.entries.sortedWith { a, b -> compareNatural(a.path.orEmpty(), b.path.orEmpty()) },
+        )
+
         /** @throws IOException içinde resim yok */
         fun of(container: Container<Resource>): CbzDocument {
             val pages = container.entries
@@ -53,6 +58,10 @@ class CbzDocument private constructor(
                 }
                 .sortedWith { a, b -> compareNatural(a.second, b.second) }
                 .map { it.first }
+            return create(container, pages)
+        }
+
+        private fun create(container: Container<Resource>, pages: List<Url>): CbzDocument {
             if (pages.isEmpty()) {
                 container.close()
                 throw IOException("Resim yok")

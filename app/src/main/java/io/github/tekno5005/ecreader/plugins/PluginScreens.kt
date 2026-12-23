@@ -97,6 +97,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
+import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.library.CheckRow
 import io.github.tekno5005.ecreader.offline.OfflineBooks
@@ -558,12 +559,15 @@ fun NovelScreen(
     var loading by remember { mutableStateOf(true) }
     var last by remember { mutableStateOf<Int?>(null) }
     var filter by rememberSaveable { mutableStateOf("") }
+    // Resimli bölümler çevrimdışı indirilemez.
+    var images by remember { mutableStateOf(false) }
     LaunchedEffect(pkg, url, refresh) {
         error = null
         loading = true
         try {
             val n = repo.novel(pkg, url, refresh = refresh > 0)
             last = repo.lastChapter(pkg, n.url)
+            images = repo.imageChapters(pkg, url)
             loaded = n
         } catch (e: PluginException) {
             error = e.message
@@ -606,7 +610,7 @@ fun NovelScreen(
                         n.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         error?.let { ErrorText(it) }
                         Text("${n.chapters.size} bölüm", style = MaterialTheme.typography.labelLarge)
-                        OfflinePanel(offline, pkg, url, n, download)
+                        if (!images) OfflinePanel(offline, pkg, url, n, download)
                         last?.let { i ->
                             n.chapters.getOrNull(i)?.let { chapter ->
                                 OutlinedButton(
@@ -645,9 +649,38 @@ fun NovelScreen(
 
 // ---------------------------------------------------------------- Bölüm okuma
 
+/** Bölümü türüne göre resimli ya da metin okuyucusuyla açar. */
+@Composable
+fun ChapterScreen(
+    container: AppContainer,
+    pkg: String,
+    novelUrl: String,
+    index: Int,
+    onNavigate: (Int) -> Unit,
+    onBack: () -> Unit,
+) {
+    var images by remember { mutableStateOf<Boolean?>(null) } // null: henüz bilinmiyor
+    LaunchedEffect(Unit) { images = container.plugins.imageChapters(pkg, novelUrl) }
+    when (images) {
+        null -> Centered(PaddingValues()) { CircularProgressIndicator() }
+        true -> ImageChapterScreen(container, pkg, novelUrl, index, onText = { images = false }, onNavigate, onBack)
+        false -> PluginChapterScreen(
+            repo = container.plugins,
+            settings = container.settings,
+            words = container.words,
+            readAloud = container.readAloud,
+            pkg = pkg,
+            novelUrl = novelUrl,
+            index = index,
+            onNavigate = onNavigate,
+            onBack = onBack,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PluginChapterScreen(
+private fun PluginChapterScreen(
     repo: PluginRepository,
     settings: SettingsRepository,
     words: WordService,

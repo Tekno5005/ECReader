@@ -94,7 +94,7 @@ fun ReaderChrome(
 
 /** Ekranın üst ([top]) ya da alt kenarından kayarak gelen çubuk. */
 @Composable
-private fun BoxScope.Bar(visible: Boolean, top: Boolean, content: @Composable () -> Unit) {
+internal fun BoxScope.Bar(visible: Boolean, top: Boolean, content: @Composable () -> Unit) {
     val side = if (top) -1 else 1
     AnimatedVisibility(
         visible = visible,

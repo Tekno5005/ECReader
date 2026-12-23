@@ -9,6 +9,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.RemoteException
@@ -16,6 +17,7 @@ import android.util.LruCache
 import androidx.core.content.pm.PackageInfoCompat
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
+import io.github.tekno5005.ecreader.plugin.api.ChapterImages
 import io.github.tekno5005.ecreader.plugin.api.ChapterItem
 import io.github.tekno5005.ecreader.plugin.api.DownloadedChapter
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
@@ -184,6 +186,24 @@ class PluginRepository(
     suspend fun chapter(pkg: String, novelUrl: String, chapter: ChapterItem): ChapterContent =
         offline.chapter(pkg, novelUrl, chapter)
             ?: PluginJson.chapter(call(pkg, PluginContract.METHOD_CHAPTER, chapter.url))
+
+    /** Kitabın bölümleri resimli olabilir mi. İndirilmiş kitap metindir; eklentiye sorulmaz. */
+    suspend fun imageChapters(pkg: String, novelUrl: String): Boolean {
+        if (offline.find(pkg, novelUrl) != null) return false
+        return try {
+            info(pkg).imageChapters
+        } catch (e: PluginException) {
+            false // asıl çağrı aynı hatayı gösterir
+        }
+    }
+
+    /** Bkz. SourcePluginProvider.images. */
+    suspend fun images(pkg: String, url: String): ChapterImages? =
+        PluginJson.images(call(pkg, PluginContract.METHOD_IMAGES, url))
+
+    /** Hazır resimli bölümün ([ChapterImages.file]) adresi. */
+    suspend fun imagesUri(pkg: String, file: String): Uri = Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT)
+        .authority(authorityFor(pkg)).appendPath(PluginContract.PATH_IMAGES).appendPath(file).build()
 
     /** Bkz. SourcePluginProvider.download. */
     suspend fun download(pkg: String, urls: List<String>, fresh: Boolean): List<DownloadedChapter> {

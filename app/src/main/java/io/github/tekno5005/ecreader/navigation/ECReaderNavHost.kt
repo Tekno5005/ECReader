@@ -18,8 +18,8 @@ import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
 import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
+import io.github.tekno5005.ecreader.plugins.ChapterScreen
 import io.github.tekno5005.ecreader.plugins.NovelScreen
-import io.github.tekno5005.ecreader.plugins.PluginChapterScreen
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.PluginsScreen
 import io.github.tekno5005.ecreader.plugins.SourceScreen
@@ -144,11 +144,8 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         ) { e ->
             val pkg = e.arguments?.getString("pkg").orEmpty()
             val url = e.arguments?.getString("url").orEmpty()
-            PluginChapterScreen(
-                repo = container.plugins,
-                settings = container.settings,
-                words = container.words,
-                readAloud = container.readAloud,
+            ChapterScreen(
+                container = container,
                 pkg = pkg,
                 novelUrl = url,
                 index = e.arguments?.getInt("index") ?: 0,
