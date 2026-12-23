@@ -109,7 +109,11 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                 scope.launch { settings.setAccent(it) }
             }
             if (kind != ReaderKind.PLUGIN) {
-                OptionSetting("Sayfa çevirme", PageTurn.entries, pageTurn, { it.label }) {
+                val turns = if (kind == ReaderKind.PDF) PageTurn.entries - PageTurn.CONTINUOUS else PageTurn.entries
+                OptionSetting(
+                    "Sayfa çevirme", turns, pageTurn, { it.label },
+                    hint = if (pageTurn == PageTurn.CONTINUOUS) "Bölümler arka arkaya, tek akışta kayar." else null,
+                ) {
                     scope.launch {
                         if (kind == ReaderKind.PDF) settings.setPdfPageTurn(it) else settings.setEpubPageTurn(it)
                     }

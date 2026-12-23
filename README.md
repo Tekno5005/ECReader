@@ -20,6 +20,7 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
 - **Sözlük ve çeviri:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
+- **Sayfa çevirme:** yatay, dikey ve EPUB'da bölümleri arka arkaya akıtan dikey (devamlı).
 - **Okuma ayarları:** 11 yazı tipi, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
   hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
 - **Yer imleri ve notlar:** PDF ve EPUB için; EPUB notları metinde vurgulanır.

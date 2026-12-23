@@ -51,9 +51,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.compose.AndroidFragment
 import androidx.lifecycle.Lifecycle
@@ -91,8 +96,10 @@ import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.readium.r2.navigator.Decoration
@@ -111,6 +118,7 @@ import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.services.positionsByReadingOrder
 import org.readium.r2.shared.util.AbsoluteUrl
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -194,7 +202,16 @@ private fun EpubContent(
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
 
+    val continuous = pageTurn == PageTurn.CONTINUOUS
+    // Aynı anda yalnızca biri vardır: devamlı modda flow, diğerlerinde Readium'un navigator'ı.
     var navigator by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
+    var flow by remember { mutableStateOf<ContinuousReader?>(null) }
+    fun goTo(target: Locator) {
+        flow?.go(target) ?: navigator?.go(target)
+    }
+    fun clearSelection() {
+        flow?.clearSelection() ?: navigator?.clearSelection()
+    }
     var locator by remember { mutableStateOf(ready.initialLocator) }
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
     var showToc by remember { mutableStateOf(false) }
@@ -209,62 +226,79 @@ private fun EpubContent(
 
     SystemBarsVisibility(chromeVisible)
 
-    // Fabrika, AndroidFragment fragment'ı oluşturmadan (ilk kompozisyondan sonra) kurulmalı.
-    remember(ready.publication) {
-        activity.supportFragmentManager.fragmentFactory =
-            EpubNavigatorFactory(
-                publication = ready.publication,
-                configuration = EpubNavigatorFactory.Configuration(
-                    defaults = EpubDefaults(pageMargins = 1.4),
-                ),
-            ).createFragmentFactory(
-                initialLocator = ready.initialLocator,
-                initialPreferences = epubPreferences(pageTheme, style, pageTurn, twoPages),
-                configuration = EpubNavigatorFragment.Configuration {
-                    servedAssets = servedAssets + "fonts/.*"
-                    selectionActionModeCallback = WordSelectionCallback { selectionRequests.tryEmit(it) }
-                    // Uygulamayla gelen yazı tipleri (SIL OFL 1.1).
-                    ReadingFont.entries.filter { it.regular != null }.forEach { font ->
-                        addFontFamilyDeclaration(FontFamily(font.css!!)) {
-                            addFontFace {
-                                addSource(font.regular!!)
-                                setFontStyle(FontStyle.NORMAL)
-                                setFontWeight(200..900)
-                            }
-                            font.italic?.let { italic ->
+    val openExternal: (String) -> Unit = { url ->
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            // Bağlantıyı açacak uygulama yok.
+        }
+    }
+
+    if (continuous) {
+        ContinuousContent(
+            ready = ready,
+            initial = locator,
+            style = style,
+            pageTheme = pageTheme,
+            onSelection = { selectionRequests.tryEmit(it) },
+            onReady = { vm.timing.finish("ilk sayfanın çizimi") },
+            onTap = { chromeVisible = !chromeVisible },
+            onExternalLink = openExternal,
+            onView = { flow = it },
+        )
+    } else {
+        // Fabrika, AndroidFragment fragment'ı oluşturmadan (ilk kompozisyondan sonra) kurulmalı.
+        remember(ready.publication) {
+            activity.supportFragmentManager.fragmentFactory =
+                EpubNavigatorFactory(
+                    publication = ready.publication,
+                    configuration = EpubNavigatorFactory.Configuration(
+                        defaults = EpubDefaults(pageMargins = 1.4),
+                    ),
+                ).createFragmentFactory(
+                    initialLocator = locator,
+                    initialPreferences = epubPreferences(pageTheme, style, pageTurn, twoPages),
+                    configuration = EpubNavigatorFragment.Configuration {
+                        servedAssets = servedAssets + "fonts/.*"
+                        selectionActionModeCallback = WordSelectionCallback { selectionRequests.tryEmit(it) }
+                        // Uygulamayla gelen yazı tipleri (SIL OFL 1.1).
+                        ReadingFont.entries.filter { it.regular != null }.forEach { font ->
+                            addFontFamilyDeclaration(FontFamily(font.css!!)) {
                                 addFontFace {
-                                    addSource(italic)
-                                    setFontStyle(FontStyle.ITALIC)
+                                    addSource(font.regular!!)
+                                    setFontStyle(FontStyle.NORMAL)
                                     setFontWeight(200..900)
+                                }
+                                font.italic?.let { italic ->
+                                    addFontFace {
+                                        addSource(italic)
+                                        setFontStyle(FontStyle.ITALIC)
+                                        setFontWeight(200..900)
+                                    }
                                 }
                             }
                         }
-                    }
-                },
-                paginationListener = object : EpubNavigatorFragment.PaginationListener {
-                    override fun onPageLoaded() = vm.timing.finish("ilk sayfanın çizimi")
-                },
-                listener = object : EpubNavigatorFragment.Listener {
-                    override fun onExternalLinkActivated(url: AbsoluteUrl) {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())))
-                        } catch (e: ActivityNotFoundException) {
-                            // Bağlantıyı açacak uygulama yok.
-                        }
-                    }
-                },
-            )
-        Unit
-    }
+                    },
+                    paginationListener = object : EpubNavigatorFragment.PaginationListener {
+                        override fun onPageLoaded() = vm.timing.finish("ilk sayfanın çizimi")
+                    },
+                    listener = object : EpubNavigatorFragment.Listener {
+                        override fun onExternalLinkActivated(url: AbsoluteUrl) = openExternal(url.toString())
+                    },
+                )
+            Unit
+        }
 
-    AndroidFragment(
-        clazz = EpubNavigatorFragment::class.java,
-        modifier = Modifier.fillMaxSize(),
-        onUpdate = {
-            if (navigator == null) vm.timing.mark("okuyucu kurulumu")
-            navigator = it
-        },
-    )
+        AndroidFragment(
+            clazz = EpubNavigatorFragment::class.java,
+            modifier = Modifier.fillMaxSize(),
+            onUpdate = {
+                if (navigator == null) vm.timing.mark("okuyucu kurulumu")
+                navigator = it
+            },
+        )
+        DisposableEffect(Unit) { onDispose { navigator = null } }
+    }
 
     // Kenarlara dokunma sayfa çevirir, ortaya dokunma menüyü açar/kapatır.
     DisposableEffect(navigator) {
@@ -284,24 +318,29 @@ private fun EpubContent(
         }
     }
 
-    VolumeKeyPaging(enabled = volumeKeys && navigator != null) { forward ->
-        navigator?.let { if (forward) it.goForward(animated = true) else it.goBackward(animated = true) }
+    VolumeKeyPaging(enabled = volumeKeys && (navigator != null || flow != null)) { forward ->
+        flow?.page(forward) ?: navigator?.let { if (forward) it.goForward(animated = true) else it.goBackward(animated = true) }
     }
 
-    LaunchedEffect(navigator) {
-        val nav = navigator ?: return@LaunchedEffect
-        launch { nav.currentLocator.collect { locator = it } }
-        nav.currentLocator.debounce(600).collect { vm.savePosition(it) }
+    LaunchedEffect(navigator, flow) {
+        val current: Flow<Locator> = flow?.currentLocator?.filterNotNull()
+            ?: navigator?.currentLocator ?: return@LaunchedEffect
+        launch { current.collect { locator = it } }
+        current.debounce(600).collect { vm.savePosition(it) }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        navigator?.currentLocator?.value?.let(vm::savePosition)
+        (flow?.currentLocator ?: navigator?.currentLocator)?.value?.let(vm::savePosition)
     }
 
     LaunchedEffect(navigator, pageTheme, style, pageTurn, twoPages) {
         navigator?.submitPreferences(epubPreferences(pageTheme, style, pageTurn, twoPages))
     }
+    LaunchedEffect(flow, pageTheme, style) { flow?.setLook(style, pageTheme) }
 
     // Notlar metinde vurgulanır.
+    LaunchedEffect(flow, marks) {
+        flow?.setNotes(marks.filter { it.kind == AnnotationKind.NOTE }.mapNotNull { parseLocator(it.locator) })
+    }
     LaunchedEffect(navigator, marks) {
         val nav = navigator ?: return@LaunchedEffect
         val decorations = marks.filter { it.kind == AnnotationKind.NOTE }.mapNotNull { a ->
@@ -311,16 +350,16 @@ private fun EpubContent(
     }
 
     // Seçili metni oku, sonra seçimi kapat (önce kapatılırsa seçim kaybolur).
-    LaunchedEffect(navigator) {
-        val nav = navigator ?: return@LaunchedEffect
+    LaunchedEffect(navigator, flow) {
+        if (navigator == null && flow == null) return@LaunchedEffect
         selectionRequests.collect { request ->
-            val selection = nav.currentSelection()
+            val selected = flow?.currentSelection() ?: navigator?.currentSelection()?.locator
             request.mode.finish()
-            nav.clearSelection()
-            val text = selection?.locator?.text ?: return@collect
+            clearSelection()
+            val text = selected?.text ?: return@collect
             val highlight = text.highlight.orEmpty()
             if (request.action == WordAction.NOTE) {
-                newNote = highlight.trim().take(600) to selection.locator
+                newNote = highlight.trim().take(600) to selected
                 return@collect
             }
             val word = TextTools.cleanWord(highlight)
@@ -328,7 +367,7 @@ private fun EpubContent(
             val ctx = WordContext(
                 word = word,
                 sentence = TextTools.sentenceAround(text.before.orEmpty(), highlight, text.after.orEmpty()),
-                location = selection.locator.title ?: locator?.title,
+                location = selected.title ?: locator?.title,
             )
             when (request.action) {
                 WordAction.TRANSLATE -> wordContext = ctx
@@ -369,7 +408,7 @@ private fun EpubContent(
         },
         onAddNote = { locator?.let { newNote = null to it } },
     )
-    SelectionBar(onBack = { navigator?.clearSelection() })
+    SelectionBar(onBack = ::clearSelection)
 
     if (showToc) {
         TocSheet(
@@ -377,7 +416,7 @@ private fun EpubContent(
             currentHref = locator?.href?.toString(),
             onSelect = { link ->
                 showToc = false
-                ready.publication.locatorFromLink(link)?.let { target -> navigator?.go(target) }
+                ready.publication.locatorFromLink(link)?.let(::goTo)
             },
             onDismiss = { showToc = false },
         )
@@ -390,7 +429,7 @@ private fun EpubContent(
             items = marks,
             onOpen = { a ->
                 showMarks = false
-                parseLocator(a.locator)?.let { navigator?.go(it) }
+                parseLocator(a.locator)?.let(::goTo)
             },
             onDelete = { a -> scope.launch { annotations.delete(a) } },
             onEditNote = { a -> editNote = a },
@@ -434,6 +473,58 @@ private fun EpubContent(
             onDismiss = { wordContext = null },
         )
     }
+}
+
+/** "Dikey (devamlı)" görünümü. WebView süreci kapanırsa kalınan yerden yeniden kurulur. */
+@Composable
+private fun ContinuousContent(
+    ready: EpubUiState.Ready,
+    initial: Locator?,
+    style: ReadingStyle,
+    pageTheme: ThemeMode,
+    onSelection: (SelectionRequest) -> Unit,
+    onReady: () -> Unit,
+    onTap: () -> Unit,
+    onExternalLink: (String) -> Unit,
+    onView: (ContinuousReader?) -> Unit,
+) {
+    // Konumlar kitap açılırken hazırlandı; bu çağrı bellekten döner.
+    val positions by produceState<List<List<Locator>>?>(null, ready.publication) {
+        value = ready.publication.positionsByReadingOrder()
+    }
+    val loaded = positions ?: return
+    var restarts by remember { mutableIntStateOf(0) }
+    val start by rememberUpdatedState(initial)
+    val tap by rememberUpdatedState(onTap)
+    val external by rememberUpdatedState(onExternalLink)
+    key(restarts) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                ContinuousReader(
+                    context = context,
+                    publication = ready.publication,
+                    positions = loaded,
+                    initial = start,
+                    style = style,
+                    pageTheme = pageTheme,
+                    selectionCallback = WordSelectionCallback(onSelection),
+                    events = object : ContinuousReader.Events {
+                        override fun onReady() = onReady()
+                        override fun onTap() = tap()
+                        override fun onExternalLink(url: String) = external(url)
+                        override fun onCrash() {
+                            restarts++
+                        }
+                    },
+                ).also(onView)
+            },
+            onRelease = {
+                it.destroy()
+            },
+        )
+    }
+    DisposableEffect(Unit) { onDispose { onView(null) } }
 }
 
 private const val NOTE_TINT = 0xFFFFD54F.toInt()

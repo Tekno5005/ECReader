@@ -44,8 +44,15 @@ enum class TextAlignment(val label: String) {
     RIGHT("Sağ"),
 }
 
-/** Sayfa çevirme yönü: yatay = sayfa sayfa, dikey = kesintisiz kaydırma. */
-enum class PageTurn(val label: String) { HORIZONTAL("Yatay"), VERTICAL("Dikey") }
+/**
+ * Sayfa çevirme: yatay = sayfa sayfa, dikey = bölüm içinde kaydırma, devamlı = bölümler de
+ * arka arkaya. PDF'te dikey zaten kesintisizdir, devamlı seçeneği gösterilmez.
+ */
+enum class PageTurn(val label: String) {
+    HORIZONTAL("Yatay"),
+    VERTICAL("Dikey"),
+    CONTINUOUS("Dikey (devamlı)"),
+}
 
 /** Yeniden akan metnin (EPUB, eklenti bölümleri) görünümü. */
 data class ReadingStyle(
