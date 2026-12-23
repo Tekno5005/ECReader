@@ -26,12 +26,15 @@ package io.github.tekno5005.ecreader.plugin.api
  * ```
  *
  * ECReader eklentiyi yalnızca kullanıcı etkinleştirdikten sonra çağırır. Eklenti kendi
- * sürecinde çalışır; ECReader'a yalnızca düz metin ve bağlantı döndürür.
+ * sürecinde çalışır; ECReader'a yalnızca düz metin, bağlantı ve resim döndürür.
  */
 object PluginContract {
     const val ACTION = "io.github.tekno5005.ecreader.SOURCE_PLUGIN"
     const val META_API = "io.github.tekno5005.ecreader.PLUGIN_API"
     const val API_VERSION = 1
+
+    /** Eklentiyi çağıran uygulama. */
+    const val ECREADER_PACKAGE = "io.github.tekno5005.ecreader"
 
     /**
      * İsteğe bağlı ayar ekranı: eklenti bu eylemi karşılayan, dışa açık bir Activity tanımlarsa
@@ -49,6 +52,11 @@ object PluginContract {
     const val METHOD_DOWNLOAD = "download"
     /** İsteğe bağlı; yanıt [KEY_BYTES] içinde küçültülmüş resimdir. */
     const val METHOD_COVER = "cover"
+
+    /** İsteğe bağlı; resimli bölüm. Boş arg hazırlamayı durdurur. Bkz. [SourcePluginProvider.images]. */
+    const val METHOD_IMAGES = "images"
+    /** Hazır bölümün dosyası `content://<authority>/images/<ad>` adresinden salt okunur açılır. */
+    const val PATH_IMAGES = "images"
 
     const val EXTRA_PAGE = "page"
     /** search: seçili [FilterOption.id] değerleri (String dizisi). */

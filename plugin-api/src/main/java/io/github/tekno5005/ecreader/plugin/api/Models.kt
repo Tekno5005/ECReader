@@ -24,6 +24,8 @@ data class PluginInfo(
     val supportsDetails: Boolean = false,
     /** Boş değilse ECReader arama ekranında filtre düğmesi gösterir; seçilenler aramayla birlikte gönderilir. */
     val filters: List<FilterOption> = emptyList(),
+    /** true ise bölümler resimlidir: ECReader metin yerine [SourcePluginProvider.images] ister. */
+    val imageChapters: Boolean = false,
 )
 
 data class NovelItem(
@@ -76,6 +78,12 @@ data class NovelDetails(
 /** Bölüm içeriği yalnızca düz metin paragraflardır (HTML değil). */
 data class ChapterContent(val title: String, val paragraphs: List<String>)
 
+/**
+ * Resimli bölümün hazırlanma durumu. [file], [SourcePluginProvider.imagesDir] içindeki zip dosyasının adıdır ve
+ * yalnızca [ready] iken doludur; zip'teki her dosya, ad sırasıyla bir sayfadır.
+ */
+data class ChapterImages(val ready: Boolean, val done: Int, val total: Int, val file: String? = null)
+
 /** Toplu indirmede bir bölümün sonucu: metin veya indirilememe nedeni. */
 data class DownloadedChapter(val url: String, val content: ChapterContent? = null, val error: String? = null)
 
@@ -88,6 +96,7 @@ object PluginJson {
         .put("id", v.id).put("name", v.name).put("language", v.language).put("baseUrl", v.baseUrl)
         .put("supportsLinks", v.supportsLinks).put("supportsDetails", v.supportsDetails)
         .put("filters", JSONArray(v.filters.map { JSONObject().put("id", it.id).put("label", it.label).put("group", it.group) }))
+        .put("imageChapters", v.imageChapters)
 
     fun info(o: JSONObject) = PluginInfo(
         id = o.getString("id"),
@@ -102,6 +111,7 @@ object PluginJson {
                 FilterOption(f.getString("id"), f.getString("label"), f.optStr("group"))
             }
         }.orEmpty(),
+        imageChapters = o.optBoolean("imageChapters", false),
     )
 
     private fun item(v: NovelItem) = JSONObject()
@@ -192,6 +202,16 @@ object PluginJson {
             val d = arr.getJSONObject(it)
             DownloadedChapter(d.getString("url"), d.optJSONObject("content")?.let(::chapter), d.optStr("error"))
         }
+    }
+
+    fun images(v: ChapterImages?): JSONObject = JSONObject().put(
+        "images",
+        v?.let { JSONObject().put("ready", it.ready).put("done", it.done).put("total", it.total).put("file", it.file) },
+    )
+
+    /** null: bölüm resimli değil. */
+    fun images(o: JSONObject): ChapterImages? = o.optJSONObject("images")?.let {
+        ChapterImages(it.getBoolean("ready"), it.getInt("done"), it.getInt("total"), it.optStr("file"))
     }
 
     fun chapter(v: ChapterContent) = JSONObject()

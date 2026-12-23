@@ -3,7 +3,7 @@
 ECReader kaynak eklentileri **ayrı uygulamalardır (APK)**. Bir eklenti, bir siteden (veya
 başka bir kaynaktan) kitap arar, bölüm listesini ve bölüm metnini verir. ECReader eklenti
 kodunu kendi sürecine yüklemez; eklentinin `ContentProvider`'ını çağırır ve yalnızca JSON
-(düz metin) alır. Eklenti çökerse ECReader etkilenmez; eklenti ECReader'ın dosyalarına erişemez.
+(düz metin) ve resim alır. Eklenti çökerse ECReader etkilenmez; eklenti ECReader'ın dosyalarına erişemez.
 
 ## Eklenti yazmak
 1. Yeni bir Android uygulama modülü açın, `implementation(project(":plugin-api"))` ekleyin.
@@ -30,10 +30,18 @@ küçültme temel sınıfta yapılır.
 Çevrimdışı indirme her eklentide çalışır: ECReader eksik bölümleri `download(urls, fresh)` ile ister, varsayılan
 uygulama `chapter(url)` çağırır. Kaynak toplu indirmeyi destekliyorsa bu yöntemi ezin.
 
+Resimli bölüm (manga, çizgi roman): `PluginInfo.imageChapters = true` yapıp `images(url)` yöntemini uygulayın.
+Yöntem beklemeden `ChapterImages(ready, done, total, file)` döndürür; ECReader hazır olana dek yeniden sorar, boş
+adresle işi durdurur, bölüm okunurken sonraki bölümü de aynı yolla önceden ister. Hazır bölüm `imagesDir` içinde tek bir
+zip dosyasıdır; içindeki her dosya ad sırasıyla (`0001`, `0002`…) bir sayfadır. Dosyayı ECReader
+`content://<authority>/images/<ad>` adresinden okur: adres denetimi ve salt okunur açma temel sınıftadır. Metin olan
+bölümde `null` döndürün. Bu eklentilerde çevrimdışı indirme henüz yoktur.
+
 Filtre: `PluginInfo.filters` doluysa arama ekranında filtre düğmesi çıkar; seçilenler
 `search(query, page, filters)` yöntemine gelir, seçimi ECReader hatırlar. Bu alanların hepsi isteğe bağlıdır.
 
-Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni sunar).
+Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni ve
+telefonda çizilen bir resimli bölüm sunar).
 
 ## Sınırlar
 - Yöntemler binder iş parçacığında çağrılır; uzun süren ağ istekleri serbesttir.

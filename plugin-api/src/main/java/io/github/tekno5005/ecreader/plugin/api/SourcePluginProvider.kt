@@ -12,8 +12,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileNotFoundException
 import java.util.zip.GZIPOutputStream
 
 /**
@@ -66,6 +69,25 @@ abstract class SourcePluginProvider : ContentProvider() {
     /** [NovelItem.coverUrl] resminin baytları (JPEG, PNG, WebP…); yoksa null. Küçültme burada yapılır. */
     open fun cover(url: String): ByteArray? = null
 
+    /**
+     * Resimli bölüm ([PluginInfo.imageChapters]). Beklemeden döner: hazır değilse hazırlamayı başlatır ve o anki
+     * durumu verir; ECReader hazır olana dek yeniden sorar. Hazır bölüm [imagesDir] içinde bir zip dosyasıdır.
+     * Boş [url] hazırlamayı durdurur. null: bu bölüm metindir, [chapter] ile alınır.
+     */
+    open fun images(url: String): ChapterImages? = null
+
+    /** Hazır bölümlerin klasörü; [openFile] yalnızca buradaki dosyaları açar. */
+    protected val imagesDir: File get() = File(requireNotNull(context).cacheDir, PluginContract.PATH_IMAGES)
+
+    final override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (callingPackage != PluginContract.ECREADER_PACKAGE) throw SecurityException("Bu eklentiyi yalnızca ECReader kullanabilir.")
+        if (mode != "r") throw SecurityException("Dosyalar yalnızca okunabilir.")
+        val path = uri.pathSegments
+        val name = path.getOrNull(1)
+        if (path.size != 2 || path[0] != PluginContract.PATH_IMAGES || name == null) throw FileNotFoundException("Geçersiz adres")
+        return ParcelFileDescriptor.open(ImageFiles.resolve(imagesDir, name), ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
     final override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val result = Bundle()
         try {
@@ -89,6 +111,7 @@ abstract class SourcePluginProvider : ContentProvider() {
                     val content = chapter(requireNotNull(arg) { "url eksik" })
                     PluginJson.chapter(trim(content))
                 }
+                PluginContract.METHOD_IMAGES -> PluginJson.images(images(arg.orEmpty()))
                 PluginContract.METHOD_DETAILS ->
                     PluginJson.summaries(details(PluginJson.urls(JSONArray(requireNotNull(arg) { "url eksik" }))))
                 PluginContract.METHOD_DOWNLOAD -> PluginJson.downloads(
