@@ -342,6 +342,8 @@ private fun FontPicker(selected: ReadingFont, onSelect: (ReadingFont) -> Unit) {
 private fun PercentStepper(value: Double, min: Double, max: Double, step: Double, onChange: (Double) -> Unit) {
     fun emit(v: Double) = onChange((Math.round(v.coerceIn(min, max) * 100) / 100.0))
     var text by remember(value) { mutableStateOf((value * 100).roundToInt().toString()) }
+    // Yalnızca gerçekten düzenlendiyse kaydet: panel açılırken de "odak yok" olayı gelir.
+    var wasFocused by remember { mutableStateOf(false) }
     fun commit() {
         val percent = text.filter { it.isDigit() }.toIntOrNull()
         if (percent == null) text = (value * 100).roundToInt().toString() else emit(percent / 100.0)
@@ -358,7 +360,10 @@ private fun PercentStepper(value: Double, min: Double, max: Double, step: Double
             textStyle = TextStyle(textAlign = TextAlign.End),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
-            modifier = Modifier.width(92.dp).onFocusChanged { if (!it.isFocused) commit() },
+            modifier = Modifier.width(92.dp).onFocusChanged {
+                if (wasFocused && !it.isFocused) commit()
+                wasFocused = it.isFocused
+            },
         )
         FilledTonalIconButton(onClick = { emit(value + step) }, enabled = value < max) {
             Icon(Icons.Filled.Add, contentDescription = "Artır")

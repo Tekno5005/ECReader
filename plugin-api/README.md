@@ -21,3 +21,8 @@ kodunu kendi sürecine yüklemez; eklentinin `ContentProvider`'ını çağırır
 - Yöntemler binder iş parçacığında çağrılır; uzun süren ağ istekleri serbesttir.
 - Bölüm metni en fazla `PluginContract.MAX_CHAPTER_CHARS` karakter (binder ~1 MB sınırı).
 - İçerik düz metin paragraflardır; HTML gösterilmez.
+
+## Lisans
+Bu modül (`plugin-api`) **Apache-2.0** ile lisanslanmıştır ([LICENSE](LICENSE)); eklentinizi
+istediğiniz lisansla, kapalı kaynak olarak da dağıtabilirsiniz. ECReader uygulaması ve
+`sample-plugin` GPL-3.0-or-later'dır.

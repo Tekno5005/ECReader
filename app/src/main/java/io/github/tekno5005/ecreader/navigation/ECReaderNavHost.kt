@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,6 +22,7 @@ import io.github.tekno5005.ecreader.plugins.PluginChapterScreen
 import io.github.tekno5005.ecreader.plugins.PluginsScreen
 import io.github.tekno5005.ecreader.plugins.SourceScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
+import kotlinx.coroutines.flow.first
 
 object Routes {
     const val LIBRARY = "library"
@@ -40,6 +42,12 @@ object Routes {
 @Composable
 fun ECReaderNavHost(container: AppContainer) {
     val nav = rememberNavController()
+    // Açılışta son kitap: Activity her oluşturulduğunda bir kez; geri tuşu kütüphaneye döner.
+    LaunchedEffect(Unit) {
+        if (!container.settings.autoOpenLast.first()) return@LaunchedEffect
+        val last = container.library.lastOpenedBookId() ?: return@LaunchedEffect
+        if (nav.currentDestination?.route == Routes.LIBRARY) nav.navigate(Routes.reader(last))
+    }
     NavHost(navController = nav, startDestination = Routes.LIBRARY) {
         composable(Routes.LIBRARY) {
             LibraryScreen(

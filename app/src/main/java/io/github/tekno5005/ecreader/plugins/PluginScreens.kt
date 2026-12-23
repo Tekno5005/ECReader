@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.plugins
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -34,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -62,7 +65,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,9 +79,14 @@ import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.plugin.api.NovelItem
+import io.github.tekno5005.ecreader.reader.ReaderKind
+import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
+import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.WordSheet
 import io.github.tekno5005.ecreader.settings.ReadingFont
+import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.NightBackground
@@ -358,7 +368,7 @@ fun PluginChapterScreen(
         }
     }
 
-    val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = io.github.tekno5005.ecreader.settings.ReadingStyle())
+    val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
     val fontSize = style.fontSize
     val assets = LocalContext.current.assets
     val family = remember(assets, style.font) {
@@ -376,6 +386,16 @@ fun PluginChapterScreen(
     val count = novel?.chapters?.size ?: 0
     val listState = rememberLazyListState()
     LaunchedEffect(index) { listState.scrollToItem(0) }
+    val scope = rememberCoroutineScope()
+    val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
+    VolumeKeyPaging(enabled = volumeKeys) { forward ->
+        val step = listState.layoutInfo.viewportSize.height * 0.9f
+        scope.launch { listState.animateScrollBy(if (forward) step else -step) }
+    }
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) {
+        ReaderSettingsSheet(settings = settings, kind = ReaderKind.PLUGIN, onDismiss = { showSettings = false })
+    }
 
     Scaffold(
         topBar = {
@@ -383,6 +403,9 @@ fun PluginChapterScreen(
                 title = { Text(content?.title ?: novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Filled.FormatSize, contentDescription = "Görünüm ayarları")
+                    }
                     IconButton(enabled = index > 0, onClick = { onNavigate(index - 1) }) {
                         Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Önceki bölüm")
                     }
@@ -400,7 +423,7 @@ fun PluginChapterScreen(
                 c == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 else -> LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    contentPadding = PaddingValues(horizontal = if (style.margins) 20.dp else 6.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -413,6 +436,14 @@ fun PluginChapterScreen(
                             fontSize = (18 * fontSize).sp,
                             lineHeight = (18 * fontSize * (style.lineHeight ?: 1.5)).sp,
                             fontFamily = family,
+                            fontWeight = FontWeight((400 * style.fontWeight).toInt().coerceIn(100, 900)),
+                            textAlign = when (style.align) {
+                                TextAlignment.ORIGINAL, TextAlignment.LEFT -> TextAlign.Start
+                                TextAlignment.JUSTIFY -> TextAlign.Justify
+                                TextAlignment.CENTER -> TextAlign.Center
+                                TextAlignment.RIGHT -> TextAlign.End
+                            },
+                            style = LocalTextStyle.current.copy(hyphens = if (style.hyphens) Hyphens.Auto else Hyphens.None),
                             onTextLayout = { layout = it },
                             modifier = Modifier.pointerInputLongPress(paragraph) { pos ->
                                 val l = layout ?: return@pointerInputLongPress

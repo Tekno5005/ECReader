@@ -53,6 +53,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                 bookId = bookId,
                 settings = container.settings,
                 words = container.words,
+                annotations = container.annotations,
                 onBack = onBack,
             )
             BookFormat.EPUB -> EpubReaderScreen(

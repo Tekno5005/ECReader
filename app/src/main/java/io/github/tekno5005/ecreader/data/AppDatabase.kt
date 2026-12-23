@@ -10,15 +10,17 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class, AnnotationEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
         AutoMigration(from = 1, to = 2),
-        // v3: vocabulary (kelime defteri) ve annotations (yer imleri, notlar) tabloları eklendi.
+        // v3: vocabulary (kelime defteri) tablosu eklendi.
         AutoMigration(from = 2, to = 3),
     ],
 )
@@ -28,7 +30,31 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun annotationDao(): AnnotationDao
 
     companion object {
+        /**
+         * v4: kelimelere eşitleme sütunları (uid, updatedAt, deleted) ve annotations tablosu.
+         * Var olan her kelimeye benzersiz uid üretmek gerektiğinden AutoMigration kullanılamaz.
+         */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `vocabulary` ADD COLUMN `uid` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `vocabulary` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `vocabulary` ADD COLUMN `deleted` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `vocabulary` SET `uid` = lower(hex(randomblob(16))), `updatedAt` = `createdAt`")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vocabulary_uid` ON `vocabulary` (`uid`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `annotations` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`uid` TEXT NOT NULL, `bookKey` TEXT NOT NULL, `kind` INTEGER NOT NULL, " +
+                        "`locator` TEXT NOT NULL, `progress` REAL NOT NULL, `label` TEXT, `quote` TEXT, `note` TEXT, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deleted` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_annotations_bookKey` ON `annotations` (`bookKey`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_annotations_uid` ON `annotations` (`uid`)")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "ecreader.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "ecreader.db")
+                .addMigrations(MIGRATION_3_4)
+                .build()
     }
 }

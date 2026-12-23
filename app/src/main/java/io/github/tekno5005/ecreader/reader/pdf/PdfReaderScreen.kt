@@ -13,9 +13,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -35,10 +37,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -50,12 +57,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -67,10 +77,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -80,27 +91,34 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.data.AnnotationEntity
+import io.github.tekno5005.ecreader.data.AnnotationKind
+import io.github.tekno5005.ecreader.data.AnnotationRepository
+import io.github.tekno5005.ecreader.reader.AnnotationsSheet
+import io.github.tekno5005.ecreader.reader.NoteDialog
 import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
+import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.WordSheet
 import io.github.tekno5005.ecreader.reader.pageColorFilter
 import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.SettingsRepository
-import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
+import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
-import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 private const val MAX_ZOOM = 4f
 private val PageGap = 6.dp
@@ -111,6 +129,7 @@ fun PdfReaderScreen(
     bookId: Long,
     settings: SettingsRepository,
     words: WordService,
+    annotations: AnnotationRepository,
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -126,12 +145,19 @@ fun PdfReaderScreen(
                 Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
                 TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
             }
-            is PdfUiState.Ready -> PdfPages(s, vm, bookId, settings, words, onBack)
+            is PdfUiState.Ready -> PdfPages(s, vm, bookId, settings, words, annotations, onBack)
         }
     }
 }
 
-@OptIn(FlowPreview::class)
+/** Okuyucunun ortak konumu; dikey ve yatay görünüm bunu günceller ve kendi hareketlerini kaydeder. */
+private class PdfNavigator(page: Int, fraction: Float) {
+    var page by mutableIntStateOf(page)
+    var fraction by mutableFloatStateOf(fraction)
+    var jump: (page: Int, fraction: Float) -> Unit = { _, _ -> }
+    var turn: (forward: Boolean) -> Unit = {}
+}
+
 @Composable
 private fun PdfPages(
     ready: PdfUiState.Ready,
@@ -139,23 +165,176 @@ private fun PdfPages(
     bookId: Long,
     settings: SettingsRepository,
     words: WordService,
+    annotations: AnnotationRepository,
     onBack: () -> Unit,
 ) {
     val doc = ready.document
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    // Ayar okunmadan çizilmez; yoksa önce yanlış görünüm açılır.
+    val pageTurn = settings.pdfPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
+    val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
+    val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val nav = remember(doc) { PdfNavigator(ready.initialPage, ready.initialFraction) }
+    var chromeVisible by rememberSaveable { mutableStateOf(true) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showMarks by remember { mutableStateOf(false) }
+    var newNotePage by remember { mutableStateOf<Int?>(null) }
+    var editNote by remember { mutableStateOf<AnnotationEntity?>(null) }
+    var wordContext by remember { mutableStateOf<WordContext?>(null) }
+    SystemBarsVisibility(chromeVisible)
+    VolumeKeyPaging(enabled = volumeKeys) { forward ->
+        chromeVisible = false
+        nav.turn(forward)
+    }
+
+    fun lookUpWord(page: Int, fx: Float, fy: Float) {
+        if (fx !in 0f..1f || fy !in 0f..1f) return
+        if (!PdfText.supported) {
+            Toast.makeText(context, "PDF'te kelime seçmek için Android 15 gerekiyor.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            val hit = doc.wordAt(page, fx, fy)
+            if (hit == null) {
+                Toast.makeText(context, "Burada seçilebilir metin yok.", Toast.LENGTH_SHORT).show()
+            } else {
+                wordContext = WordContext(hit.word, hit.sentence, "Sayfa ${page + 1}")
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (pageTurn == PageTurn.VERTICAL) {
+            VerticalPages(
+                doc = doc,
+                nav = nav,
+                onSave = vm::savePosition,
+                onTap = { chromeVisible = !chromeVisible },
+                onScrollStart = { chromeVisible = false },
+                onWord = ::lookUpWord,
+            )
+        } else {
+            PagedPages(
+                doc = doc,
+                nav = nav,
+                twoPages = twoPages,
+                onSave = vm::savePosition,
+                onTap = { chromeVisible = !chromeVisible },
+                onScrollStart = { chromeVisible = false },
+                onWord = ::lookUpWord,
+            )
+        }
+
+        val bookmarksHere = marks.filter { it.kind == AnnotationKind.BOOKMARK && pageOf(it.locator) == nav.page }
+        ReaderChrome(
+            visible = chromeVisible,
+            title = ready.title,
+            currentPage = nav.page,
+            pageCount = doc.pageCount,
+            bookmarked = bookmarksHere.isNotEmpty(),
+            onBack = onBack,
+            onSettings = { showSettings = true },
+            onMarks = { showMarks = true },
+            onToggleBookmark = {
+                val page = nav.page
+                scope.launch {
+                    if (bookmarksHere.isNotEmpty()) {
+                        bookmarksHere.forEach { annotations.delete(it) }
+                    } else {
+                        annotations.add(
+                            bookId, AnnotationKind.BOOKMARK, "pdf:$page:0.0", page.toFloat() / doc.pageCount,
+                            label = "Sayfa ${page + 1}",
+                        )
+                    }
+                }
+            },
+            onAddNote = { newNotePage = nav.page },
+            onJump = { page -> nav.jump(page, 0f) },
+        )
+    }
+
+    if (showSettings) {
+        ReaderSettingsSheet(settings = settings, kind = ReaderKind.PDF, onDismiss = { showSettings = false })
+    }
+    if (showMarks) {
+        AnnotationsSheet(
+            items = marks,
+            onOpen = { a ->
+                showMarks = false
+                pageOf(a.locator)?.let { nav.jump(it.coerceIn(0, doc.pageCount - 1), 0f) }
+            },
+            onDelete = { a -> scope.launch { annotations.delete(a) } },
+            onEditNote = { a -> editNote = a },
+            onDismiss = { showMarks = false },
+        )
+    }
+    newNotePage?.let { page ->
+        NoteDialog(
+            quote = null,
+            initial = "",
+            onSave = { note ->
+                scope.launch {
+                    annotations.add(
+                        bookId, AnnotationKind.NOTE, "pdf:$page:0.0", page.toFloat() / doc.pageCount,
+                        label = "Sayfa ${page + 1}", note = note,
+                    )
+                }
+                newNotePage = null
+            },
+            onDismiss = { newNotePage = null },
+        )
+    }
+    editNote?.let { a ->
+        NoteDialog(
+            quote = a.quote,
+            initial = a.note.orEmpty(),
+            onSave = { note ->
+                scope.launch { annotations.editNote(a, note) }
+                editNote = null
+            },
+            onDismiss = { editNote = null },
+        )
+    }
+    wordContext?.let { ctx ->
+        WordSheet(
+            context = ctx,
+            words = words,
+            bookId = bookId,
+            bookTitle = ready.title,
+            onDismiss = { wordContext = null },
+        )
+    }
+}
+
+/** "pdf:sayfa:oran" konumundan sayfa numarası. */
+private fun pageOf(locator: String): Int? =
+    locator.split(':').takeIf { it.size == 3 && it[0] == "pdf" }?.get(1)?.toIntOrNull()
+
+/** Kesintisiz dikey kaydırma. */
+@OptIn(FlowPreview::class)
+@Composable
+private fun VerticalPages(
+    doc: PdfDocument,
+    nav: PdfNavigator,
+    onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
+    onTap: () -> Unit,
+    onScrollStart: () -> Unit,
+    onWord: (page: Int, fx: Float, fy: Float) -> Unit,
+) {
     val pageTheme = LocalPageTheme.current
     val filter = pageColorFilter(pageTheme)
     val placeholder = pagePlaceholder(pageTheme)
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val aspects by doc.aspects.collectAsStateWithLifecycle()
-
-    var chromeVisible by rememberSaveable { mutableStateOf(true) }
-    var showSettings by remember { mutableStateOf(false) }
-    var wordContext by remember { mutableStateOf<WordContext?>(null) }
-    val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-    SystemBarsVisibility(chromeVisible)
+    // Jest bloğu uzun ömürlüdür; geri çağrıların güncel hâli kullanılsın.
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnScrollStart by rememberUpdatedState(onScrollStart)
 
     // Kalıcı yakınlaştırma: sayfalar gerçekten bu genişlikte yerleşir ve render edilir.
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
@@ -165,14 +344,16 @@ private fun PdfPages(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportWidthPx = constraints.maxWidth
+        val viewportHeightPx = constraints.maxHeight
         val pageWidthPx = (viewportWidthPx * zoom).roundToInt()
         val pageWidthDp = with(density) { pageWidthPx.toDp() }
 
-        val listState = rememberLazyListState(
-            initialFirstVisibleItemIndex = ready.initialPage,
-            initialFirstVisibleItemScrollOffset =
-                (ready.initialFraction * viewportWidthPx / aspects[ready.initialPage]).roundToInt(),
-        )
+        val listState = remember(doc) {
+            LazyListState(
+                firstVisibleItemIndex = nav.page,
+                firstVisibleItemScrollOffset = (nav.fraction * viewportWidthPx / aspects[nav.page]).roundToInt(),
+            )
+        }
         val hScroll = rememberScrollState()
 
         fun commitZoom(target: Float, focus: Offset) {
@@ -199,20 +380,7 @@ private fun PdfPages(
                 .firstOrNull { at.y >= it.offset && at.y < it.offset + it.size } ?: return
             val fx = (at.x + hScroll.value) / pageWidthPx
             val fy = (at.y - item.offset) / item.size.toFloat()
-            if (fx !in 0f..1f) return
-            if (!PdfText.supported) {
-                Toast.makeText(context, "PDF'te kelime seçmek için Android 15 gerekiyor.", Toast.LENGTH_SHORT).show()
-                return
-            }
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            scope.launch {
-                val hit = doc.wordAt(item.index, fx, fy)
-                if (hit == null) {
-                    Toast.makeText(context, "Burada seçilebilir metin yok.", Toast.LENGTH_SHORT).show()
-                } else {
-                    wordContext = WordContext(hit.word, hit.sentence, "Sayfa ${item.index + 1}")
-                }
-            }
+            onWord(item.index, fx, fy)
         }
 
         // --- Konum kaydı ---
@@ -229,20 +397,38 @@ private fun PdfPages(
         }
 
         LaunchedEffect(listState) {
+            snapshotFlow { currentPosition() }.collect { pos ->
+                if (pos != null) {
+                    nav.page = pos.first
+                    nav.fraction = pos.second
+                }
+            }
+        }
+        SideEffect {
+            nav.jump = { page, fraction ->
+                scope.launch { listState.scrollToItem(page, (fraction * pageWidthPx / aspects[page]).roundToInt()) }
+            }
+            nav.turn = { forward ->
+                // Ekranın onda biri örtüşür; okunan satır kaybolmasın.
+                val step = viewportHeightPx * 0.9f
+                scope.launch { listState.animateScrollBy(if (forward) step else -step) }
+            }
+        }
+        LaunchedEffect(listState) {
             snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
                 .distinctUntilChanged()
                 .debounce(800)
-                .collect { currentPosition()?.let { (p, f, pr) -> vm.savePosition(p, f, pr) } }
+                .collect { currentPosition()?.let { (p, f, pr) -> onSave(p, f, pr) } }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-            currentPosition()?.let { (p, f, pr) -> vm.savePosition(p, f, pr) }
+            currentPosition()?.let { (p, f, pr) -> onSave(p, f, pr) }
         }
 
         // Kaydırmaya başlayınca menüleri gizle.
         LaunchedEffect(listState) {
             snapshotFlow { listState.isScrollInProgress }
                 .filter { it }
-                .collect { chromeVisible = false }
+                .collect { currentOnScrollStart() }
         }
 
         // Görünen sayfaların ±2 komşusunu önceden render et.
@@ -288,7 +474,7 @@ private fun PdfPages(
                 // Genişlik değişince (yakınlaştırma, katlama) yeniden kurulur; uzun basma hesabı güncel kalsın.
                 .pointerInput(pageWidthPx) {
                     detectTapGestures(
-                        onTap = { chromeVisible = !chromeVisible },
+                        onTap = { currentOnTap() },
                         onLongPress = { at -> lookUpWordAt(at) },
                         onDoubleTap = { at -> commitZoom(if (zoom > 1.2f) 1f else 2f, at) },
                     )
@@ -323,27 +509,206 @@ private fun PdfPages(
             }
         }
 
-        ReaderChrome(
-            visible = chromeVisible,
-            title = ready.title,
-            listState = listState,
-            pageCount = doc.pageCount,
-            onBack = onBack,
-            onSettings = { showSettings = true },
-            onJump = { page -> scope.launch { listState.scrollToItem(page) } },
-        )
+    }
+}
 
-        if (showSettings) {
-            ReaderSettingsSheet(settings = settings, kind = ReaderKind.PDF, onDismiss = { showSettings = false })
-        }
-        wordContext?.let { ctx ->
-            WordSheet(
-                context = ctx,
-                words = words,
-                bookId = bookId,
-                bookTitle = ready.title,
-                onDismiss = { wordContext = null },
-            )
+/**
+ * Yatay, sayfa sayfa görünüm. Ekran yataysa ve [twoPages] açıksa iki sayfa yan yana.
+ * Kenara dokunma sayfa çevirir; yakınlaştırılmışken tek parmak sayfayı kaydırır.
+ */
+@Composable
+private fun PagedPages(
+    doc: PdfDocument,
+    nav: PdfNavigator,
+    twoPages: Boolean,
+    onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
+    onTap: () -> Unit,
+    onScrollStart: () -> Unit,
+    onWord: (page: Int, fx: Float, fy: Float) -> Unit,
+) {
+    val pageTheme = LocalPageTheme.current
+    val filter = pageColorFilter(pageTheme)
+    val placeholder = pagePlaceholder(pageTheme)
+    val density = LocalDensity.current
+    val aspects by doc.aspects.collectAsStateWithLifecycle()
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnScrollStart by rememberUpdatedState(onScrollStart)
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val per = if (twoPages && w > h) 2 else 1
+        val spreads = (doc.pageCount + per - 1) / per
+
+        // Bir sayfanın yakınlaştırılmamış genişliği: hem ekrana hem yüksekliğe sığar.
+        fun pageWidth(index: Int): Float = min(w.toFloat() / per, h * aspects[index])
+
+        // Ekran döndürülünce (per değişince) aynı sayfadan yeniden kurulur.
+        key(per) {
+            val scope = rememberCoroutineScope()
+            val pager = rememberPagerState(initialPage = nav.page / per) { spreads }
+            var zoom by remember { mutableFloatStateOf(1f) }
+            var pan by remember { mutableStateOf(Offset.Zero) }
+            // Parmaklar kalkınca bu ölçekte yeniden render edilir (keskin görüntü).
+            var renderZoom by remember { mutableFloatStateOf(1f) }
+
+            fun clampPan(p: Offset, z: Float): Offset {
+                val maxX = w * (z - 1f) / 2f
+                val maxY = h * (z - 1f) / 2f
+                return Offset(p.x.coerceIn(-maxX, maxX), p.y.coerceIn(-maxY, maxY))
+            }
+
+            /** [focus] altındaki nokta yerinde kalacak şekilde yakınlaştırır. */
+            fun zoomTo(target: Float, focus: Offset) {
+                val z = target.coerceIn(1f, MAX_ZOOM)
+                val c = Offset(w / 2f, h / 2f)
+                pan = clampPan((focus - c) - (focus - c - pan) * (z / zoom), z)
+                zoom = z
+            }
+
+            fun turn(forward: Boolean) {
+                val target = (pager.targetPage + if (forward) 1 else -1).coerceIn(0, spreads - 1)
+                scope.launch { pager.animateScrollToPage(target) }
+            }
+
+            fun save() {
+                val spread = pager.settledPage
+                val page = spread * per
+                onSave(page, 0f, if (spread == spreads - 1) 1f else page.toFloat() / doc.pageCount)
+            }
+
+            fun lookUp(at: Offset) {
+                val c = Offset(w / 2f, h / 2f)
+                val p = (at - c - pan) / zoom + c
+                val first = pager.currentPage * per
+                val pages = (first until min(first + per, doc.pageCount)).toList()
+                var x = (w - pages.sumOf { pageWidth(it).toDouble() }.toFloat()) / 2f
+                for (i in pages) {
+                    val pw = pageWidth(i)
+                    val ph = pw / aspects[i]
+                    if (p.x >= x && p.x < x + pw) {
+                        onWord(i, (p.x - x) / pw, (p.y - (h - ph) / 2f) / ph)
+                        return
+                    }
+                    x += pw
+                }
+            }
+
+            SideEffect {
+                nav.jump = { page, _ -> scope.launch { pager.scrollToPage(page / per) } }
+                nav.turn = ::turn
+            }
+            LaunchedEffect(pager) {
+                snapshotFlow { pager.currentPage }.collect { spread ->
+                    // Çift sayfada tek numaralı sayfadan başlanmışsa konumu bozma.
+                    if (nav.page / per != spread) nav.page = spread * per
+                    nav.fraction = 0f
+                    zoom = 1f
+                    renderZoom = 1f
+                    pan = Offset.Zero
+                }
+            }
+            LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { save() } }
+            LaunchedEffect(pager) {
+                snapshotFlow { pager.isScrollInProgress }.filter { it }.collect { currentOnScrollStart() }
+            }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { save() }
+
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(w, h) {
+                        // Initial geçişinde tüketilir ki sayfa çevirici yakınlaştırmaya karışmasın.
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            var pinched = false
+                            var panning = false
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.size >= 2) {
+                                    pinched = true
+                                    zoomTo(zoom * event.calculateZoom(), event.calculateCentroid(useCurrent = true))
+                                    pan = clampPan(pan + event.calculatePan(), zoom)
+                                    event.changes.forEach { it.consume() }
+                                } else if (pressed.size == 1 && (zoom > 1f || pinched)) {
+                                    val change = pressed.first()
+                                    if (!panning && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        panning = true
+                                    }
+                                    if (panning || pinched) {
+                                        pan = clampPan(pan + change.positionChange(), zoom)
+                                        change.consume()
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
+                            if (pinched) {
+                                if (zoom < 1.05f) zoomTo(1f, Offset(w / 2f, h / 2f))
+                                renderZoom = zoom
+                            }
+                        }
+                    }
+                    .pointerInput(w, h) {
+                        // -1: önceki, 1: sonraki, 0: orta
+                        fun edge(at: Offset) = when {
+                            zoom > 1f -> 0
+                            at.x < w * 0.25f -> -1
+                            at.x > w * 0.75f -> 1
+                            else -> 0
+                        }
+                        detectTapGestures(
+                            onTap = { at -> edge(at).let { if (it == 0) currentOnTap() else turn(it > 0) } },
+                            onLongPress = { at -> lookUp(at) },
+                            onDoubleTap = { at ->
+                                val e = edge(at)
+                                if (e != 0) {
+                                    // Kenara hızlı iki dokunuş yakınlaştırma değil, iki sayfa çevirmedir.
+                                    val target = (pager.targetPage + 2 * e).coerceIn(0, spreads - 1)
+                                    scope.launch { pager.animateScrollToPage(target) }
+                                } else {
+                                    zoomTo(if (zoom > 1.2f) 1f else 2f, at)
+                                    renderZoom = zoom
+                                }
+                            },
+                        )
+                    },
+            ) {
+                HorizontalPager(
+                    state = pager,
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = zoom <= 1f,
+                    modifier = Modifier.fillMaxSize(),
+                ) { spread ->
+                    val current = spread == pager.currentPage
+                    Row(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            if (current) {
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = pan.x
+                                translationY = pan.y
+                            }
+                        },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val first = spread * per
+                        for (i in first until min(first + per, doc.pageCount)) {
+                            val pw = pageWidth(i)
+                            Box(Modifier.width(with(density) { pw.toDp() })) {
+                                PdfPage(
+                                    doc = doc,
+                                    index = i,
+                                    widthPx = (pw * if (current) renderZoom else 1f).roundToInt(),
+                                    aspect = aspects[i],
+                                    placeholder = placeholder,
+                                    filter = filter,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -384,13 +749,16 @@ private fun PdfPage(
 private fun ReaderChrome(
     visible: Boolean,
     title: String,
-    listState: LazyListState,
+    currentPage: Int,
     pageCount: Int,
+    bookmarked: Boolean,
     onBack: () -> Unit,
     onSettings: () -> Unit,
+    onMarks: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onAddNote: () -> Unit,
     onJump: (Int) -> Unit,
 ) {
-    val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
     var dragging by remember { mutableStateOf<Float?>(null) }
 
     Box(Modifier.fillMaxSize()) {
@@ -415,8 +783,20 @@ private fun ReaderChrome(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    IconButton(onClick = onToggleBookmark) {
+                        Icon(
+                            if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                            contentDescription = if (bookmarked) "Yer imini kaldır" else "Yer imi ekle",
+                        )
+                    }
+                    IconButton(onClick = onAddNote) {
+                        Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Not ekle")
+                    }
+                    IconButton(onClick = onMarks) {
+                        Icon(Icons.Filled.CollectionsBookmark, contentDescription = "Yer imleri ve notlar")
+                    }
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Filled.Palette, contentDescription = "Tema")
+                        Icon(Icons.Filled.Palette, contentDescription = "Görünüm ayarları")
                     }
                 }
             }

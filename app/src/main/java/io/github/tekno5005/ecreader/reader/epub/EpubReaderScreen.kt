@@ -188,9 +188,10 @@ private fun EpubContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pageTheme = LocalPageTheme.current
-    val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
-    val pageTurn by settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = PageTurn.HORIZONTAL)
-    val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
+    // Ayarlar okunmadan kitap açılmaz; yoksa varsayılanlarla açılıp hemen yeniden sayfalanır.
+    val style = settings.readingStyle.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val pageTurn = settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val twoPages = settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
 
