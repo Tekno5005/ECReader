@@ -123,14 +123,17 @@ class LncrawlSource(
         return poll(search)
     }
 
-    private fun shelfItem(b: Book) = NovelItem(
-        url = b.url,
-        title = b.title,
-        author = b.author,
-        note = listOfNotNull(Links.host(b.url), "${b.chapters} bölüm", "daha önce açıldı").joinToString(" · "),
-        coverUrl = infos.info(b.url)?.coverUrl,
-        description = infos.info(b.url)?.description,
-    )
+    private fun shelfItem(b: Book): NovelItem {
+        val info = infos.info(b.url)
+        return NovelItem(
+            url = b.url,
+            title = b.title,
+            author = b.author,
+            note = listOfNotNull(Links.host(b.url), "${b.chapters} bölüm", "daha önce açıldı").joinToString(" · "),
+            coverUrl = info?.coverUrl,
+            description = info?.description,
+        )
+    }
 
     private fun startSearch(query: String, page: Int, filters: Set<String>): Search {
         // Sunucu, temel hesaplarda aynı anda tek aramaya izin verir.
@@ -344,16 +347,11 @@ class LncrawlSource(
 
     private fun pollLookups() {
         for ((url, lookup) in lookups) {
-            val job = try {
-                client.get("/job/${lookup.jobId}")
-            } catch (e: LncrawlException) {
-                if (e.code != 404) throw e
-                null
-            }
+            val job = ifFound { client.get("/job/${lookup.jobId}") }
             when {
                 job == null -> failed += url
                 job.optBoolean("is_done") || job.optInt("done") > 0 -> {
-                    val id = job.optJSONObject("extra")?.text("novel_id")
+                    val id = novelId(job)
                     if (id == null || failure(job) != null) failed += url else remember(url, client.get("/novel/$id"))
                 }
                 now() - lookup.startedAt > LOOKUP_TIMEOUT -> {
@@ -375,7 +373,7 @@ class LncrawlSource(
         if (lookups.size >= MAX_LOOKUPS) return false
         try {
             val created = createNovelJob(url)
-            val known = created.optJSONObject("extra")?.text("novel_id")?.let(::ready)
+            val known = novelId(created)?.let(::ready)
             if (known != null) {
                 cancel(created.getString("id"))
                 remember(url, known)
@@ -410,6 +408,8 @@ class LncrawlSource(
     private fun createNovelJob(link: String): JSONObject =
         client.post("/job/create/fetch-novels", JSONObject().put("urls", JSONArray().put(link)).put("full", false))
 
+    private fun novelId(job: JSONObject): String? = job.optJSONObject("extra")?.text("novel_id")
+
     fun novel(url: String, refresh: Boolean): NovelDetails {
         val link = Links.novel(url)
         // Açılan kitabın bilgisi zaten alınıyorsa o iş sürer; diğerleri sırayı tutmasın.
@@ -422,37 +422,25 @@ class LncrawlSource(
         val created = running?.let { client.get("/job/${it.jobId}") } ?: createNovelJob(link)
         if (!refresh) {
             // Kitap sunucuda zaten varsa kimliği iş oluşturulurken gelir; yeniden taranması beklenmez.
-            created.optJSONObject("extra")?.text("novel_id")?.let(::ready)?.let { novel ->
+            novelId(created)?.let(::ready)?.let { novel ->
                 cancel(created.getString("id"))
                 return details(novel)
             }
         }
         val job = await(created, NOVEL_TIMEOUT, "Kitap bilgileri hâlâ alınıyor. Biraz sonra yeniden deneyin.")
         failure(job)?.let { throw LncrawlException("Kitap alınamadı: $it") }
-        val id = job.optJSONObject("extra")?.text("novel_id") ?: throw LncrawlException("Kitap alınamadı.")
+        val id = novelId(job) ?: throw LncrawlException("Kitap alınamadı.")
         return details(client.get("/novel/$id"))
     }
 
     /** Bölüm listesi hazır kitap; sunucudan silinmiş veya hiç taranmamışsa null. */
-    private fun ready(id: String): JSONObject? = try {
-        client.get("/novel/$id").takeIf { it.optInt("chapter_count") > 0 }
-    } catch (e: LncrawlException) {
-        if (e.code != 404) throw e
-        null
-    }
+    private fun ready(id: String): JSONObject? = ifFound { client.get("/novel/$id") }?.takeIf { it.optInt("chapter_count") > 0 }
 
     private fun details(novel: JSONObject): NovelDetails {
         val id = novel.getString("id")
         fun page(offset: Int) = client.get("/novel/$id/chapters?limit=$CHAPTER_PAGE&offset=$offset")
         val first = page(0)
-        val rest = (CHAPTER_PAGE until first.optInt("total") step CHAPTER_PAGE)
-            .map { offset -> pool.submit(Callable { page(offset) }) }
-        val pages = try {
-            listOf(first) + rest.map { it.get() }
-        } catch (e: ExecutionException) {
-            rest.forEach { it.cancel(false) }
-            throw e.cause ?: e
-        }
+        val pages = listOf(first) + together(CHAPTER_PAGE until first.optInt("total") step CHAPTER_PAGE, ::page)
         return NovelDetails(
             url = novel.getString("url"),
             title = novel.optString("title"),
@@ -505,8 +493,11 @@ class LncrawlSource(
 
     private fun read(id: String, fetch: Boolean = true) = client.get("/chapter/$id/read?auto_fetch=$fetch")
 
+    private fun createChaptersJob(ids: List<String>): JSONObject =
+        client.post("/job/create/fetch-chapters", JSONObject().put("chapters", JSONArray(ids)))
+
     private fun retry(chapterId: String, old: JSONObject?): JSONObject = try {
-        client.post("/job/create/fetch-chapters", JSONObject().put("chapters", JSONArray().put(chapterId)))
+        createChaptersJob(listOf(chapterId))
     } catch (e: LncrawlException) {
         if (e.code != 404) throw e
         val reason = old?.let(::failure) ?: "site boş yanıt verdi"
@@ -543,12 +534,7 @@ class LncrawlSource(
         }
         val out = ArrayList<DownloadedChapter>()
         for (batch in batches.toList()) {
-            val job = try {
-                client.get("/job/${batch.jobId}")
-            } catch (e: LncrawlException) {
-                if (e.code != 404) throw e
-                null
-            }
+            val job = ifFound { client.get("/job/${batch.jobId}") }
             val done = job == null || job.optBoolean("is_done")
             if (!done && now() - batch.startedAt < BATCH_TIMEOUT) continue
             val texts = readAll(batch.urls)
@@ -571,7 +557,7 @@ class LncrawlSource(
             val missing = group.filter { it !in ready }
             if (missing.isEmpty()) continue
             val job = try {
-                client.post("/job/create/fetch-chapters", JSONObject().put("chapters", JSONArray(missing.map(::chapterId))))
+                createChaptersJob(missing.map(::chapterId))
             } catch (e: LncrawlException) {
                 if (e.code == 429) break
                 if (e.code == 404) throw LncrawlException("Sunucuda toplu bölüm indirme kapalı.", 404)
@@ -582,25 +568,31 @@ class LncrawlSource(
         out
     }
 
-    private fun stored(url: String): ChapterContent? = try {
-        content(read(chapterId(url), fetch = false))
+    /** Sunucuda metni hazır olanlar; listeden çıkmış bölümler atlanır. */
+    private fun readAll(urls: List<String>): Map<String, ChapterContent> =
+        together(urls) { url -> ifFound { read(chapterId(url), fetch = false) }?.let(::content)?.let { url to it } }
+            .filterNotNull().toMap()
+
+    // ------------------------------------------------------------ Ortak
+
+    /** Sunucuda yoksa (404) null. */
+    private inline fun <T> ifFound(request: () -> T): T? = try {
+        request()
     } catch (e: LncrawlException) {
         if (e.code != 404) throw e
-        null // bölüm sunucudaki listeden çıkmış
+        null
     }
 
-    /** Sunucuda metni hazır olanlar. */
-    private fun readAll(urls: List<String>): Map<String, ChapterContent> {
-        val tasks = urls.map { url -> url to pool.submit(Callable { stored(url) }) }
+    /** İstekleri birlikte gönderir; biri hata verirse sıradakiler bırakılır. */
+    private fun <T, R> together(items: Iterable<T>, request: (T) -> R): List<R> {
+        val tasks = items.map { pool.submit(Callable { request(it) }) }
         return try {
-            tasks.mapNotNull { (url, task) -> task.get()?.let { url to it } }.toMap()
+            tasks.map { it.get() }
         } catch (e: ExecutionException) {
-            tasks.forEach { it.second.cancel(false) }
+            tasks.forEach { it.cancel(false) }
             throw e.cause ?: e
         }
     }
-
-    // ------------------------------------------------------------ Ortak
 
     /** Asıl iş bitince döner; resim indirme gibi alt işler beklenmez. */
     private fun await(created: JSONObject, timeout: Long, late: String): JSONObject {

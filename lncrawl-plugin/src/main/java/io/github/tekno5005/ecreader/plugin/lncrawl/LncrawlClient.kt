@@ -74,7 +74,8 @@ class LncrawlClient(
     private val tokens: TokenStore,
     private val transport: Transport,
 ) {
-    fun login() {
+    /** @return yeni oturum anahtarı; saklanır da */
+    fun login(): String {
         val body = JSONObject().put("email", account.user).put("password", account.password)
         val reply = send("POST", "/auth/login", null, body.toString())
         if (reply.code == 401 || reply.code == 404 && error(reply).contains("user", ignoreCase = true)) {
@@ -85,6 +86,7 @@ class LncrawlClient(
         val token = (parse(reply) as? JSONObject)?.optString("token").orEmpty()
         if (token.isEmpty()) throw LncrawlException(UNEXPECTED)
         tokens.token = token
+        return token
     }
 
     fun get(path: String): JSONObject = call("GET", path, null)
@@ -92,12 +94,11 @@ class LncrawlClient(
     fun post(path: String, body: JSONObject? = null): JSONObject = call("POST", path, body)
 
     private fun call(method: String, path: String, body: JSONObject?): JSONObject {
-        if (tokens.token == null) login()
-        var reply = send(method, path, tokens.token, body?.toString())
+        fun attempt(token: String) = send(method, path, token, body?.toString())
+        var reply = attempt(tokens.token ?: login())
         // Süresi dolan anahtar 401 veya "Token expired" / "Invalid token" ile 403 döndürür.
         if (reply.code == 401 || reply.code == 403 && error(reply).contains("token", ignoreCase = true)) {
-            login()
-            reply = send(method, path, tokens.token, body?.toString())
+            reply = attempt(login())
         }
         // Bazı uçlar yalnızca true döndürür.
         return parse(reply) as? JSONObject ?: JSONObject()
