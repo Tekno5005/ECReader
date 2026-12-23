@@ -24,6 +24,7 @@ class SettingsActivity : Activity() {
     private lateinit var server: EditText
     private lateinit var user: EditText
     private lateinit var password: EditText
+    private lateinit var readerKey: EditText
     private lateinit var site: EditText
     private lateinit var status: TextView
     private lateinit var save: Button
@@ -55,6 +56,14 @@ class SettingsActivity : Activity() {
             null,
         ).apply {
             setAutofillHints(View.AUTOFILL_HINT_PASSWORD)
+            isSaveEnabled = false
+        }
+        readerKey = column.field(
+            if (saved?.readerKey.isNullOrEmpty()) "Gizli anahtar (sunucu istiyorsa)" else "Gizli anahtar (kayıtlı; değiştirmek için yazın)",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            null,
+        ).apply {
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSaveEnabled = false
         }
         site = column.field(
@@ -95,7 +104,10 @@ class SettingsActivity : Activity() {
                 old?.takeIf { it.server == address && it.user == name }?.password.orEmpty()
             }
             require(secret.isNotEmpty()) { "Şifreyi yazın." }
-            Account(address, name, secret, Links.site(site.text.toString()))
+            val key = Links.readerKey(readerKey.text.toString()).ifEmpty {
+                old?.takeIf { it.server == address }?.readerKey.orEmpty()
+            }
+            Account(address, name, secret, Links.site(site.text.toString()), key)
         } catch (e: IllegalArgumentException) {
             status.text = e.message
             return
@@ -107,16 +119,15 @@ class SettingsActivity : Activity() {
                 val session = object : TokenStore {
                     override var token: String? = null
                 }
-                val client = LncrawlClient(account, session, HttpsTransport())
-                client.login()
-                val books = client.get("/novels?limit=1").optInt("total")
+                LncrawlClient(account, session, HttpsTransport()).login()
                 store.save(account, session.token)
                 runOnUiThread {
                     password.setText("")
+                    readerKey.setText("")
                     server.setText(account.server)
                     clear.isEnabled = true
                 }
-                "Bağlandı ve kaydedildi. Sunucuda $books kitap var. ECReader'a dönebilirsiniz."
+                "Bağlandı ve kaydedildi. ECReader'a dönebilirsiniz."
             } catch (e: Exception) {
                 (e.message ?: "Bağlanılamadı.") + "\nBilgiler kaydedilmedi."
             }
@@ -129,7 +140,7 @@ class SettingsActivity : Activity() {
 
     private fun clear() {
         store.clear()
-        listOf(server, user, password).forEach { it.setText("") }
+        listOf(server, user, password, readerKey).forEach { it.setText("") }
         clear.isEnabled = false
         status.text = "Bilgiler silindi."
     }

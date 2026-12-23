@@ -48,6 +48,11 @@ object Links {
         return "https://${uri.host.lowercase()}$port" + uri.rawPath.orEmpty().trimEnd('/').removeSuffix("/api")
     }
 
+    /** Başlık değeri olarak gönderilebilecek anahtar. */
+    fun readerKey(text: String): String = text.trim().also { key ->
+        require(key.all { it in '!'..'~' }) { "Gizli anahtarda boşluk veya özel harf olamaz; yeniden kopyalayın." }
+    }
+
     /** "https://novelbuddy.me/" -> "novelbuddy.me" */
     fun site(text: String): String =
         text.trim().lowercase().substringAfter("://").substringBefore('/')

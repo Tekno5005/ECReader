@@ -36,7 +36,7 @@ class LncrawlSourceProvider : SourcePluginProvider() {
         val account = store.load()
             ?: throw LncrawlException("Önce sağ üstteki ayar düğmesinden sunucu adresini ve giriş bilgilerini yazın.")
         revision = saved
-        return LncrawlSource(LncrawlClient(account, store, HttpsTransport()), store).also { source = it }
+        return LncrawlSource(LncrawlClient(account, store, HttpsTransport()), store, store).also { source = it }
     }
 
     private companion object {

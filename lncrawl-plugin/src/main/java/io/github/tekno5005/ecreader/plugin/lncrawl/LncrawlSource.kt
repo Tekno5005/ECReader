@@ -12,7 +12,6 @@ import io.github.tekno5005.ecreader.plugin.api.NovelItem
 import io.github.tekno5005.ecreader.plugin.api.SearchPage
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -22,6 +21,15 @@ interface ActiveJob {
     var id: String?
 }
 
+/** Bu telefonda açılmış kitap; [id] sunucudaki kimliğidir. */
+data class Book(val url: String, val id: String, val title: String, val author: String?, val chapters: Int)
+
+interface Shelf {
+    /** En son açılan başta. */
+    fun books(): List<Book>
+    fun put(book: Book)
+}
+
 /**
  * lncrawl sunucusunu ECReader'ın kaynak yöntemlerine uyarlar. Sunucu işleri kuyruğa alır:
  * önce iş oluşturulur, sonra durumu sorulur.
@@ -29,6 +37,7 @@ interface ActiveJob {
 class LncrawlSource(
     private val client: LncrawlClient,
     private val activeJob: ActiveJob,
+    private val shelf: Shelf,
     private val sleep: (Long) -> Unit = Thread::sleep,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -39,7 +48,10 @@ class LncrawlSource(
         val jobId: String,
         val library: List<NovelItem>,
         val startedAt: Long,
-    )
+    ) {
+        var found = 0
+        var lastFoundAt = startedAt
+    }
 
     private var current: Search? = null
     private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "lncrawl").apply { isDaemon = true } }
@@ -50,7 +62,14 @@ class LncrawlSource(
     @Synchronized
     fun search(text: String, page: Int): SearchPage {
         val query = text.trim()
-        if (query.isEmpty()) return library(page)
+        if (query.isEmpty()) {
+            val books = shelf.books().map(::shelfItem)
+            return SearchPage(
+                items = books,
+                hasNextPage = false,
+                message = if (books.isEmpty()) "Ad yazıp arayın veya kitabın bağlantısını yapıştırın." else "Açtığınız kitaplar",
+            )
+        }
         if (Links.isLink(query)) {
             val link = Links.novel(query)
             return SearchPage(listOf(NovelItem(link, link, note = Links.host(link))), hasNextPage = false)
@@ -61,23 +80,11 @@ class LncrawlSource(
         return poll(search)
     }
 
-    /** Sunucuya daha önce eklenmiş kitaplar. */
-    private fun library(page: Int): SearchPage {
-        val offset = (page - 1).coerceAtLeast(0) * LIBRARY_PAGE
-        val r = client.get("/novels?limit=$LIBRARY_PAGE&offset=$offset")
-        val items = r.optJSONArray("items").objects().map(::libraryItem)
-        return SearchPage(
-            items = items,
-            hasNextPage = offset + items.size < r.optInt("total"),
-            message = if (page <= 1) "Sunucudaki kitaplar" else null,
-        )
-    }
-
-    private fun libraryItem(o: JSONObject) = NovelItem(
-        url = o.getString("url"),
-        title = o.optString("title"),
-        author = o.text("authors"),
-        note = listOfNotNull(o.text("domain"), "${o.optInt("chapter_count")} bölüm", "sunucuda").joinToString(" · "),
+    private fun shelfItem(b: Book) = NovelItem(
+        url = b.url,
+        title = b.title,
+        author = b.author,
+        note = listOfNotNull(Links.host(b.url), "${b.chapters} bölüm", "daha önce açıldı").joinToString(" · "),
     )
 
     private fun startSearch(query: String, page: Int): Search {
@@ -85,10 +92,9 @@ class LncrawlSource(
         cancelActive()
         val site = if (page == 1) client.account.site else ""
         val library = if (page == 1) {
-            client.get("/novels?limit=20&search=${enc(query)}").optJSONArray("items").objects()
-                // Sunucu özetlerde de arar; burada yalnızca ad ve yazar eşleşmeleri istenir.
-                .filter { o -> listOf("title", "authors").any { o.optString(it).contains(query, ignoreCase = true) } }
-                .map(::libraryItem)
+            shelf.books()
+                .filter { it.title.contains(query, ignoreCase = true) || it.author?.contains(query, ignoreCase = true) == true }
+                .map(::shelfItem)
         } else {
             emptyList()
         }
@@ -115,20 +121,20 @@ class LncrawlSource(
 
         val done = job.optBoolean("is_done")
         val elapsed = now() - search.startedAt
-        val progress = if (done || search.site.isNotEmpty()) null else siteProgress(job)
+        if (found.size != search.found) {
+            search.found = found.size
+            search.lastFoundAt = now()
+        }
         val complete = when {
             done -> true
             search.site.isNotEmpty() -> job.optInt("done") > 0
-            else -> progress != null && progress.first >= progress.second
+            // Sunucu, bulunan kitapların sayfaları inene dek işi bitmiş saymaz; sonuç akışının durmasına bakılır.
+            else -> found.isNotEmpty() && elapsed > ALL_MINIMUM && now() - search.lastFoundAt > ALL_QUIET
         }
         val timedOut = elapsed > if (search.site.isNotEmpty()) SITE_TIMEOUT else ALL_TIMEOUT
         if (!complete && !timedOut) {
             val seconds = elapsed / 1000
-            val message = when {
-                search.site.isNotEmpty() -> "${search.site} aranıyor… $seconds sn"
-                progress != null -> "Siteler aranıyor: ${progress.first}/${progress.second} · $seconds sn"
-                else -> "Siteler aranıyor… $seconds sn"
-            }
+            val message = "${search.site.ifEmpty { "Tüm siteler" }} aranıyor… $seconds sn"
             return SearchPage(items, hasNextPage = false, pending = true, message = message)
         }
 
@@ -149,49 +155,51 @@ class LncrawlSource(
         )
     }
 
-    /** (aranan, toplam) site sayısı; alt işler henüz oluşmadıysa null. */
-    private fun siteProgress(root: JSONObject): Pair<Int, Int>? {
-        if (root.optInt("done") == 0) return null
-        var searched = 0
-        var offset = 0
-        while (true) {
-            val r = client.get("/jobs?type=$TYPE_SEARCH_SOURCE&parent_job_id=${root.getString("id")}&limit=100&offset=$offset")
-            val items = r.optJSONArray("items").objects()
-            searched += items.count { it.optBoolean("is_done") || it.optInt("done") > 0 }
-            offset += items.size
-            val total = r.optInt("total")
-            if (items.isEmpty() || offset >= total) return searched to total
-        }
-    }
-
     private fun cancelActive() {
         val id = activeJob.id ?: return
         current = null
+        cancel(id)
+        activeJob.id = null
+    }
+
+    private fun cancel(jobId: String) {
         try {
-            client.post("/job/$id/cancel")
+            client.post("/job/$jobId/cancel")
         } catch (e: LncrawlException) {
-            // İş silinmiş veya başka hesaba ait olabilir; yeni aramayı engellemez.
+            // İş silinmiş veya başka hesaba ait olabilir; devam etmeyi engellemez.
             if (e.code != 403 && e.code != 404) throw e
         }
-        activeJob.id = null
     }
 
     // ------------------------------------------------------------ Kitap
 
     fun novel(url: String, refresh: Boolean): NovelDetails {
         val link = Links.novel(url)
-        if (!refresh) find(link)?.takeIf { it.optInt("chapter_count") > 0 }?.let { return details(it) }
+        if (!refresh) {
+            shelf.books().firstOrNull { it.url.trimEnd('/').equals(link.trimEnd('/'), ignoreCase = true) }
+                ?.let { ready(it.id) }?.let { return details(it) }
+        }
         val created = client.post("/job/create/fetch-novels", JSONObject().put("urls", JSONArray().put(link)).put("full", false))
+        if (!refresh) {
+            // Kitap sunucuda zaten varsa kimliği iş oluşturulurken gelir; yeniden taranması beklenmez.
+            created.optJSONObject("extra")?.text("novel_id")?.let(::ready)?.let { novel ->
+                cancel(created.getString("id"))
+                return details(novel)
+            }
+        }
         val job = await(created, NOVEL_TIMEOUT, "Kitap bilgileri hâlâ alınıyor. Biraz sonra yeniden deneyin.")
         failure(job)?.let { throw LncrawlException("Kitap alınamadı: $it") }
         val id = job.optJSONObject("extra")?.text("novel_id") ?: throw LncrawlException("Kitap alınamadı.")
         return details(client.get("/novel/$id"))
     }
 
-    /** `domain` süzgeci kitap adresinin içinde arar; bütün adresle tek kitap bulunur. */
-    private fun find(link: String): JSONObject? =
-        client.get("/novels?limit=50&domain=${enc(link.trimEnd('/'))}").optJSONArray("items").objects()
-            .firstOrNull { it.optString("url").trimEnd('/').equals(link.trimEnd('/'), ignoreCase = true) }
+    /** Bölüm listesi hazır kitap; sunucudan silinmiş veya hiç taranmamışsa null. */
+    private fun ready(id: String): JSONObject? = try {
+        client.get("/novel/$id").takeIf { it.optInt("chapter_count") > 0 }
+    } catch (e: LncrawlException) {
+        if (e.code != 404) throw e
+        null
+    }
 
     private fun details(novel: JSONObject): NovelDetails {
         val id = novel.getString("id")
@@ -215,7 +223,7 @@ class LncrawlSource(
                 .sortedBy { it.optInt("serial") }
                 .distinctBy { it.getString("id") }
                 .map { ChapterItem(CHAPTER_PREFIX + it.getString("id"), it.text("title") ?: "Bölüm ${it.optInt("serial")}") },
-        )
+        ).also { shelf.put(Book(it.url, id, it.title, it.author, it.chapters.size)) }
     }
 
     // ------------------------------------------------------------ Bölüm
@@ -223,13 +231,13 @@ class LncrawlSource(
     fun chapter(url: String): ChapterContent {
         val id = url.removePrefix(CHAPTER_PREFIX)
         require(url.startsWith(CHAPTER_PREFIX) && id.all { it.isLetterOrDigit() || it == '-' }) { "Bilinmeyen bölüm." }
-        var reply = read(id, fetch = true)
+        var reply = read(id)
         if (reply.text("content") == null) {
             // Sunucu, bölümün eski işini bitmiş veya başarısız olsa da döndürür; o zaman yenisi açılır.
             val job = reply.optJSONObject("job")?.takeIf { !it.optBoolean("is_done") }
-                ?: client.post("/job/create/fetch-chapters", JSONObject().put("chapters", JSONArray().put(id)))
+                ?: retry(id, reply.optJSONObject("job"))
             val ended = await(job, CHAPTER_TIMEOUT, "Bölüm hâlâ indiriliyor. Biraz sonra yeniden deneyin.")
-            reply = read(id, fetch = false)
+            reply = read(id)
             if (reply.text("content") == null) {
                 throw LncrawlException("Bölüm indirilemedi: ${failure(ended) ?: "site boş yanıt verdi"}")
             }
@@ -241,13 +249,21 @@ class LncrawlSource(
         return ChapterContent(title, if (paragraphs.size > 1 && paragraphs[0] == title) paragraphs.drop(1) else paragraphs)
     }
 
-    private fun read(id: String, fetch: Boolean) = client.get("/chapter/$id/read?auto_fetch=$fetch")
+    private fun read(id: String) = client.get("/chapter/$id/read?auto_fetch=true")
+
+    private fun retry(chapterId: String, old: JSONObject?): JSONObject = try {
+        client.post("/job/create/fetch-chapters", JSONObject().put("chapters", JSONArray().put(chapterId)))
+    } catch (e: LncrawlException) {
+        if (e.code != 404) throw e
+        val reason = old?.let(::failure) ?: "site boş yanıt verdi"
+        throw LncrawlException("Bölüm daha önce indirilememiş ($reason) ve sunucuda yeniden indirme kapalı.", 404)
+    }
 
     /** Yalnızca bir sonraki bölüm: sunucuda yoksa indirme işi açılır, sayfa çevrilince hazır olur. */
     private fun prefetch(id: String) {
         pool.execute {
             try {
-                read(id, fetch = true)
+                read(id)
             } catch (e: RuntimeException) {
                 // Bölüm açılınca yeniden denenir, hata orada gösterilir.
             }
@@ -276,17 +292,15 @@ class LncrawlSource(
 
     private fun short(message: String) = message.lineSequence().first().take(200)
 
-    private fun enc(text: String) = URLEncoder.encode(text, "UTF-8")
-
     companion object {
         private const val CHAPTER_PREFIX = "c/"
-        private const val LIBRARY_PAGE = 50
         private const val CHAPTER_PAGE = 100
-        private const val TYPE_SEARCH_SOURCE = 50
         private const val STATUS_FAILED = 3
         private const val STATUS_CANCELED = 4
         private const val SITE_TIMEOUT = 120_000L
         private const val ALL_TIMEOUT = 300_000L
+        private const val ALL_MINIMUM = 60_000L
+        private const val ALL_QUIET = 45_000L
         private const val NOVEL_TIMEOUT = 240_000L
         private const val CHAPTER_TIMEOUT = 120_000L
     }

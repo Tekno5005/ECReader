@@ -22,21 +22,25 @@ import javax.crypto.spec.GCMParameterSpec
  * Hesap bilgileri ve oturum anahtarı. Android Keystore'da üretilen ve telefondan çıkarılamayan
  * bir anahtarla (AES-GCM) şifrelenip eklentinin özel alanında saklanır; yedeklere girmez.
  */
-class AccountStore(context: Context) : TokenStore, ActiveJob {
+class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf {
+    private val shelf = context.applicationContext.getSharedPreferences("books", Context.MODE_PRIVATE)
     private val prefs = context.applicationContext.getSharedPreferences("account", Context.MODE_PRIVATE)
 
     fun load(): Account? = try {
         decrypt("account")?.let {
             val o = JSONObject(it)
-            Account(o.getString("server"), o.getString("user"), o.getString("password"), o.optString("site"))
+            Account(o.getString("server"), o.getString("user"), o.getString("password"), o.optString("site"), o.optString("readerKey"))
         }
     } catch (e: JSONException) {
         null
     }
 
     fun save(account: Account, token: String?) {
+        // Kitap kimlikleri sunucuya özeldir.
+        if (load()?.server != account.server) shelf.edit().clear().apply()
         val json = JSONObject().put("server", account.server).put("user", account.user)
             .put("password", account.password).put("site", account.site)
+            .put("readerKey", account.readerKey)
         prefs.edit().clear()
             .putString("account", encrypt(json.toString()))
             .putString("token", token?.let(::encrypt))
@@ -45,6 +49,7 @@ class AccountStore(context: Context) : TokenStore, ActiveJob {
     }
 
     fun clear() {
+        shelf.edit().clear().apply()
         prefs.edit().clear().putInt("revision", revision + 1).apply()
         try {
             KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
@@ -63,6 +68,22 @@ class AccountStore(context: Context) : TokenStore, ActiveJob {
     override var id: String?
         get() = prefs.getString("job", null)
         set(value) = prefs.edit().putString("job", value).apply()
+
+    override fun books(): List<Book> = shelf.all.values.mapNotNull { value ->
+        try {
+            val o = JSONObject(value as String)
+            o.getLong("at") to
+                Book(o.getString("url"), o.getString("id"), o.getString("title"), o.text("author"), o.getInt("chapters"))
+        } catch (e: JSONException) {
+            null
+        }
+    }.sortedByDescending { it.first }.map { it.second }
+
+    override fun put(book: Book) {
+        val json = JSONObject().put("url", book.url).put("id", book.id).put("title", book.title)
+            .put("author", book.author).put("chapters", book.chapters).put("at", System.currentTimeMillis())
+        shelf.edit().putString(book.url, json.toString()).apply()
+    }
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }

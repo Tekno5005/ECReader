@@ -23,12 +23,12 @@ class Reply(val code: Int, val body: String)
 
 fun interface Transport {
     @Throws(IOException::class)
-    fun send(method: String, url: String, token: String?, body: String?): Reply
+    fun send(method: String, url: String, headers: Map<String, String>, body: String?): Reply
 }
 
 /** Yalnızca HTTPS. Yönlendirme izlenmez: giriş bilgisi başka bir adrese taşınmasın. */
 class HttpsTransport : Transport {
-    override fun send(method: String, url: String, token: String?, body: String?): Reply {
+    override fun send(method: String, url: String, headers: Map<String, String>, body: String?): Reply {
         require(url.startsWith("https://"))
         val c = URL(url).openConnection() as HttpURLConnection
         try {
@@ -37,7 +37,7 @@ class HttpsTransport : Transport {
             c.readTimeout = 45_000
             c.instanceFollowRedirects = false
             c.setRequestProperty("Accept", "application/json")
-            token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
             if (body != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -59,6 +59,8 @@ data class Account(
     val password: String,
     /** Önce aranacak site, örn. "novelbuddy.me"; boşsa hepsi. */
     val site: String,
+    /** Sunucunun önündeki vekil her istekte bunu ister; boşsa gönderilmez. */
+    val readerKey: String = "",
 )
 
 /** Oturum anahtarının saklandığı yer. */
@@ -78,6 +80,8 @@ class LncrawlClient(
         if (reply.code == 401 || reply.code == 404 && error(reply).contains("user", ignoreCase = true)) {
             throw LncrawlException("Kullanıcı adı veya şifre yanlış.", reply.code)
         }
+        // Anahtar eksik veya yanlışsa vekil 404 döndürür.
+        if (reply.code == 404) throw LncrawlException("Gizli anahtar veya sunucu adresi yanlış.", 404)
         val token = (parse(reply) as? JSONObject)?.optString("token").orEmpty()
         if (token.isEmpty()) throw LncrawlException(UNEXPECTED)
         tokens.token = token
@@ -100,7 +104,11 @@ class LncrawlClient(
     }
 
     private fun send(method: String, path: String, token: String?, body: String?): Reply = try {
-        transport.send(method, account.server + "/api" + path, token, body)
+        val headers = buildMap {
+            if (account.readerKey.isNotEmpty()) put("X-Reader-Key", account.readerKey)
+            if (token != null) put("Authorization", "Bearer $token")
+        }
+        transport.send(method, account.server + "/api" + path, headers, body)
     } catch (e: UnknownHostException) {
         throw LncrawlException("Sunucu bulunamadı. İnternet bağlantısını ve adresi denetleyin.")
     } catch (e: SocketTimeoutException) {
@@ -115,6 +123,13 @@ class LncrawlClient(
         when (reply.code) {
             in 200..299 -> Unit
             in 300..399 -> throw LncrawlException("Sunucu başka bir adrese yönlendiriyor; ayarlara son adresi yazın.", reply.code)
+            404 -> throw LncrawlException(
+                error(reply).let {
+                    if (it.isEmpty()) "Sunucu isteği tanımadı (404). Gizli anahtar değişmiş veya bu işlem sunucuda kapalı olabilir."
+                    else "Sunucuda bulunamadı: $it"
+                },
+                404,
+            )
             429 -> throw LncrawlException("Sunucudaki iş sınırı dolu. Biraz sonra yeniden deneyin.", 429)
             502, 503, 504 -> throw LncrawlException("lncrawl sunucusu şu an çalışmıyor (${reply.code}).", reply.code)
             else -> throw LncrawlException("Sunucu hatası ${reply.code}: ${error(reply).ifEmpty { "bilinmiyor" }}", reply.code)
