@@ -13,6 +13,7 @@ var ECR = (function () {
   var XHTML = 'http://www.w3.org/1999/xhtml';
   var BOOK = location.origin + '/book/';
   var order = [], css = null, look = null, notes = [];
+  var speech = null;       // sesli okunan cümle
   var items = [];          // yüklü, art arda gelen bölümler
   var pending = {};        // 'up' / 'down' yönünde süren yükleme
   var generation = 0;      // başka yere gidilince eski yüklemeler yok sayılır
@@ -62,7 +63,8 @@ var ECR = (function () {
     head.appendChild(style(doc,
       'html,body{height:auto!important;min-height:0!important;max-height:none!important}' +
       'html{overflow-x:auto;overflow-y:hidden}' +
-      '::highlight(ecr-note){background-color:' + css.noteColor + '}'));
+      '::highlight(ecr-note){background-color:' + css.noteColor + '}' +
+      '::highlight(ecr-speech){background-color:' + css.speechColor + '}'));
     if (css.rtl && !root.hasAttribute('dir')) root.setAttribute('dir', 'rtl');
     applyLook(item);
   }
@@ -131,6 +133,7 @@ var ECR = (function () {
     if (place === 'up') items.unshift(item); else items.push(item);
     fit(item);
     highlight(item);
+    highlightSpeech(item);
     item.observer = new ResizeObserver(function () {
       if (items.indexOf(item) >= 0 && fit(item)) { restore(); ensure(); }
     });
@@ -293,6 +296,63 @@ var ECR = (function () {
     win.CSS.highlights.set('ecr-note', marks);
   }
 
+  /** Okunan cümlenin aralığı; bu bölümde değilse null. */
+  function highlightSpeech(item) {
+    var range = speech && speech.i === item.i ? findText(item, speech.text, speech.progression) : null;
+    var win = item.frame.contentWindow;
+    if (win && win.CSS && win.CSS.highlights && win.Highlight) {
+      if (range) win.CSS.highlights.set('ecr-speech', new win.Highlight(range));
+      else win.CSS.highlights.delete('ecr-speech');
+    }
+    return range;
+  }
+
+  /** Cümle rahat okunan bölgeden çıkmadıkça sayfa kaymaz. */
+  function setSpeech(target) {
+    speech = target;
+    var found = null, range = null;
+    items.forEach(function (item) {
+      var r = highlightSpeech(item);
+      if (target && item.i === target.i) { found = item; range = r; }
+    });
+    if (!target) return;
+    if (!found) { go(target); return; }
+    if (!range) return;
+    var r = range.getBoundingClientRect(), y = topOf(found) + r.top - window.scrollY;
+    // Çok uzun cümlede başı görünsün yeter.
+    if (y >= 0.03 * vh() && y + Math.min(r.height, 0.4 * vh()) <= 0.85 * vh()) return;
+    goal = false;
+    // Uzağa giderken canlandırma yok: yolda bölümler yüklenip kaldırılırken hedef kayardı.
+    var near = Math.abs(y) < 2 * vh();
+    window.scrollTo({ top: window.scrollY + y - 0.2 * vh(), behavior: near ? 'smooth' : 'auto' });
+  }
+
+  /** Ekranda görünen ilk metin ve öncesi. */
+  function firstText() {
+    for (var k = 0; k < items.length; k++) {
+      var item = items[k], doc = item.doc, top = window.scrollY - topOf(item);
+      if (!doc.body || top >= item.height || top + vh() <= 0) continue;
+      for (var y = Math.max(0, top) + 4; y < Math.min(item.height, top + vh()); y += 8) {
+        for (var x = 0; x < 3; x++) {
+          var c = doc.caretRangeFromPoint(item.frame.clientWidth * [0.04, 0.12, 0.3][x], y);
+          if (!c || c.startContainer.nodeType !== 3 || !c.startContainer.data.trim()) continue;
+          var n = c.startContainer, o = Math.min(c.startOffset, n.data.length - 1), one = doc.createRange();
+          one.setStart(n, o);
+          one.setEnd(n, o + 1);
+          var box = one.getBoundingClientRect();
+          if (box.bottom <= top || box.top >= top + vh()) continue;
+          var before = doc.createRange(), after = doc.createRange();
+          before.selectNodeContents(doc.body);
+          before.setEnd(n, o);
+          after.selectNodeContents(doc.body);
+          after.setStart(n, o);
+          return { i: item.i, before: before.toString().slice(-200), after: after.toString().slice(0, 400) };
+        }
+      }
+    }
+    return null;
+  }
+
   function selection() {
     for (var k = 0; k < items.length; k++) {
       var s = items[k].frame.contentWindow.getSelection();
@@ -380,6 +440,8 @@ var ECR = (function () {
       goal = false;
       window.scrollBy({ top: (forward ? 0.9 : -0.9) * vh(), behavior: 'smooth' });
     },
+    setSpeech: setSpeech,
+    firstText: firstText,
     selectedText: selectedText,
     clearSelection: clearSelection,
     // Yalnızca denemeler için.

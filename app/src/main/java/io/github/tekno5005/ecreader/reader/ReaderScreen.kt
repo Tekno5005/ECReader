@@ -61,6 +61,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                         settings = container.settings,
                         words = container.words,
                         annotations = container.annotations,
+                        readAloud = container.readAloud,
                         onBack = onBack,
                     )
                 }
@@ -71,6 +72,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                 settings = container.settings,
                 words = container.words,
                 annotations = container.annotations,
+                readAloud = container.readAloud,
                 onBack = onBack,
             )
         }

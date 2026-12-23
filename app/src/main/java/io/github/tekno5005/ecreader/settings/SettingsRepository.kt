@@ -54,6 +54,12 @@ class SettingsRepository(private val context: Context) {
     val volumeKeys: Flow<Boolean> = boolPref(KEY_VOLUME_KEYS, true)
     val autoOpenLast: Flow<Boolean> = boolPref(KEY_AUTO_OPEN, false)
 
+    val speechSpeed: Flow<Double> = context.dataStore.data.map { it[KEY_SPEECH_SPEED] ?: 1.0 }.distinctUntilChanged()
+
+    suspend fun setSpeechSpeed(speed: Double) {
+        context.dataStore.edit { it[KEY_SPEECH_SPEED] = speed.coerceIn(0.5, 3.0) }
+    }
+
     suspend fun setReadingStyle(style: ReadingStyle) = put(KEY_STYLE, style.toJson().toString())
     suspend fun updateReadingStyle(change: (ReadingStyle) -> ReadingStyle) =
         setReadingStyle(change(readingStyle.first()))
@@ -141,6 +147,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_PDF_TURN = stringPreferencesKey("pdf_page_turn")
         private val KEY_TWO_PAGES = booleanPreferencesKey("two_pages_landscape")
         private val KEY_VOLUME_KEYS = booleanPreferencesKey("volume_keys")
+        private val KEY_SPEECH_SPEED = doublePreferencesKey("speech_speed")
         private val KEY_AUTO_OPEN = booleanPreferencesKey("auto_open_last")
     }
 }

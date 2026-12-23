@@ -178,7 +178,7 @@ private fun Setting(label: String, hint: String? = null, first: Boolean = false,
 
 /** Bütün ayarların ortak kontrolü: ‹ değer ›. Bir yönde adım yoksa o ok null'dır. */
 @Composable
-private fun Stepper(label: String, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, value: @Composable () -> Unit) {
+internal fun Stepper(label: String, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, value: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(48.dp).border(1.dp, MaterialTheme.colorScheme.outline),
         verticalAlignment = Alignment.CenterVertically,

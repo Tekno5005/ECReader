@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.reader.pdf
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.RectF
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -138,17 +139,24 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) : Paged
         }
     }
 
-    override suspend fun pageText(index: Int): String {
-        if (!PdfText.supported || index !in 0 until pageCount) return ""
+    override suspend fun pageText(index: Int): String = withText(index, "") { PdfText.pageText(it) }
+
+    override suspend fun textBounds(index: Int, range: IntRange): List<RectF> =
+        withText(index, emptyList()) { PdfText.bounds(it, range) }
+
+    private suspend fun <T> withText(index: Int, none: T, read: (PdfRenderer.Page) -> T): T {
+        if (!PdfText.supported || index !in 0 until pageCount) return none
         return withContext(dispatcher) {
-            if (closed) return@withContext ""
-            val page = renderer.openPage(index)
+            if (closed) return@withContext none
             try {
-                PdfText.pageText(page)
+                val page = renderer.openPage(index)
+                try {
+                    read(page)
+                } finally {
+                    page.close()
+                }
             } catch (e: RuntimeException) {
-                ""
-            } finally {
-                page.close()
+                none
             }
         }
     }

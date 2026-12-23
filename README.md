@@ -25,6 +25,9 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CB
 - **Sayfa çevirme:** yatay, dikey ve EPUB'da bölümleri arka arkaya akıtan dikey (devamlı).
 - **Okuma ayarları:** 11 yazı tipi, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
   hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
+- **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
+  vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
+  eklenti bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
 - **Yer imleri ve notlar:** PDF ve EPUB için; EPUB notları metinde vurgulanır.
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
 - **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
@@ -45,6 +48,7 @@ Tek modül, paketlere bölünmüş:
 | `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`), `LibraryRepository` |
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT ve FB2 -> EPUB çevirici |
+| `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
 | `library` | Kütüphane ekranı ve ViewModel'i |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |

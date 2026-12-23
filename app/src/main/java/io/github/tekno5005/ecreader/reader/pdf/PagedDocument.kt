@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.reader.pdf
 
 import android.graphics.Bitmap
+import android.graphics.RectF
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,9 @@ interface PagedDocument {
 
     /** Sayfanın düz metni; yoksa boş. */
     suspend fun pageText(index: Int): String
+
+    /** [pageText] içindeki aralığın sayfadaki kutuları (0..1). */
+    suspend fun textBounds(index: Int, range: IntRange): List<RectF>
 
     suspend fun close()
 }

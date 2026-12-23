@@ -16,6 +16,7 @@ import android.widget.PopupMenu
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -148,11 +150,14 @@ fun SelectionBar(onBack: () -> Unit) {
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.align(if (mode.atTop) Alignment.TopCenter else Alignment.BottomCenter),
         ) {
-            Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 mode.items.forEachIndexed { index, item ->
                     if (index > 0) VerticalDivider(Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.outline)
                     Box(
-                        Modifier.height(48.dp).clickable(role = Role.Button) { mode.click(item) }.padding(horizontal = 16.dp),
+                        Modifier.height(48.dp).clickable(role = Role.Button) { mode.click(item) }.padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

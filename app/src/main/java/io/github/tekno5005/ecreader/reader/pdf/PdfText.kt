@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.reader.pdf
 
 import android.graphics.Point
+import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.graphics.pdf.models.selection.SelectionBoundary
 import android.os.Build
@@ -27,7 +28,21 @@ internal object PdfText {
         if (supported) pageTextApi35(page) else ""
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    private fun pageTextApi35(page: PdfRenderer.Page): String = page.textContents.joinToString("\n") { it.text }
+    private fun pageTextApi35(page: PdfRenderer.Page): String = page.textContents.joinToString("") { it.text }
+
+    /** Sayfa metnindeki [range]'in kutuları; sayfa boyutuna oranlı (0..1). */
+    fun bounds(page: PdfRenderer.Page, range: IntRange): List<RectF> =
+        if (supported) boundsApi35(page, range) else emptyList()
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun boundsApi35(page: PdfRenderer.Page, range: IntRange): List<RectF> {
+        val w = page.width.toFloat()
+        val h = page.height.toFloat()
+        return page.selectContent(SelectionBoundary(range.first), SelectionBoundary(range.last + 1))
+            ?.selectedTextContents.orEmpty()
+            .flatMap { it.bounds }
+            .map { RectF(it.left / w, it.top / h, it.right / w, it.bottom / h) }
+    }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun wordAtApi35(page: PdfRenderer.Page, fx: Float, fy: Float): PdfWord? {

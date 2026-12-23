@@ -121,6 +121,7 @@ fun ECReaderNavHost(container: AppContainer) {
                 repo = container.plugins,
                 settings = container.settings,
                 words = container.words,
+                readAloud = container.readAloud,
                 pkg = pkg,
                 novelUrl = url,
                 index = e.arguments?.getInt("index") ?: 0,

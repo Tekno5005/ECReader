@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -41,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,8 +64,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +93,11 @@ import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.speech.ReadAloud
+import io.github.tekno5005.ecreader.speech.ReadAloudControls
+import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
+import io.github.tekno5005.ecreader.speech.SpeechTint
+import io.github.tekno5005.ecreader.speech.stateFor
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.NightBackground
 import io.github.tekno5005.ecreader.ui.theme.NightOnSurface
@@ -345,6 +355,7 @@ fun PluginChapterScreen(
     repo: PluginRepository,
     settings: SettingsRepository,
     words: WordService,
+    readAloud: ReadAloud,
     pkg: String,
     novelUrl: String,
     index: Int,
@@ -388,7 +399,35 @@ fun PluginChapterScreen(
     LaunchedEffect(index) { listState.scrollToItem(0) }
     val scope = rememberCoroutineScope()
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
-    VolumeKeyPaging(enabled = volumeKeys) { forward ->
+
+    val speechKey = "plugin:$pkg:$novelUrl"
+    // Sonraki bölüme okuma geçirdiyse bu ekran kapanırken okuma durmaz.
+    val handOver = remember { booleanArrayOf(false) }
+    ReadAloudLifecycle(readAloud, speechKey, keep = { handOver[0] })
+    val speech = readAloud.stateFor(speechKey)
+    val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
+    val spoken = speech?.current?.takeIf { it.unit == index }?.sentence?.place as? ChapterPlace
+    LaunchedEffect(speech?.current?.unit) {
+        val unit = speech?.current?.unit ?: return@LaunchedEffect
+        if (unit != index) {
+            handOver[0] = true
+            onNavigate(unit)
+        }
+    }
+    LaunchedEffect(spoken, content != null) {
+        val place = spoken ?: return@LaunchedEffect
+        if (content == null) return@LaunchedEffect
+        val height = listState.layoutInfo.viewportSize.height
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == place.paragraph }
+        val y = item?.let { it.offset + it.size * place.part }
+        if (y == null || y < 0f || y > height * 0.75f) {
+            // Paragraf ekranda değilse boyu bilinmez; başına gidilir.
+            val inside = item?.let { it.size * place.part } ?: 0f
+            listState.animateScrollToItem(place.paragraph, (inside - height * 0.15f).toInt())
+        }
+    }
+
+    VolumeKeyPaging(enabled = volumeKeys && speech?.playing != true) { forward ->
         val step = listState.layoutInfo.viewportSize.height * 0.9f
         scope.launch { listState.animateScrollBy(if (forward) step else -step) }
     }
@@ -403,6 +442,21 @@ fun PluginChapterScreen(
                 title = { Text(content?.title ?: novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
+                    IconButton(
+                        enabled = content != null && speech == null,
+                        onClick = {
+                            val details = novel ?: return@IconButton
+                            val first = listState.firstVisibleItemIndex
+                            // Üstteki paragrafın çoğu geçilmişse sonrakinden başlanır.
+                            val from = if (listState.firstVisibleItemScrollOffset > 0) first + 1 else first
+                            readAloud.start(NovelSpeech(repo, pkg, details, speechKey), index) { sentences ->
+                                sentences.indexOfFirst { (it.place as ChapterPlace).paragraph >= from }
+                                    .let { if (it < 0) sentences.lastIndex else it }
+                            }
+                        },
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Sesli oku")
+                    }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Filled.FormatSize, contentDescription = "Görünüm ayarları")
                     }
@@ -414,6 +468,15 @@ fun PluginChapterScreen(
                     }
                 },
             )
+        },
+        bottomBar = {
+            if (speech != null) {
+                Surface(tonalElevation = 3.dp) {
+                    Box(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        ReadAloudControls(readAloud, speech, speechSpeed, onStart = {})
+                    }
+                }
+            }
         },
     ) { padding ->
         val c = content
@@ -427,11 +490,17 @@ fun PluginChapterScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    itemsIndexed(c.paragraphs) { _, paragraph ->
+                    itemsIndexed(c.paragraphs) { i, paragraph ->
                         // Uzun basılan kelime, metin yerleşiminden bulunur ve sözlük paneli açılır.
                         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                        val reading = spoken?.takeIf { it.paragraph == i && it.range.last < paragraph.length }?.range
                         Text(
-                            paragraph,
+                            buildAnnotatedString {
+                                append(paragraph)
+                                reading?.let {
+                                    addStyle(SpanStyle(background = SpeechTint.copy(alpha = 0.45f)), it.first, it.last + 1)
+                                }
+                            },
                             color = fg,
                             fontSize = (18 * fontSize).sp,
                             lineHeight = (18 * fontSize * style.lineHeight).sp,

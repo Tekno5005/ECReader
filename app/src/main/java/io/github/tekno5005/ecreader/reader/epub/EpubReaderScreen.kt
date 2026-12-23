@@ -62,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +93,11 @@ import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
+import io.github.tekno5005.ecreader.speech.ReadAloud
+import io.github.tekno5005.ecreader.speech.ReadAloudControls
+import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
+import io.github.tekno5005.ecreader.speech.SpeechTint
+import io.github.tekno5005.ecreader.speech.stateFor
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
@@ -129,6 +135,7 @@ fun EpubReaderScreen(
     settings: SettingsRepository,
     words: WordService,
     annotations: AnnotationRepository,
+    readAloud: ReadAloud,
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -142,7 +149,7 @@ fun EpubReaderScreen(
                 Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
                 TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
             }
-            is EpubUiState.Ready -> EpubContent(s, vm, bookId, settings, words, annotations, onBack)
+            is EpubUiState.Ready -> EpubContent(s, vm, bookId, settings, words, annotations, readAloud, onBack)
         }
     }
 }
@@ -188,6 +195,7 @@ private fun EpubContent(
     settings: SettingsRepository,
     words: WordService,
     annotations: AnnotationRepository,
+    readAloud: ReadAloud,
     onBack: () -> Unit,
 ) {
     val activity = LocalActivity.current as FragmentActivity
@@ -198,6 +206,7 @@ private fun EpubContent(
     val style = settings.readingStyle.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val pageTurn = settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val twoPages = settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
 
@@ -224,6 +233,27 @@ private fun EpubContent(
     val selectionRequests = remember { MutableSharedFlow<SelectionRequest>(extraBufferCapacity = 4) }
 
     SystemBarsVisibility(chromeVisible)
+
+    val speechSource = remember(ready.publication) {
+        EpubSpeech(ready.publication, "epub:$bookId", ready.title, vm::savePosition)
+    }
+    ReadAloudLifecycle(readAloud, speechSource.key)
+    val speech = readAloud.stateFor(speechSource.key)
+    val spoken = speech?.current?.sentence?.place as? EpubPlace
+
+    /** Ekranda görünen ilk cümleden okur. */
+    fun readFromHere() {
+        scope.launch {
+            val at = locator
+            val shown = flow?.visibleText() ?: navigator?.visibleText(speechSource.unitOf(navigator?.currentLocator?.value))
+            readAloud.start(speechSource, shown?.unit ?: speechSource.unitOf(at)) { sentences ->
+                speechSource.pick(
+                    sentences, shown?.before.orEmpty(), shown?.after.orEmpty(), containing = false,
+                    progression = at?.locations?.progression ?: 0.0,
+                )
+            }
+        }
+    }
 
     val openExternal: (String) -> Unit = { url ->
         try {
@@ -317,7 +347,7 @@ private fun EpubContent(
         }
     }
 
-    VolumeKeyPaging(enabled = volumeKeys && (navigator != null || flow != null)) { forward ->
+    VolumeKeyPaging(enabled = volumeKeys && speech?.playing != true && (navigator != null || flow != null)) { forward ->
         flow?.page(forward) ?: navigator?.let { if (forward) it.goForward(animated = true) else it.goBackward(animated = true) }
     }
 
@@ -348,6 +378,19 @@ private fun EpubContent(
         nav.applyDecorations(decorations, "notes")
     }
 
+    // Sesli okunan cümle vurgulanır ve görünür tutulur.
+    LaunchedEffect(flow, spoken) { flow?.setSpeech(spoken?.locator) }
+    LaunchedEffect(navigator, spoken) {
+        val nav = navigator ?: return@LaunchedEffect
+        val decorations = listOfNotNull(
+            spoken?.let {
+                Decoration(id = "speech", locator = it.locator, style = Decoration.Style.Highlight(tint = SpeechTint.toArgb()))
+            },
+        )
+        nav.applyDecorations(decorations, "speech")
+        spoken?.let { nav.follow(it, scroll = pageTurn == PageTurn.VERTICAL) }
+    }
+
     // Seçili metni oku, sonra seçimi kapat (önce kapatılırsa seçim kaybolur).
     LaunchedEffect(navigator, flow) {
         if (navigator == null && flow == null) return@LaunchedEffect
@@ -359,6 +402,15 @@ private fun EpubContent(
             val highlight = text.highlight.orEmpty()
             if (request.action == WordAction.NOTE) {
                 newNote = highlight.trim().take(600) to selected
+                return@collect
+            }
+            if (request.action == WordAction.LISTEN) {
+                readAloud.start(speechSource, speechSource.unitOf(selected)) { sentences ->
+                    speechSource.pick(
+                        sentences, text.before.orEmpty(), highlight + text.after.orEmpty(), containing = true,
+                        progression = selected.locations.progression ?: 0.0,
+                    )
+                }
                 return@collect
             }
             val word = TextTools.cleanWord(highlight)
@@ -375,7 +427,7 @@ private fun EpubContent(
                     val msg = if (added) "\u201c$word\u201d sözlüğe eklendi" else "\u201c$word\u201d zaten sözlükte"
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
-                WordAction.NOTE -> Unit
+                WordAction.NOTE, WordAction.LISTEN -> Unit
             }
         }
     }
@@ -407,6 +459,7 @@ private fun EpubContent(
             }
         },
         onAddNote = { locator?.let { newNote = null to it } },
+        speechControls = { ReadAloudControls(readAloud, speech, speechSpeed, onStart = ::readFromHere) },
     )
     SelectionBar(onBack = ::clearSelection)
 
@@ -536,7 +589,7 @@ private const val BOOKMARK_TOLERANCE = 0.002
 private fun parseLocator(json: String): Locator? =
     runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull()
 
-private enum class WordAction { TRANSLATE, ADD, NOTE }
+private enum class WordAction { TRANSLATE, ADD, NOTE, LISTEN }
 
 private class SelectionRequest(val action: WordAction, val mode: ActionMode)
 
@@ -549,6 +602,7 @@ private class WordSelectionCallback(private val onRequest: (SelectionRequest) ->
         menu.add(Menu.NONE, ID_TRANSLATE, 0, "Çevir")
         menu.add(Menu.NONE, ID_ADD, 1, "Sözlüğe ekle")
         menu.add(Menu.NONE, ID_NOTE, 2, "Not al")
+        menu.add(Menu.NONE, ID_LISTEN, 3, "Dinle")
         return true
     }
 
@@ -559,6 +613,7 @@ private class WordSelectionCallback(private val onRequest: (SelectionRequest) ->
             ID_TRANSLATE -> WordAction.TRANSLATE
             ID_ADD -> WordAction.ADD
             ID_NOTE -> WordAction.NOTE
+            ID_LISTEN -> WordAction.LISTEN
             else -> return false
         }
         onRequest(SelectionRequest(action, mode))
@@ -571,6 +626,7 @@ private class WordSelectionCallback(private val onRequest: (SelectionRequest) ->
         const val ID_TRANSLATE = 1
         const val ID_ADD = 2
         const val ID_NOTE = 3
+        const val ID_LISTEN = 4
     }
 }
 
@@ -587,6 +643,7 @@ private fun EpubChrome(
     onMarks: () -> Unit,
     onToggleBookmark: () -> Unit,
     onAddNote: () -> Unit,
+    speechControls: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -651,6 +708,7 @@ private fun EpubChrome(
                         "Sayfa ${pages.page(locator)} / ${pages.count}".takeIf { pages.count > 0 },
                     ).joinToString("  ·  ")
                     Text(place, style = MaterialTheme.typography.labelLarge)
+                    speechControls()
                 }
             }
         }

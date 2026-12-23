@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.reader.pdf
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.RectF
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +110,8 @@ class CbzDocument private constructor(
     override suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? = null
 
     override suspend fun pageText(index: Int): String = ""
+
+    override suspend fun textBounds(index: Int, range: IntRange): List<RectF> = emptyList()
 
     override suspend fun close() = withContext(NonCancellable) {
         withContext(dispatcher) {

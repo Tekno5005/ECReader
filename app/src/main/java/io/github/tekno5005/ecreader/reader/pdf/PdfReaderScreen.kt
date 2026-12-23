@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import android.graphics.RectF
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -73,6 +75,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -107,6 +110,11 @@ import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
+import io.github.tekno5005.ecreader.speech.ReadAloud
+import io.github.tekno5005.ecreader.speech.ReadAloudControls
+import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
+import io.github.tekno5005.ecreader.speech.SpeechTint
+import io.github.tekno5005.ecreader.speech.stateFor
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
@@ -130,6 +138,7 @@ fun PdfReaderScreen(
     settings: SettingsRepository,
     words: WordService,
     annotations: AnnotationRepository,
+    readAloud: ReadAloud,
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -145,7 +154,7 @@ fun PdfReaderScreen(
                 Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
                 TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
             }
-            is PdfUiState.Ready -> PdfPages(s, vm, bookId, settings, words, annotations, onBack)
+            is PdfUiState.Ready -> PdfPages(s, vm, bookId, settings, words, annotations, readAloud, onBack)
         }
     }
 }
@@ -156,6 +165,26 @@ private class PdfNavigator(page: Int, fraction: Float) {
     var fraction by mutableFloatStateOf(fraction)
     var jump: (page: Int, fraction: Float) -> Unit = { _, _ -> }
     var turn: (forward: Boolean) -> Unit = {}
+
+    /** Sesli okunan yer görünmüyorsa oraya kaydırır; [top] sayfa içi oran. */
+    var follow: suspend (page: Int, top: Float) -> Unit = { _, _ -> }
+
+    /** Kaydıran kullanıcı değil sesli okuma; menüler gizlenmesin. */
+    var following = false
+
+    suspend fun followed(scroll: suspend () -> Unit) {
+        following = true
+        try {
+            scroll()
+        } finally {
+            following = false
+        }
+    }
+}
+
+/** Sesli okunan cümlenin sayfadaki kutuları. */
+private class SpokenMark(val page: Int, val boxes: List<RectF>) {
+    fun on(index: Int): List<RectF> = if (index == page) boxes else emptyList()
 }
 
 @Composable
@@ -166,6 +195,7 @@ private fun PdfPages(
     settings: SettingsRepository,
     words: WordService,
     annotations: AnnotationRepository,
+    readAloud: ReadAloud,
     onBack: () -> Unit,
 ) {
     val doc = ready.document
@@ -186,7 +216,37 @@ private fun PdfPages(
     var editNote by remember { mutableStateOf<AnnotationEntity?>(null) }
     var wordContext by remember { mutableStateOf<WordContext?>(null) }
     SystemBarsVisibility(chromeVisible)
-    VolumeKeyPaging(enabled = volumeKeys) { forward ->
+
+    val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
+    val speechSource = remember(doc) { PdfSpeech(doc, "pdf:$bookId", ready.title, vm::savePosition) }
+    ReadAloudLifecycle(readAloud, speechSource.key)
+    val speech = readAloud.stateFor(speechSource.key)
+    var mark by remember(doc) { mutableStateOf<SpokenMark?>(null) }
+    LaunchedEffect(speech?.current) {
+        val current = speech?.current
+        val place = current?.sentence?.place as? PdfPlace
+        if (current == null || place == null) {
+            mark = null
+            return@LaunchedEffect
+        }
+        val boxes = doc.textBounds(current.unit, place.range)
+        mark = SpokenMark(current.unit, boxes)
+        nav.follow(current.unit, boxes.minOfOrNull { it.top } ?: place.fraction)
+    }
+
+    fun readFromHere() {
+        if (!doc.hasText) {
+            Toast.makeText(context, "PDF'in sesli okunması için Android 15 gerekiyor.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val from = nav.fraction
+        readAloud.start(speechSource, nav.page) { sentences ->
+            // Sayfanın başındaysa ilk cümle; ortasındaysa metnin aynı oranındaki cümle.
+            if (from < 0.05f) 0 else sentences.indexOfFirst { (it.place as PdfPlace).fraction >= from }.let { if (it < 0) sentences.size else it }
+        }
+    }
+
+    VolumeKeyPaging(enabled = volumeKeys && speech?.playing != true) { forward ->
         chromeVisible = false
         nav.turn(forward)
     }
@@ -213,6 +273,7 @@ private fun PdfPages(
             VerticalPages(
                 doc = doc,
                 nav = nav,
+                mark = mark,
                 onSave = vm::savePosition,
                 onTap = { chromeVisible = !chromeVisible },
                 onScrollStart = { chromeVisible = false },
@@ -222,6 +283,7 @@ private fun PdfPages(
             PagedPages(
                 doc = doc,
                 nav = nav,
+                mark = mark,
                 twoPages = twoPages,
                 onSave = vm::savePosition,
                 onTap = { chromeVisible = !chromeVisible },
@@ -255,6 +317,10 @@ private fun PdfPages(
             },
             onAddNote = { newNotePage = nav.page },
             onJump = { page -> nav.jump(page, 0f) },
+            speechControls = {
+                // Çizgi romanda okunacak metin yok.
+                if (doc is PdfDocument) ReadAloudControls(readAloud, speech, speechSpeed, onStart = ::readFromHere)
+            },
         )
     }
 
@@ -321,6 +387,7 @@ private fun pageOf(locator: String): Int? =
 private fun VerticalPages(
     doc: PagedDocument,
     nav: PdfNavigator,
+    mark: SpokenMark?,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
     onTap: () -> Unit,
     onScrollStart: () -> Unit,
@@ -413,6 +480,15 @@ private fun VerticalPages(
                 val step = viewportHeightPx * 0.9f
                 scope.launch { listState.animateScrollBy(if (forward) step else -step) }
             }
+            nav.follow = { page, top ->
+                val height = pageWidthPx / aspects[page]
+                val y = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == page }?.let { it.offset + top * height }
+                if (y == null || y < 0f || y > viewportHeightPx * 0.75f) {
+                    nav.followed {
+                        listState.animateScrollToItem(page, (top * height - viewportHeightPx * 0.15f).roundToInt())
+                    }
+                }
+            }
         }
         LaunchedEffect(listState) {
             snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
@@ -427,7 +503,7 @@ private fun VerticalPages(
         // Kaydırmaya başlayınca menüleri gizle.
         LaunchedEffect(listState) {
             snapshotFlow { listState.isScrollInProgress }
-                .filter { it }
+                .filter { it && !nav.following }
                 .collect { currentOnScrollStart() }
         }
 
@@ -501,6 +577,7 @@ private fun VerticalPages(
                             index = index,
                             widthPx = pageWidthPx,
                             aspect = aspects[index],
+                            marks = mark?.on(index).orEmpty(),
                             placeholder = placeholder,
                             filter = filter,
                         )
@@ -520,6 +597,7 @@ private fun VerticalPages(
 private fun PagedPages(
     doc: PagedDocument,
     nav: PdfNavigator,
+    mark: SpokenMark?,
     twoPages: Boolean,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
     onTap: () -> Unit,
@@ -597,6 +675,9 @@ private fun PagedPages(
             SideEffect {
                 nav.jump = { page, _ -> scope.launch { pager.scrollToPage(page / per) } }
                 nav.turn = ::turn
+                nav.follow = { page, _ ->
+                    if (page / per != pager.currentPage) nav.followed { pager.animateScrollToPage(page / per) }
+                }
             }
             LaunchedEffect(pager) {
                 snapshotFlow { pager.currentPage }.collect { spread ->
@@ -610,7 +691,7 @@ private fun PagedPages(
             }
             LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { save() } }
             LaunchedEffect(pager) {
-                snapshotFlow { pager.isScrollInProgress }.filter { it }.collect { currentOnScrollStart() }
+                snapshotFlow { pager.isScrollInProgress }.filter { it && !nav.following }.collect { currentOnScrollStart() }
             }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { save() }
 
@@ -701,6 +782,7 @@ private fun PagedPages(
                                     index = i,
                                     widthPx = (pw * if (current) renderZoom else 1f).roundToInt(),
                                     aspect = aspects[i],
+                                    marks = mark?.on(i).orEmpty(),
                                     placeholder = placeholder,
                                     filter = filter,
                                 )
@@ -719,6 +801,7 @@ private fun PdfPage(
     index: Int,
     widthPx: Int,
     aspect: Float,
+    marks: List<RectF>,
     placeholder: androidx.compose.ui.graphics.Color,
     filter: androidx.compose.ui.graphics.ColorFilter?,
 ) {
@@ -742,6 +825,17 @@ private fun PdfPage(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (marks.isNotEmpty()) {
+            Canvas(Modifier.fillMaxSize()) {
+                for (box in marks) {
+                    drawRect(
+                        SpeechTint.copy(alpha = 0.4f),
+                        topLeft = Offset(box.left * size.width, box.top * size.height),
+                        size = Size(box.width() * size.width, box.height() * size.height),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -758,6 +852,7 @@ private fun ReaderChrome(
     onToggleBookmark: () -> Unit,
     onAddNote: () -> Unit,
     onJump: (Int) -> Unit,
+    speechControls: @Composable () -> Unit,
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
 
@@ -829,6 +924,7 @@ private fun ReaderChrome(
                             valueRange = 0f..(pageCount - 1).toFloat(),
                         )
                     }
+                    Box(Modifier.align(Alignment.CenterHorizontally)) { speechControls() }
                 }
             }
         }

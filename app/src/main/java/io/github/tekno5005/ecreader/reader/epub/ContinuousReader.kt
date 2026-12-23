@@ -119,13 +119,22 @@ class ContinuousReader(
         run("ECR.setNotes(${notesJson()})")
     }
 
-    suspend fun currentSelection(): Locator? {
+    /** Sesli okunan cümleyi vurgular ve görünür tutar; null vurguyu kaldırır. */
+    fun setSpeech(locator: Locator?) = run("ECR.setSpeech(${locator?.let(::target) ?: "null"})")
+
+    suspend fun visibleText(): VisibleText? =
+        query("ECR.firstText()")?.let { VisibleText(it.getInt("i"), it.getString("before"), it.getString("after")) }
+
+    private suspend fun query(script: String): JSONObject? {
         if (!started) return null
         val json = suspendCancellableCoroutine { cont ->
-            evaluateJavascript("ECR.selectedText()") { if (cont.isActive) cont.resume(it) }
+            evaluateJavascript(script) { if (cont.isActive) cont.resume(it) }
         }
-        if (json == null || json == "null") return null
-        val o = JSONObject(json)
+        return if (json == null || json == "null") null else JSONObject(json)
+    }
+
+    suspend fun currentSelection(): Locator? {
+        val o = query("ECR.selectedText()") ?: return null
         return locate(o.getInt("i"), o.getDouble("progression"))?.copy(
             text = Locator.Text(
                 before = o.getString("before"),
@@ -253,6 +262,7 @@ class ContinuousReader(
             .put("after", file("after"))
             .put("rtl", rtl)
             .put("noteColor", "rgba(255,213,79,0.45)")
+            .put("speechColor", "rgba(100,181,246,0.45)")
     }
 
     // ---------------------------------------------------------------- sayfa ile uygulama arası

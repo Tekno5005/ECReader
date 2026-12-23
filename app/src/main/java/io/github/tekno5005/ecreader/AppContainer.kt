@@ -17,6 +17,7 @@ import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.CoverGenerator
 import io.github.tekno5005.ecreader.scanner.FolderScanner
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.speech.ReadAloud
 import io.github.tekno5005.ecreader.sync.SyncManager
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,8 @@ class AppContainer(context: Context) {
     val annotations: AnnotationRepository by lazy { AnnotationRepository(library, database.annotationDao()) }
 
     val plugins: PluginRepository by lazy { PluginRepository(appContext, settings) }
+
+    val readAloud: ReadAloud by lazy { ReadAloud(appContext, settings) }
 
     val sync: SyncManager by lazy { SyncManager(appContext, database, settings, appScope) }
 }
