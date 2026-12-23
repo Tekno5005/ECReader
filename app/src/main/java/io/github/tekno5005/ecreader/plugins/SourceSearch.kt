@@ -53,6 +53,15 @@ class SourceSearch(private val repo: PluginRepository, private val pkg: String) 
     var nextLabel by mutableStateOf<String?>(null)
         private set
 
+    /** Seçili filtreler; bir sonraki aramada geçerli olur. */
+    var filters by mutableStateOf(repo.filters(pkg))
+        private set
+
+    fun choose(chosen: Set<String>) {
+        filters = chosen
+        repo.setFilters(pkg, chosen)
+    }
+
     val started: Boolean get() = job != null
 
     fun search(query: String) = start(query.trim(), reset = true)
@@ -108,6 +117,7 @@ class SourceSearch(private val repo: PluginRepository, private val pkg: String) 
 
     private fun start(query: String, reset: Boolean) {
         val previous = job
+        val chosen = filters
         job = scope.launch {
             // Eklentiye giden çağrı kesilemez; bitmeden yenisi gönderilirse sıraları karışabilir.
             previous?.cancelAndJoin()
@@ -124,7 +134,7 @@ class SourceSearch(private val repo: PluginRepository, private val pkg: String) 
             val earlier = results
             try {
                 while (true) {
-                    val r = calls.withLock { repo.search(pkg, query, page + 1) }
+                    val r = calls.withLock { repo.search(pkg, query, page + 1, chosen) }
                     results = (earlier + r.items).distinctBy { it.url }
                     message = r.message
                     if (!r.pending) {

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -41,11 +42,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -95,7 +98,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.library.CheckRow
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
+import io.github.tekno5005.ecreader.plugin.api.FilterOption
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.plugin.api.NovelItem
 import io.github.tekno5005.ecreader.plugin.api.PluginInfo
@@ -241,6 +246,7 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
     var query by rememberSaveable { mutableStateOf("") }
     val search = remember(pkg) { repo.searchState(pkg) }
     val settings = remember(pkg) { repo.settingsIntent(pkg) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpened by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(pkg) {
@@ -272,6 +278,18 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
         }
     }
     DisposableEffect(search) { onDispose { search.releaseDetails() } }
+
+    if (filtersOpen) {
+        info?.filters?.let { options ->
+            FilterSheet(options, search.filters) { chosen ->
+                filtersOpen = false
+                if (chosen != search.filters) {
+                    search.choose(chosen)
+                    if (query.isNotBlank()) search.search(query)
+                }
+            }
+        }
+    }
 
     fun submit() {
         focus.clearFocus()
@@ -316,6 +334,31 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            val options = info?.filters.orEmpty()
+            if (options.isNotEmpty()) {
+                item {
+                    val chosen = options.filter { it.id in search.filters }
+                    FilterChip(
+                        selected = chosen.isNotEmpty(),
+                        onClick = {
+                            focus.clearFocus()
+                            filtersOpen = true
+                        },
+                        leadingIcon = { Icon(Icons.Filled.FilterList, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        label = {
+                            Text(
+                                when {
+                                    chosen.isEmpty() -> "Filtre"
+                                    chosen.size <= 2 -> chosen.joinToString { it.label }
+                                    else -> "${chosen.size} seçili"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            }
             if (search.loading || search.message != null) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -343,6 +386,47 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
                         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { search.more() }) {
                             Text(search.nextLabel ?: "Daha fazla")
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Gruplu, çoklu seçim. Seçim panel kapanırken uygulanır. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterSheet(options: List<FilterOption>, initial: Set<String>, onDone: (Set<String>) -> Unit) {
+    val saved = remember(options) { options.map { it.id }.filter { it in initial } }
+    var chosen by rememberSaveable { mutableStateOf(saved) }
+    ModalBottomSheet(onDismissRequest = { onDone(chosen.toSet()) }) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (chosen.isEmpty()) "Filtre yok" else "${chosen.size} seçili",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(enabled = chosen.isNotEmpty(), onClick = { chosen = emptyList() }) { Text("Temizle") }
+            TextButton(onClick = { onDone(chosen.toSet()) }) { Text("Uygula") }
+        }
+        HorizontalDivider()
+        LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), modifier = Modifier.navigationBarsPadding()) {
+            options.groupBy { it.group }.forEach { (group, members) ->
+                val ids = members.map { it.id }
+                if (group != null) {
+                    item(key = "g|$group") {
+                        val all = chosen.containsAll(ids)
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(group, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { chosen = if (all) chosen - ids.toSet() else (chosen + ids).distinct() }) {
+                                Text(if (all) "Hiçbiri" else "Hepsi")
+                            }
+                        }
+                    }
+                }
+                items(members, key = { "o|${it.id}" }) { option ->
+                    CheckRow(option.label, option.id in chosen) { on ->
+                        chosen = if (on) chosen + option.id else chosen - option.id
                     }
                 }
             }

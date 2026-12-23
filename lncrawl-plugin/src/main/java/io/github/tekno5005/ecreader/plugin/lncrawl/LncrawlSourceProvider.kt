@@ -25,9 +25,12 @@ class LncrawlSourceProvider : SourcePluginProvider() {
         language = "mul",
         supportsLinks = true,
         supportsDetails = true,
+        filters = Sites.options,
     )
 
-    override fun search(query: String, page: Int): SearchPage = source().search(query, page)
+    override fun search(query: String, page: Int): SearchPage = search(query, page, emptySet())
+
+    override fun search(query: String, page: Int, filters: Set<String>): SearchPage = source().search(query, page, filters)
 
     override fun novel(url: String): NovelDetails = novel(url, refresh = false)
 

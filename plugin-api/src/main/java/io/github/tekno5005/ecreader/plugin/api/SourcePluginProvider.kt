@@ -30,6 +30,9 @@ abstract class SourcePluginProvider : ContentProvider() {
     abstract fun novel(url: String): NovelDetails
     abstract fun chapter(url: String): ChapterContent
 
+    /** [filters]: kullanıcının seçtiği [PluginInfo.filters] kimlikleri; boşsa filtre yok. */
+    open fun search(query: String, page: Int, filters: Set<String>): SearchPage = search(query, page)
+
     /** [refresh]: kullanıcı yenile düğmesine bastı. Önbellek tutan eklentiler bunu uygular. */
     open fun novel(url: String, refresh: Boolean): NovelDetails = novel(url)
 
@@ -53,8 +56,13 @@ abstract class SourcePluginProvider : ContentProvider() {
             }
             val json = when (method) {
                 PluginContract.METHOD_INFO -> PluginJson.info(info())
-                PluginContract.METHOD_SEARCH ->
-                    PluginJson.searchPage(search(arg.orEmpty(), extras?.getInt(PluginContract.EXTRA_PAGE, 1) ?: 1))
+                PluginContract.METHOD_SEARCH -> PluginJson.searchPage(
+                    search(
+                        arg.orEmpty(),
+                        extras?.getInt(PluginContract.EXTRA_PAGE, 1) ?: 1,
+                        extras?.getStringArray(PluginContract.EXTRA_FILTERS).orEmpty().toSet(),
+                    ),
+                )
                 PluginContract.METHOD_NOVEL -> PluginJson.novel(
                     novel(requireNotNull(arg) { "url eksik" }, extras?.getBoolean(PluginContract.EXTRA_REFRESH) ?: false),
                 )

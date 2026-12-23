@@ -69,6 +69,13 @@ class PluginRepository(private val context: Context, private val settings: Setti
     private val missingCovers = ConcurrentHashMap<String, Long>()
     private val progress = context.getSharedPreferences("plugin_progress", Context.MODE_PRIVATE)
 
+    private val filterPrefs = context.getSharedPreferences("plugin_filters", Context.MODE_PRIVATE)
+
+    /** Kaynakta seçili arama filtreleri. */
+    fun filters(pkg: String): Set<String> = filterPrefs.getStringSet(pkg, null)?.toSet().orEmpty()
+
+    fun setFilters(pkg: String, filters: Set<String>) = filterPrefs.edit().putStringSet(pkg, filters).apply()
+
     /** Kaynağın arama durumu; kitap açılıp geri dönülünce sonuçlar durur. Yalnızca ana iş parçacığından. */
     fun searchState(pkg: String): SourceSearch = searches.getOrPut(pkg) { SourceSearch(this, pkg) }
 
@@ -136,10 +143,13 @@ class PluginRepository(private val context: Context, private val settings: Setti
 
     suspend fun info(pkg: String): PluginInfo = PluginJson.info(call(pkg, PluginContract.METHOD_INFO, null))
 
-    suspend fun search(pkg: String, query: String, page: Int): SearchPage =
-        PluginJson.searchPage(
-            call(pkg, PluginContract.METHOD_SEARCH, query, Bundle().apply { putInt(PluginContract.EXTRA_PAGE, page) }),
-        )
+    suspend fun search(pkg: String, query: String, page: Int, filters: Set<String>): SearchPage {
+        val extras = Bundle().apply {
+            putInt(PluginContract.EXTRA_PAGE, page)
+            putStringArray(PluginContract.EXTRA_FILTERS, filters.toTypedArray())
+        }
+        return PluginJson.searchPage(call(pkg, PluginContract.METHOD_SEARCH, query, extras))
+    }
 
     suspend fun novel(pkg: String, url: String, refresh: Boolean = false): NovelDetails {
         val key = "$pkg|$url"

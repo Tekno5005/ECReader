@@ -8,6 +8,9 @@ package io.github.tekno5005.ecreader.plugin.api
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Aramada işaretlenebilen seçenek, örn. bir site. [group] aynı olanlar tek başlık altında gösterilir. */
+data class FilterOption(val id: String, val label: String, val group: String? = null)
+
 data class PluginInfo(
     /** Kalıcı kimlik, örn. "example-source". */
     val id: String,
@@ -19,6 +22,8 @@ data class PluginInfo(
     val supportsLinks: Boolean = false,
     /** true ise ECReader ekrandaki sonuçlar için [SourcePluginProvider.details] çağırır. */
     val supportsDetails: Boolean = false,
+    /** Boş değilse ECReader arama ekranında filtre düğmesi gösterir; seçilenler aramayla birlikte gönderilir. */
+    val filters: List<FilterOption> = emptyList(),
 )
 
 data class NovelItem(
@@ -79,6 +84,7 @@ object PluginJson {
     fun info(v: PluginInfo) = JSONObject()
         .put("id", v.id).put("name", v.name).put("language", v.language).put("baseUrl", v.baseUrl)
         .put("supportsLinks", v.supportsLinks).put("supportsDetails", v.supportsDetails)
+        .put("filters", JSONArray(v.filters.map { JSONObject().put("id", it.id).put("label", it.label).put("group", it.group) }))
 
     fun info(o: JSONObject) = PluginInfo(
         id = o.getString("id"),
@@ -87,6 +93,12 @@ object PluginJson {
         baseUrl = o.optStr("baseUrl"),
         supportsLinks = o.optBoolean("supportsLinks", false),
         supportsDetails = o.optBoolean("supportsDetails", false),
+        filters = o.optJSONArray("filters")?.let { arr ->
+            List(arr.length()) {
+                val f = arr.getJSONObject(it)
+                FilterOption(f.getString("id"), f.getString("label"), f.optStr("group"))
+            }
+        }.orEmpty(),
     )
 
     private fun item(v: NovelItem) = JSONObject()

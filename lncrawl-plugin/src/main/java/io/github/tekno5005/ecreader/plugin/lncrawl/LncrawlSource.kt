@@ -65,13 +65,23 @@ class LncrawlSource(
     private class Search(
         val query: String,
         val page: Int,
-        val site: String,
-        val jobId: String,
+        val filters: Set<String>,
+        /** Sırayla aranacak siteler; boşsa sunucudaki bütün siteler tek işte aranır. */
+        val sites: List<String>,
+        /** Boş değilse yalnızca bu sitelerin sonuçları gösterilir. */
+        val only: Set<String>,
         val library: List<NovelItem>,
-        val startedAt: Long,
     ) {
+        var at = 0
+        val site: String? get() = sites.getOrNull(at)
+        /** Süren iş; sıradaki site için henüz açılmadıysa null. */
+        var jobId: String? = null
+        var startedAt = 0L
         var found = 0
-        var lastFoundAt = startedAt
+        var lastFoundAt = 0L
+        /** Biten sitelerin sonuçları ve yanıt vermeyen siteler. */
+        val earlier = ArrayList<NovelItem>()
+        val silent = ArrayList<String>()
     }
 
     /** Bir arama sonucunun bilgilerini getiren sunucu işi. */
@@ -91,7 +101,7 @@ class LncrawlSource(
 
     /** Beklemez: arama sürüyorsa pending = true ile eldeki sonuçları döndürür. */
     @Synchronized
-    fun search(text: String, page: Int): SearchPage {
+    fun search(text: String, page: Int, filters: Set<String> = emptySet()): SearchPage {
         val query = text.trim()
         if (query.isEmpty()) {
             val books = shelf.books().map(::shelfItem)
@@ -107,7 +117,8 @@ class LncrawlSource(
         }
         if (query.length !in 2..50) throw LncrawlException("Arama 2 ile 50 karakter arasında olmalı.")
 
-        val search = current?.takeIf { it.query == query && it.page == page } ?: startSearch(query, page)
+        val search = current?.takeIf { it.query == query && it.page == page && it.filters == filters }
+            ?: startSearch(query, page, filters)
         return poll(search)
     }
 
@@ -120,31 +131,85 @@ class LncrawlSource(
         description = infos.info(b.url)?.description,
     )
 
-    private fun startSearch(query: String, page: Int): Search {
+    private fun startSearch(query: String, page: Int, filters: Set<String>): Search {
         // Sunucu, temel hesaplarda aynı anda tek aramaya izin verir.
         cancelActive()
         cancelLookups()
         siteQuery = query
         failed.clear()
         notes.clear()
-        val site = if (page == 1) client.account.site else ""
+        // Filtre ilk sayfa içindir; sonraki sayfa her zaman "Tüm sitelerde ara".
+        val chosen = if (page == 1) Sites.all.filter { it.id in filters } else emptyList()
+        val many = chosen.size > MAX_SITES
+        val hosts = chosen.flatMapTo(HashSet()) { it.domains }
+        val sites = when {
+            page != 1 || many -> emptyList()
+            chosen.isNotEmpty() -> chosen.map { it.id }
+            else -> listOf(client.account.site).filter { it.isNotEmpty() }
+        }
         val library = if (page == 1) {
             shelf.books()
+                .filter { hosts.isEmpty() || inSites(it.url, hosts) }
                 .filter { it.title.contains(query, ignoreCase = true) || it.author?.contains(query, ignoreCase = true) == true }
                 .map(::shelfItem)
         } else {
             emptyList()
         }
-        val body = JSONObject().put("query", query)
-        if (site.isNotEmpty()) body.put("domain", site)
-        val id = client.post("/job/create/search-sources", body).getString("id")
-        activeJob.id = id
-        return Search(query, page, site, id, library, now()).also { current = it }
+        return Search(query, page, filters, sites, if (many) hosts else emptySet(), library).also { current = it }
+    }
+
+    /** Sıradaki sitenin arama işini açar; kabul edilmeyen siteler atlanır. Site kalmadıysa null. */
+    private fun open(search: Search): String? {
+        while (true) {
+            val site = search.site
+            if (site == null && search.sites.isNotEmpty()) return null
+            try {
+                val body = JSONObject().put("query", search.query).put("domain", site)
+                val id = client.post("/job/create/search-sources", body).getString("id")
+                activeJob.id = id
+                search.jobId = id
+                search.startedAt = now()
+                search.lastFoundAt = search.startedAt
+                search.found = 0
+                return id
+            } catch (e: LncrawlException) {
+                // Sunucudaki lncrawl bu siteyi tanımıyor veya reddediyor olabilir.
+                val refused = e.code in 400..499 && e.code != 401 && e.code != 429
+                if (site == null || search.sites.size == 1 || !refused) throw e
+                search.silent += site
+                search.at++
+            }
+        }
+    }
+
+    /** Site sonuçlarını alt alan adıyla veya onsuz verebilir. */
+    private fun inSites(url: String, sites: Set<String>): Boolean {
+        val host = Links.host(url) ?: return false
+        return sites.any { it == host || host.endsWith(".$it") || it.endsWith(".$host") }
+    }
+
+    private fun page(search: Search, found: List<NovelItem>): List<NovelItem> {
+        val known = search.library.mapTo(HashSet()) { it.url.trimEnd('/') }
+        return search.library + (search.earlier + found).filter { it.url.trimEnd('/') !in known }.distinctBy { it.url }
+    }
+
+    /** Seçilen sitelerin hepsi arandı. */
+    private fun finish(search: Search): SearchPage {
+        current = null
+        return SearchPage(
+            items = page(search, emptyList()),
+            hasNextPage = true,
+            message = search.silent.takeIf { it.isNotEmpty() }?.joinToString(prefix = "Yanıt vermeyen siteler: "),
+            nextPageLabel = ALL_LABEL,
+        )
     }
 
     private fun poll(search: Search): SearchPage {
-        val job = client.get("/job/${search.jobId}")
-        val found = job.optJSONObject("extra")?.optJSONArray("search_results").objects().mapNotNull { o ->
+        val id = search.jobId ?: open(search) ?: return finish(search)
+        val job = client.get("/job/$id")
+        val site = search.site
+        val several = search.sites.size > 1
+        val all = job.optJSONObject("extra")?.optJSONArray("search_results").objects().mapNotNull { o ->
             val url = o.text("url") ?: return@mapNotNull null
             val link = Links.novel(url)
             val note = listOfNotNull(Links.host(link), o.text("info")?.let(HtmlText::line)).joinToString(" · ")
@@ -159,42 +224,58 @@ class LncrawlSource(
                 description = known?.description,
             )
         }
-        val known = search.library.mapTo(HashSet()) { it.url.trimEnd('/') }
-        val items = search.library + found.filter { it.url.trimEnd('/') !in known }.distinctBy { it.url }
+        val found = if (search.only.isEmpty()) all else all.filter { inSites(it.url, search.only) }
+        val items = page(search, found)
 
         val done = job.optBoolean("is_done")
         val elapsed = now() - search.startedAt
-        if (found.size != search.found) {
-            search.found = found.size
+        if (all.size != search.found) {
+            search.found = all.size
             search.lastFoundAt = now()
         }
         val complete = when {
             done -> true
-            search.site.isNotEmpty() -> job.optInt("done") > 0
+            site != null -> job.optInt("done") > 0
             // Sunucu, bulunan kitapların sayfaları inene dek işi bitmiş saymaz; sonuç akışının durmasına bakılır.
-            else -> found.isNotEmpty() && elapsed > ALL_MINIMUM && now() - search.lastFoundAt > ALL_QUIET
+            else -> all.isNotEmpty() && elapsed > ALL_MINIMUM && now() - search.lastFoundAt > ALL_QUIET
         }
-        val timedOut = elapsed > if (search.site.isNotEmpty()) SITE_TIMEOUT else ALL_TIMEOUT
+        val timedOut = elapsed > when {
+            several -> SEVERAL_TIMEOUT
+            site != null -> SITE_TIMEOUT
+            else -> ALL_TIMEOUT
+        }
         if (!complete && !timedOut) {
             val seconds = elapsed / 1000
-            val message = "${search.site.ifEmpty { "Tüm siteler" }} aranıyor… $seconds sn"
+            val step = if (several) " (${search.at + 1}/${search.sites.size})" else ""
+            val name = site ?: if (search.only.isEmpty()) "Tüm siteler" else "Seçili siteler"
+            val message = "$name$step aranıyor… $seconds sn"
             return SearchPage(items, hasNextPage = false, pending = true, message = message)
         }
 
         // Sonuçlar alındı. İş sürerse sunucu her sonucun sayfasını da tek tek indirir; gerek yok.
-        current = null
-        if (done) activeJob.id = null else cancelActive()
+        if (!done) cancel(id)
+        activeJob.id = null
+        search.jobId = null
         val failure = if (done && job.optInt("status") == STATUS_FAILED) job.text("error") else null
-        if (failure != null && items.isEmpty() && search.site.isEmpty()) throw LncrawlException("Arama başarısız: ${short(failure)}")
+        if (several && site != null) {
+            search.earlier += found
+            if (failure != null || !complete) search.silent += site
+            search.at++
+            if (search.site == null) return finish(search)
+            val message = "${search.site} (${search.at + 1}/${search.sites.size}) aranıyor…"
+            return SearchPage(items, hasNextPage = false, pending = true, message = message)
+        }
+        current = null
+        if (failure != null && items.isEmpty() && site == null) throw LncrawlException("Arama başarısız: ${short(failure)}")
         return SearchPage(
             items = items,
-            hasNextPage = search.site.isNotEmpty(),
+            hasNextPage = site != null || search.only.isNotEmpty(),
             message = when {
-                failure != null -> "${search.site.ifEmpty { "Arama" }} yanıt vermedi: ${short(failure)}"
+                failure != null -> "${site ?: "Arama"} yanıt vermedi: ${short(failure)}"
                 timedOut && !complete -> "Arama uzun sürdü; o ana kadar gelen sonuçlar gösteriliyor."
                 else -> null
             },
-            nextPageLabel = "Tüm sitelerde ara",
+            nextPageLabel = ALL_LABEL,
         )
     }
 
@@ -449,6 +530,10 @@ class LncrawlSource(
         private const val CHAPTER_PAGE = 100
         private const val STATUS_FAILED = 3
         private const val STATUS_CANCELED = 4
+        private const val ALL_LABEL = "Tüm sitelerde ara"
+        /** Daha çok site seçilirse sırayla aramak uzun sürer; hepsi birlikte aranıp sonuçlar süzülür. */
+        private const val MAX_SITES = 8
+        private const val SEVERAL_TIMEOUT = 60_000L
         private const val SITE_TIMEOUT = 120_000L
         private const val ALL_TIMEOUT = 300_000L
         private const val ALL_MINIMUM = 60_000L

@@ -49,6 +49,8 @@ object PluginContract {
     const val METHOD_COVER = "cover"
 
     const val EXTRA_PAGE = "page"
+    /** search: seçili [FilterOption.id] değerleri (String dizisi). */
+    const val EXTRA_FILTERS = "filters"
     /** novel: true ise bölüm listesi kaynaktan yeniden alınır. */
     const val EXTRA_REFRESH = "refresh"
     /** Çağıran, [KEY_JSON_GZIP] yanıtını okuyabiliyor. */

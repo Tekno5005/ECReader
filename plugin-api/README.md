@@ -25,7 +25,10 @@ döndürün; ECReader aynı sorguyu tekrar tekrar sorar, kullanıcı bu sırada 
 Kapak ve özet: arama yanıtında hazırsa `NovelItem.coverUrl` ve `description` doldurun. Sonradan alınacaksa
 `PluginInfo.supportsDetails = true` yapıp `details(urls)` yöntemini uygulayın; ECReader ekrandaki sonuçlar için
 hepsi dönene dek sorar, boş listeyle işi durdurur. ECReader ağa çıkmadığından resmi `cover(url)` verir;
-küçültme temel sınıfta yapılır. Bu alanların hepsi isteğe bağlıdır.
+küçültme temel sınıfta yapılır.
+
+Filtre: `PluginInfo.filters` doluysa arama ekranında filtre düğmesi çıkar; seçilenler
+`search(query, page, filters)` yöntemine gelir, seçimi ECReader hatırlar. Bu alanların hepsi isteğe bağlıdır.
 
 Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni sunar).
 
