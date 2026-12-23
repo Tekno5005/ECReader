@@ -31,6 +31,7 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür.
+  Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
 
 ## Mimari
 Tek modül, paketlere bölünmüş:

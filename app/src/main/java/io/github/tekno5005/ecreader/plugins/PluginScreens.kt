@@ -277,7 +277,7 @@ fun SourceScreen(repo: PluginRepository, pkg: String, onOpenNovel: (String) -> U
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> CircularProgressIndicator()
-                        hasNext -> OutlinedButton(onClick = { load(reset = false) }) { Text("Daha fazla") }
+                        hasNext -> OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { load(reset = false) }) { Text("Daha fazla") }
                     }
                 }
             }
@@ -461,8 +461,8 @@ fun PluginChapterScreen(
                     }
                     item {
                         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            OutlinedButton(enabled = index > 0, onClick = { onNavigate(index - 1) }) { Text("Önceki") }
-                            OutlinedButton(enabled = index + 1 < count, onClick = { onNavigate(index + 1) }) { Text("Sonraki") }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { onNavigate(index - 1) }) { Text("Önceki") }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index + 1 < count, onClick = { onNavigate(index + 1) }) { Text("Sonraki") }
                         }
                     }
                 }

@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader
 
 import android.os.Bundle
+import android.view.ActionMode
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
+import io.github.tekno5005.ecreader.reader.SelectionMenu
 import io.github.tekno5005.ecreader.reader.VolumeKeys
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
@@ -26,6 +28,10 @@ import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
 class MainActivity : FragmentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         VolumeKeys.dispatch(event) || super.dispatchKeyEvent(event)
+
+    /** Kitapta metin seçilince Android'in menüsü yerine uygulamanın çubuğu (bkz. [SelectionMenu]). */
+    override fun onWindowStartingActionMode(callback: ActionMode.Callback, type: Int): ActionMode? =
+        SelectionMenu.start(this, callback, type) ?: super.onWindowStartingActionMode(callback, type)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

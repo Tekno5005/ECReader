@@ -26,8 +26,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -69,6 +67,8 @@ import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.ui.components.AppMenu
+import io.github.tekno5005.ecreader.ui.components.AppMenuItem
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -288,13 +288,13 @@ private fun <T> ChipRow(items: List<T>, selected: T, label: (T) -> String, onSel
 private fun <T> EnumDropdown(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) {
+        OutlinedButton(onClick = { open = true }, shape = MaterialTheme.shapes.small) {
             Text(label(selected))
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppMenu(expanded = open, onDismiss = { open = false }) {
             items.forEach { item ->
-                DropdownMenuItem(text = { Text(label(item)) }, onClick = {
+                AppMenuItem(text = label(item), selected = item == selected, onClick = {
                     open = false
                     onSelect(item)
                 })
@@ -319,14 +319,16 @@ private fun FontPicker(selected: ReadingFont, onSelect: (ReadingFont) -> Unit) {
     }
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) {
+        OutlinedButton(onClick = { open = true }, shape = MaterialTheme.shapes.small) {
             Text(selected.label, fontFamily = families[selected])
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppMenu(expanded = open, onDismiss = { open = false }) {
             ReadingFont.entries.forEach { f ->
-                DropdownMenuItem(
-                    text = { Text(f.label, fontFamily = families[f], style = MaterialTheme.typography.bodyLarge) },
+                AppMenuItem(
+                    text = f.label,
+                    selected = f == selected,
+                    fontFamily = families[f],
                     onClick = {
                         open = false
                         onSelect(f)
@@ -349,7 +351,7 @@ private fun PercentStepper(value: Double, min: Double, max: Double, step: Double
         if (percent == null) text = (value * 100).roundToInt().toString() else emit(percent / 100.0)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilledTonalIconButton(onClick = { emit(value - step) }, enabled = value > min) {
+        FilledTonalIconButton(onClick = { emit(value - step) }, shape = MaterialTheme.shapes.small, enabled = value > min) {
             Icon(Icons.Filled.Remove, contentDescription = "Azalt")
         }
         OutlinedTextField(
@@ -365,7 +367,7 @@ private fun PercentStepper(value: Double, min: Double, max: Double, step: Double
                 wasFocused = it.isFocused
             },
         )
-        FilledTonalIconButton(onClick = { emit(value + step) }, enabled = value < max) {
+        FilledTonalIconButton(onClick = { emit(value + step) }, shape = MaterialTheme.shapes.small, enabled = value < max) {
             Icon(Icons.Filled.Add, contentDescription = "Artır")
         }
     }

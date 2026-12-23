@@ -102,6 +102,7 @@ fun WordSheet(
                     modifier = Modifier.weight(1f),
                 )
                 Button(
+                    shape = MaterialTheme.shapes.small,
                     enabled = !added,
                     onClick = {
                         scope.launch {

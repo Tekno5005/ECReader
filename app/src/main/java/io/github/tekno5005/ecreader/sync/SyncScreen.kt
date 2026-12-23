@@ -111,11 +111,11 @@ fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Un
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { picker.launch(null) }) {
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picker.launch(null) }) {
                     Text(if (folder == null) "Klasör seç" else "Klasörü değiştir")
                 }
                 if (folder != null) {
-                    Button(enabled = status != SyncStatus.Running, onClick = { scope.launch { sync.syncNow() } }) {
+                    Button(shape = MaterialTheme.shapes.small, enabled = status != SyncStatus.Running, onClick = { scope.launch { sync.syncNow() } }) {
                         Text("Şimdi eşitle")
                     }
                 }

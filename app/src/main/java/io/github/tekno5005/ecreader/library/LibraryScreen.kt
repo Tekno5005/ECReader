@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
@@ -46,8 +47,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
@@ -59,7 +58,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -90,6 +88,8 @@ import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.ui.components.AppMenu
+import io.github.tekno5005.ecreader.ui.components.AppMenuItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,6 +102,7 @@ fun LibraryScreen(
 ) {
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
+    val theme by container.settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
     val snackbar = remember { SnackbarHostState() }
 
     var searching by remember { mutableStateOf(false) }
@@ -161,6 +162,7 @@ fun LibraryScreen(
         topBar = {
             LibraryTopBar(
                 state = state,
+                theme = theme,
                 searching = searching,
                 onSearchChange = { active ->
                     searching = active
@@ -285,6 +287,7 @@ fun LibraryScreen(
 @Composable
 private fun LibraryTopBar(
     state: LibraryUiState,
+    theme: ThemeMode,
     searching: Boolean,
     onSearchChange: (Boolean) -> Unit,
     onQueryChange: (String) -> Unit,
@@ -348,11 +351,11 @@ private fun LibraryTopBar(
                     IconButton(onClick = { sortMenu = true }) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sırala")
                     }
-                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                    AppMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
                         LibrarySort.entries.forEach { sort ->
-                            DropdownMenuItem(
-                                text = { Text(sort.label()) },
-                                leadingIcon = { RadioButton(selected = sort == state.sort, onClick = null) },
+                            AppMenuItem(
+                                text = sort.label(),
+                                selected = sort == state.sort,
                                 onClick = {
                                     sortMenu = false
                                     onSort(sort)
@@ -365,51 +368,53 @@ private fun LibraryTopBar(
                     IconButton(onClick = { moreMenu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "Diğer")
                     }
-                    DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Klasörler") },
-                            leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                    AppMenu(expanded = moreMenu, onDismiss = { moreMenu = false }) {
+                        AppMenuItem(
+                            text = "Klasörler",
+                            icon = Icons.Filled.Folder,
                             onClick = {
                                 moreMenu = false
                                 onFolders()
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Sözlüğüm") },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
+                        AppMenuItem(
+                            text = "Sözlüğüm",
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
                             onClick = {
                                 moreMenu = false
                                 onVocabulary()
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Eklentiler") },
-                            leadingIcon = { Icon(Icons.Filled.Extension, contentDescription = null) },
+                        AppMenuItem(
+                            text = "Eklentiler",
+                            icon = Icons.Filled.Extension,
                             onClick = {
                                 moreMenu = false
                                 onPlugins()
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Eşitleme") },
-                            leadingIcon = { Icon(Icons.Filled.Sync, contentDescription = null) },
+                        AppMenuItem(
+                            text = "Eşitleme",
+                            icon = Icons.Filled.Sync,
                             onClick = {
                                 moreMenu = false
                                 onSync()
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Tema") },
+                        AppMenuItem(
+                            text = "Tema",
+                            icon = Icons.Filled.Contrast,
                             onClick = {
                                 moreMenu = false
                                 themeMenu = true
                             },
                         )
                     }
-                    DropdownMenu(expanded = themeMenu, onDismissRequest = { themeMenu = false }) {
+                    AppMenu(expanded = themeMenu, onDismiss = { themeMenu = false }) {
                         ThemeMode.entries.forEach { mode ->
-                            DropdownMenuItem(
-                                text = { Text(mode.label()) },
+                            AppMenuItem(
+                                text = mode.label(),
+                                selected = mode == theme,
                                 onClick = {
                                     themeMenu = false
                                     onTheme(mode)
@@ -554,7 +559,7 @@ private fun EmptyMessage(text: String, action: String? = null, onAction: () -> U
         Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         if (action != null) {
             Spacer(Modifier.height(16.dp))
-            FilledTonalButton(onClick = onAction) { Text(action) }
+            FilledTonalButton(onClick = onAction, shape = MaterialTheme.shapes.small) { Text(action) }
         }
     }
 }

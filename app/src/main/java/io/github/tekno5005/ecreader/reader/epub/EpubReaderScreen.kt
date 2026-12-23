@@ -75,6 +75,7 @@ import io.github.tekno5005.ecreader.reader.AnnotationsSheet
 import io.github.tekno5005.ecreader.reader.NoteDialog
 import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
+import io.github.tekno5005.ecreader.reader.SelectionBar
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.WordSheet
@@ -370,6 +371,7 @@ private fun EpubContent(
         },
         onAddNote = { locator?.let { newNote = null to it } },
     )
+    SelectionBar(onBack = { navigator?.clearSelection() })
 
     if (showToc) {
         TocSheet(
