@@ -18,3 +18,5 @@ include(":app")
 include(":plugin-api")
 // Altyapıyı denemek için çevrimdışı örnek kaynak eklentisi (ayrı APK).
 include(":sample-plugin")
+// Kendi lncrawl (lightnovel-crawler) sunucusundan web roman okuma eklentisi (ayrı APK).
+include(":lncrawl-plugin")

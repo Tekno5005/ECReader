@@ -15,6 +15,8 @@ data class PluginInfo(
     /** İçerik dili, örn. "en". */
     val language: String,
     val baseUrl: String? = null,
+    /** true ise [SourcePluginProvider.novel] kullanıcının yapıştırdığı site bağlantılarını da kabul eder. */
+    val supportsLinks: Boolean = false,
 )
 
 data class NovelItem(
@@ -22,9 +24,24 @@ data class NovelItem(
     val title: String,
     val author: String? = null,
     val coverUrl: String? = null,
+    /** Listede gösterilecek kısa ek bilgi, örn. site adı. */
+    val note: String? = null,
 )
 
-data class SearchPage(val items: List<NovelItem>, val hasNextPage: Boolean)
+/**
+ * Arama sonucu. Uzun süren aramalarda eklenti beklemeden [pending] = true ile o ana kadarki
+ * sonuçları döndürür; ECReader aynı sorguyu ve sayfayı kısa aralıklarla yeniden ister ve her
+ * yanıt öncekinin yerine geçer.
+ */
+data class SearchPage(
+    val items: List<NovelItem>,
+    val hasNextPage: Boolean,
+    val pending: Boolean = false,
+    /** Kullanıcıya gösterilecek durum, örn. "Siteler aranıyor: 12/80". */
+    val message: String? = null,
+    /** Sonraki sayfa düğmesinin yazısı; boşsa "Daha fazla". */
+    val nextPageLabel: String? = null,
+)
 
 data class ChapterItem(val url: String, val title: String)
 
@@ -47,33 +64,41 @@ object PluginJson {
 
     fun info(v: PluginInfo) = JSONObject()
         .put("id", v.id).put("name", v.name).put("language", v.language).put("baseUrl", v.baseUrl)
+        .put("supportsLinks", v.supportsLinks)
 
     fun info(o: JSONObject) = PluginInfo(
         id = o.getString("id"),
         name = o.getString("name"),
         language = o.optString("language", "und"),
         baseUrl = o.optStr("baseUrl"),
+        supportsLinks = o.optBoolean("supportsLinks", false),
     )
 
     private fun item(v: NovelItem) = JSONObject()
         .put("url", v.url).put("title", v.title).put("author", v.author).put("coverUrl", v.coverUrl)
+        .put("note", v.note)
 
     private fun item(o: JSONObject) = NovelItem(
         url = o.getString("url"),
         title = o.getString("title"),
         author = o.optStr("author"),
         coverUrl = o.optStr("coverUrl"),
+        note = o.optStr("note"),
     )
 
     fun searchPage(v: SearchPage) = JSONObject()
         .put("items", JSONArray(v.items.map(::item)))
         .put("hasNextPage", v.hasNextPage)
+        .put("pending", v.pending).put("message", v.message).put("nextPageLabel", v.nextPageLabel)
 
     fun searchPage(o: JSONObject): SearchPage {
         val arr = o.getJSONArray("items")
         return SearchPage(
             items = List(arr.length()) { item(arr.getJSONObject(it)) },
             hasNextPage = o.optBoolean("hasNextPage", false),
+            pending = o.optBoolean("pending", false),
+            message = o.optStr("message"),
+            nextPageLabel = o.optStr("nextPageLabel"),
         )
     }
 

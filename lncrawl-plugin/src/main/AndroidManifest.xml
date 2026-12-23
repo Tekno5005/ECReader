@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Yedekleme kapalı: hesap bilgileri telefondan çıkmasın. Şifresiz bağlantıya izin verilmez. -->
+    <application
+        android:label="@string/app_name"
+        android:icon="@android:drawable/ic_menu_search"
+        android:theme="@style/Theme.Settings"
+        android:usesCleartextTraffic="false"
+        android:allowBackup="false">
+        <provider
+            android:name=".LncrawlSourceProvider"
+            android:authorities="io.github.tekno5005.ecreader.plugin.lncrawl.source"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.tekno5005.ecreader.SOURCE_PLUGIN" />
+            </intent-filter>
+            <meta-data
+                android:name="io.github.tekno5005.ecreader.PLUGIN_API"
+                android:value="1" />
+        </provider>
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="io.github.tekno5005.ecreader.PLUGIN_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

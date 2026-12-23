@@ -12,14 +12,23 @@ kodunu kendi sürecine yüklemez; eklentinin `ContentProvider`'ını çağırır
 3. Manifeste sağlayıcıyı `PluginContract` belgesindeki gibi ekleyin (intent-filter
    `io.github.tekno5005.ecreader.SOURCE_PLUGIN`, meta-data `PLUGIN_API = 1`).
    Ağ kullanacaksanız eklentinin kendi manifestine `INTERNET` izni ekleyin.
+   Ayar ekranı gerekiyorsa `io.github.tekno5005.ecreader.PLUGIN_SETTINGS` eylemini karşılayan,
+   dışa açık bir Activity ekleyin; ECReader kaynak ekranında ayar düğmesi gösterir.
 4. APK'yı kurun. ECReader'da **⋮ → Eklentiler** ekranında görünür; kullanıcı etkinleştirince
    kullanılabilir. Eklentinin imzası değişirse (farklı anahtarla güncelleme) eklenti devre dışı kalır.
 
-Örnek: `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni sunar).
+Uzun süren aramalar: beklemeden `SearchPage(pending = true, message = …)` ile eldeki sonuçları
+döndürün; ECReader aynı sorguyu tekrar tekrar sorar, kullanıcı bu sırada aramayı durdurabilir.
+`PluginInfo.supportsLinks = true` ise arama kutusuna yapıştırılan bağlantı `novel(url)` ile açılır.
+`novel(url, refresh)` ezilirse yenile düğmesi ayırt edilebilir. Bu alanların hepsi isteğe bağlıdır.
+
+Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni sunar).
 
 ## Sınırlar
 - Yöntemler binder iş parçacığında çağrılır; uzun süren ağ istekleri serbesttir.
 - Bölüm metni en fazla `PluginContract.MAX_CHAPTER_CHARS` karakter (binder ~1 MB sınırı).
+- Büyük yanıtlar (binlerce bölümlük listeler) temel sınıfta kendiliğinden sıkıştırılır.
+- Sağlayıcı dışa açıktır: hesap veya sunucu kullanan eklentiler `callingPackage` denetlemelidir.
 - İçerik düz metin paragraflardır; HTML gösterilmez.
 
 ## Lisans

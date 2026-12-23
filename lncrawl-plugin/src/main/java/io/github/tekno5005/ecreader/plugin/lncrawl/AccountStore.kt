@@ -1,0 +1,104 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.plugin.lncrawl
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONException
+import org.json.JSONObject
+import java.security.GeneralSecurityException
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Hesap bilgileri ve oturum anahtarı. Android Keystore'da üretilen ve telefondan çıkarılamayan
+ * bir anahtarla (AES-GCM) şifrelenip eklentinin özel alanında saklanır; yedeklere girmez.
+ */
+class AccountStore(context: Context) : TokenStore, ActiveJob {
+    private val prefs = context.applicationContext.getSharedPreferences("account", Context.MODE_PRIVATE)
+
+    fun load(): Account? = try {
+        decrypt("account")?.let {
+            val o = JSONObject(it)
+            Account(o.getString("server"), o.getString("user"), o.getString("password"), o.optString("site"))
+        }
+    } catch (e: JSONException) {
+        null
+    }
+
+    fun save(account: Account, token: String?) {
+        val json = JSONObject().put("server", account.server).put("user", account.user)
+            .put("password", account.password).put("site", account.site)
+        prefs.edit().clear()
+            .putString("account", encrypt(json.toString()))
+            .putString("token", token?.let(::encrypt))
+            .putInt("revision", revision + 1)
+            .apply()
+    }
+
+    fun clear() {
+        prefs.edit().clear().putInt("revision", revision + 1).apply()
+        try {
+            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
+        } catch (e: GeneralSecurityException) {
+            // Şifreli veri silindi; kullanılmayan anahtarın kalması sorun değil.
+        }
+    }
+
+    /** Ayarlar her değiştiğinde artar. */
+    val revision: Int get() = prefs.getInt("revision", 0)
+
+    override var token: String?
+        get() = decrypt("token")
+        set(value) = prefs.edit().putString("token", value?.let(::encrypt)).apply()
+
+    override var id: String?
+        get() = prefs.getString("job", null)
+        set(value) = prefs.edit().putString("job", value).apply()
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply { init(spec) }.generateKey()
+    }
+
+    private fun encrypt(text: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
+    }
+
+    /** Anahtar kaybolmuşsa (ör. telefon sıfırlaması) bilgiler yok sayılır, yeniden girilir. */
+    private fun decrypt(name: String): String? {
+        val data = prefs.getString(name, null) ?: return null
+        return try {
+            val bytes = Base64.decode(data, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_BYTES))
+            String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))
+        } catch (e: GeneralSecurityException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private companion object {
+        const val KEYSTORE = "AndroidKeyStore"
+        const val ALIAS = "lncrawl-account"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val IV_BYTES = 12
+    }
+}

@@ -27,7 +27,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
 
 class PluginException(message: String) : RuntimeException(message)
 
@@ -56,6 +58,24 @@ class PluginRepository(private val context: Context, private val settings: Setti
     val trusted: Flow<Set<String>> = settings.trustedPlugins
 
     private val novelCache = LruCache<String, NovelDetails>(16)
+    private val searches = HashMap<String, SourceSearch>()
+    private val progress = context.getSharedPreferences("plugin_progress", Context.MODE_PRIVATE)
+
+    /** Kaynağın arama durumu; kitap açılıp geri dönülünce sonuçlar durur. Yalnızca ana iş parçacığından. */
+    fun searchState(pkg: String): SourceSearch = searches.getOrPut(pkg) { SourceSearch(this, pkg) }
+
+    /** Eklentinin ayar ekranı; yoksa null. */
+    fun settingsIntent(pkg: String): Intent? {
+        val intent = Intent(PluginContract.ACTION_SETTINGS).setPackage(pkg)
+        return intent.resolveActivity(context.packageManager)?.let { intent.setComponent(it) }
+    }
+
+    /** Web romanda en son açılan bölümün sırası. */
+    fun lastChapter(pkg: String, novelUrl: String): Int? =
+        progress.getInt("$pkg|$novelUrl", -1).takeIf { it >= 0 }
+
+    fun setLastChapter(pkg: String, novelUrl: String, index: Int) =
+        progress.edit().putInt("$pkg|$novelUrl", index).apply()
 
     suspend fun discover(): List<InstalledPlugin> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
@@ -116,14 +136,18 @@ class PluginRepository(private val context: Context, private val settings: Setti
     suspend fun novel(pkg: String, url: String, refresh: Boolean = false): NovelDetails {
         val key = "$pkg|$url"
         if (!refresh) novelCache.get(key)?.let { return it }
-        return PluginJson.novel(call(pkg, PluginContract.METHOD_NOVEL, url)).also { novelCache.put(key, it) }
+        return PluginJson.novel(call(
+            pkg, PluginContract.METHOD_NOVEL, url,
+            Bundle().apply { putBoolean(PluginContract.EXTRA_REFRESH, refresh) },
+        )).also { novelCache.put(key, it) }
     }
 
     suspend fun chapter(pkg: String, url: String): ChapterContent =
         PluginJson.chapter(call(pkg, PluginContract.METHOD_CHAPTER, url))
 
-    private suspend fun call(pkg: String, method: String, arg: String?, extras: Bundle? = null): JSONObject {
+    private suspend fun call(pkg: String, method: String, arg: String?, extras: Bundle = Bundle()): JSONObject {
         val authority = authorityFor(pkg)
+        extras.putBoolean(PluginContract.EXTRA_ACCEPT_GZIP, true)
         return withContext(Dispatchers.IO) {
             // "Unstable" istemci: eklenti çökerse ECReader süreci etkilenmez.
             val client = context.contentResolver.acquireUnstableContentProviderClient(authority)
@@ -131,10 +155,14 @@ class PluginRepository(private val context: Context, private val settings: Setti
             try {
                 val result = client.call(method, arg, extras) ?: throw PluginException("Eklenti boş yanıt verdi.")
                 result.getString(PluginContract.KEY_ERROR)?.let { throw PluginException(it) }
-                JSONObject(result.getString(PluginContract.KEY_JSON) ?: throw PluginException("Eklenti boş yanıt verdi."))
+                val packed = result.getByteArray(PluginContract.KEY_JSON_GZIP)
+                    ?.let { bytes -> GZIPInputStream(bytes.inputStream()).bufferedReader().use { it.readText() } }
+                JSONObject(packed ?: result.getString(PluginContract.KEY_JSON) ?: throw PluginException("Eklenti boş yanıt verdi."))
             } catch (e: RemoteException) {
                 throw PluginException("Eklenti yanıt vermedi.")
             } catch (e: JSONException) {
+                throw PluginException("Eklentinin yanıtı okunamadı.")
+            } catch (e: IOException) {
                 throw PluginException("Eklentinin yanıtı okunamadı.")
             } catch (e: RuntimeException) {
                 if (e is PluginException) throw e

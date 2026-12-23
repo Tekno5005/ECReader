@@ -33,13 +33,26 @@ object PluginContract {
     const val META_API = "io.github.tekno5005.ecreader.PLUGIN_API"
     const val API_VERSION = 1
 
+    /**
+     * İsteğe bağlı ayar ekranı: eklenti bu eylemi karşılayan, dışa açık bir Activity tanımlarsa
+     * ECReader kaynak ekranında ayar düğmesi gösterir.
+     */
+    const val ACTION_SETTINGS = "io.github.tekno5005.ecreader.PLUGIN_SETTINGS"
+
     const val METHOD_INFO = "info"
     const val METHOD_SEARCH = "search"
     const val METHOD_NOVEL = "novel"
     const val METHOD_CHAPTER = "chapter"
 
     const val EXTRA_PAGE = "page"
+    /** novel: true ise bölüm listesi kaynaktan yeniden alınır. */
+    const val EXTRA_REFRESH = "refresh"
+    /** Çağıran, [KEY_JSON_GZIP] yanıtını okuyabiliyor. */
+    const val EXTRA_ACCEPT_GZIP = "acceptGzip"
     const val KEY_JSON = "json"
+    /** Uzun yanıtlar (binlerce bölüm) binder sınırını aşmasın diye gzip edilmiş UTF-8 JSON. */
+    const val KEY_JSON_GZIP = "jsonGzip"
+    const val GZIP_THRESHOLD_CHARS = 50_000
     const val KEY_ERROR = "error"
 
     /** Binder işlem sınırı (~1 MB) için bölüm metni üst sınırı. */

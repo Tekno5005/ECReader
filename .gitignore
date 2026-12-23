@@ -8,6 +8,7 @@
 /app/build/
 /plugin-api/build/
 /sample-plugin/build/
+/lncrawl-plugin/build/
 /captures/
 .externalNativeBuild/
 .cxx/

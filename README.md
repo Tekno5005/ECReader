@@ -32,6 +32,9 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CB
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
 - **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
   Eklenti kendi sürecinde çalışır, kullanıcı onayıyla etkinleşir; ayrıntılar `plugin-api/README.md`.
+- **lncrawl eklentisi:** kendi [lightnovel-crawler](https://github.com/lncrawl/lightnovel-crawler) (v4.14) sunucunuzdan
+  web roman arama, bağlantıyla ekleme ve okuma. Sunucu adresi ve giriş bilgileri eklentinin ayar ekranından girilir,
+  telefonda Android Keystore ile şifreli saklanır; yalnızca HTTPS kabul edilir.
 - **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar ve son açılanlar, seçilen bir klasör
   üzerinden eşitlenir (Syncthing, Nextcloud vb. ile; sunucu veya hesap gerekmez).
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
@@ -62,6 +65,7 @@ Tek modül, paketlere bölünmüş:
 - `app`: ECReader
 - `plugin-api`: eklenti sözleşmesi ve temel sınıf (eklenti yazarları kullanır)
 - `sample-plugin`: çevrimdışı örnek kaynak eklentisi (ayrı APK)
+- `lncrawl-plugin`: lncrawl sunucusu eklentisi (ayrı APK, internet izni yalnızca burada)
 
 ## Derleme
 Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).

@@ -10,6 +10,8 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
 
 /**
  * Kaynak eklentilerinin temel sınıfı. Eklenti yazarı yalnızca dört yöntemi uygular;
@@ -25,6 +27,9 @@ abstract class SourcePluginProvider : ContentProvider() {
     abstract fun novel(url: String): NovelDetails
     abstract fun chapter(url: String): ChapterContent
 
+    /** [refresh]: kullanıcı yenile düğmesine bastı. Önbellek tutan eklentiler bunu uygular. */
+    open fun novel(url: String, refresh: Boolean): NovelDetails = novel(url)
+
     final override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val result = Bundle()
         try {
@@ -32,18 +37,31 @@ abstract class SourcePluginProvider : ContentProvider() {
                 PluginContract.METHOD_INFO -> PluginJson.info(info())
                 PluginContract.METHOD_SEARCH ->
                     PluginJson.searchPage(search(arg.orEmpty(), extras?.getInt(PluginContract.EXTRA_PAGE, 1) ?: 1))
-                PluginContract.METHOD_NOVEL -> PluginJson.novel(novel(requireNotNull(arg) { "url eksik" }))
+                PluginContract.METHOD_NOVEL -> PluginJson.novel(
+                    novel(requireNotNull(arg) { "url eksik" }, extras?.getBoolean(PluginContract.EXTRA_REFRESH) ?: false),
+                )
                 PluginContract.METHOD_CHAPTER -> {
                     val content = chapter(requireNotNull(arg) { "url eksik" })
                     PluginJson.chapter(trim(content))
                 }
                 else -> throw IllegalArgumentException("Bilinmeyen yöntem: $method")
             }
-            result.putString(PluginContract.KEY_JSON, json.toString())
+            val text = json.toString()
+            if (text.length > PluginContract.GZIP_THRESHOLD_CHARS && extras?.getBoolean(PluginContract.EXTRA_ACCEPT_GZIP) == true) {
+                result.putByteArray(PluginContract.KEY_JSON_GZIP, gzip(text))
+            } else {
+                result.putString(PluginContract.KEY_JSON, text)
+            }
         } catch (e: Exception) {
             result.putString(PluginContract.KEY_ERROR, e.message ?: e.javaClass.simpleName)
         }
         return result
+    }
+
+    private fun gzip(text: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write(text.toByteArray()) }
+        return out.toByteArray()
     }
 
     private fun trim(c: ChapterContent): ChapterContent {
