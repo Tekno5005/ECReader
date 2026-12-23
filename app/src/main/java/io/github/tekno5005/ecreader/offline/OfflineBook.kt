@@ -49,6 +49,8 @@ data class OfflineBook(
     /** İndirilemeyen bölümler ve nedenleri. */
     val failed: Map<Int, String> = emptyMap(),
     val message: String? = null,
+    /** Kitap tamamlandıktan sonra çıkan, otomatik indirilip bildirilecek bölümler. */
+    val news: Set<Int> = emptySet(),
 ) {
     fun details() = NovelDetails(url, title, author, description, coverUrl, chapters.map { ChapterItem(it.url, it.title) })
 
@@ -102,12 +104,23 @@ data class OfflineBook(
         )
     }
 
+    /** [updated] ile aynı; otomatik güncellenen, eksiği olmayan kitapta yeni bölümleri [news]'e ekler. */
+    fun updatedWithNews(fresh: NovelDetails, have: Set<Int>): OfflineBook {
+        val after = updated(fresh, have)
+        // İlk indirme bitmediyse yeni bölümler de onun parçasıdır.
+        val complete = missing(have).all { it.id in news }
+        val known = after.chapters.mapTo(HashSet()) { it.id }
+        val added = if (autoUpdate && complete) known.filter { it >= nextId } else emptyList()
+        return after.copy(news = news.filterTo(HashSet()) { it in known } + added)
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("pkg", pkg).put("url", url).put("aliases", JSONArray(aliases.toList()))
         .put("title", title).put("author", author).put("description", description).put("coverUrl", coverUrl)
         .put("nextId", nextId).put("format", format.name).put("folder", folder).put("file", file)
         .put("fileKey", fileKey).put("filePending", filePending).put("autoUpdate", autoUpdate)
         .put("checkedAt", checkedAt).put("active", active).put("message", message)
+        .put("news", JSONArray(news.toList()))
         .put("failed", JSONObject().also { o -> failed.forEach { (id, reason) -> o.put(id.toString(), reason) } })
         .put(
             "chapters",
@@ -136,6 +149,7 @@ data class OfflineBook(
             val aliases = o.getJSONArray("aliases")
             val chapters = o.getJSONArray("chapters")
             val failed = o.getJSONObject("failed")
+            val news = o.optJSONArray("news") ?: JSONArray()
             return OfflineBook(
                 id = o.getString("id"),
                 pkg = o.getString("pkg"),
@@ -160,6 +174,7 @@ data class OfflineBook(
                 active = o.optBoolean("active"),
                 failed = failed.keys().asSequence().associate { it.toInt() to failed.getString(it) },
                 message = text("message"),
+                news = List(news.length()) { news.getInt(it) }.toSet(),
             )
         }
     }

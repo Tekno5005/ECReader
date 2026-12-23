@@ -5,6 +5,7 @@
  */
 package io.github.tekno5005.ecreader
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.ActionMode
 import android.view.KeyEvent
@@ -16,17 +17,27 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
+import io.github.tekno5005.ecreader.offline.NewChapterNotice
 import io.github.tekno5005.ecreader.reader.SelectionMenu
 import io.github.tekno5005.ecreader.reader.VolumeKeys
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Tek Activity. FragmentActivity çünkü Readium'un EPUB navigator'ı bir Fragment
  * ve 4. aşamada Compose içine gömülecek.
  */
 class MainActivity : FragmentActivity() {
+    /** Yeni bölüm bildirimine dokunulan kitap; açılınca null olur. */
+    private val noticeBook = MutableStateFlow<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        NewChapterNotice.bookOf(intent)?.let { noticeBook.value = it }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         VolumeKeys.dispatch(event) || super.dispatchKeyEvent(event)
 
@@ -41,6 +52,8 @@ class MainActivity : FragmentActivity() {
         // varsayılan fabrikayla geri yüklemeye çalışır ve uygulama çöker. Bu durumda
         // uygulama kütüphaneden açılır; okuma konumu zaten veritabanında.
         super.onCreate(null)
+        // Yeniden oluşturulan Activity aynı intent'i taşır; dokunuş yalnızca ilk açılışta geçerlidir.
+        if (savedInstanceState == null) noticeBook.value = NewChapterNotice.bookOf(intent)
         val container = (application as ECReaderApp).container
 
         // Eşitleme: öne gelince diğer cihazların değişikliklerini al, arka plana geçince
@@ -63,7 +76,7 @@ class MainActivity : FragmentActivity() {
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
             ECReaderTheme(themeMode = themeMode, accent = accent) {
-                ECReaderNavHost(container = container)
+                ECReaderNavHost(container = container, noticeBook = noticeBook)
             }
         }
     }

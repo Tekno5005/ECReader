@@ -99,7 +99,7 @@ class OfflineBooks(
         val before = _books.value[id]?.book ?: return null
         // Kaynak geçici olarak boş liste verdiyse eldeki korunur.
         if (fresh.chapters.isEmpty()) return before
-        val after = change(id) { it.updated(fresh, _books.value[id]?.sizes?.keys.orEmpty()).copy(checkedAt = System.currentTimeMillis()) }
+        val after = change(id) { it.updatedWithNews(fresh, _books.value[id]?.sizes?.keys.orEmpty()).copy(checkedAt = System.currentTimeMillis()) }
             ?: return null
         // Kalınan bölümün sırası kaymış olabilir.
         plugins.lastChapter(pkg, before.url)?.let { i ->
@@ -148,18 +148,20 @@ class OfflineBooks(
                 autoUpdate = autoUpdate,
                 active = true,
                 message = null,
+                news = emptySet(),
             )
         }
         run()
     }
 
+    // Kullanıcının başlattığı ya da durdurduğu indirme bildirilmez.
     suspend fun resume(id: String) {
-        change(id) { it.copy(active = true, message = null) }
+        change(id) { it.copy(active = true, message = null, news = emptySet()) }
         run()
     }
 
     suspend fun stop(id: String) {
-        change(id) { it.copy(active = false, message = null) }
+        change(id) { it.copy(active = false, message = null, news = emptySet()) }
     }
 
     /** İndirilemeyenleri kaynaktan yeniden ister. */
@@ -176,7 +178,7 @@ class OfflineBooks(
     }
 
     suspend fun setAutoUpdate(id: String, on: Boolean) {
-        change(id) { it.copy(autoUpdate = on) }
+        change(id) { it.copy(autoUpdate = on, news = if (on) it.news else emptySet()) }
         OfflineUpdateJob.schedule(context, needsBackground())
     }
 
@@ -267,7 +269,8 @@ class OfflineBooks(
             }
             val after = _books.value[book.id] ?: continue
             // Kullanıcının durdurduğu ilk indirme kendiliğinden başlamaz; yalnızca yeni ve değişen bölümler.
-            val stopped = !book.active && state.missing > 0
+            // Elle yenilemede listeye giren yeni bölümler durdurulmuş sayılmaz.
+            val stopped = !book.active && book.missing(state.sizes.keys).any { it.id !in book.news }
             if (after.missing > 0 && !stopped) change(book.id) { it.copy(active = true, message = null) }
         }
     }
@@ -317,16 +320,7 @@ class OfflineBooks(
                 return
             }
             val missing = book.missing(state.sizes.keys).filter { it.id !in suspects }
-            if (missing.isEmpty()) {
-                change(id) {
-                    it.copy(
-                        active = false,
-                        failed = it.failed + suspects,
-                        chapters = it.chapters.map { c -> if (c.id in suspects) c.copy(stale = false) else c },
-                    )
-                }
-                return
-            }
+            if (missing.isEmpty()) return finish(id, suspects)
             // Her istekten önce: indirme sürerken mobil ağa geçilmiş olabilir.
             if (!network.allowed.first()) {
                 if (!awaitNetwork(id, maxWait)) return pause(id, WAITING_FOR_WIFI)
@@ -371,6 +365,23 @@ class OfflineBooks(
             commit(id, saved, if (succeeded) suspects else emptyMap())
             if (succeeded) suspects.clear()
         }
+    }
+
+    /** Eksik kalmadı: iş biter, otomatik gelen yeni bölümler bildirilir. */
+    private suspend fun finish(id: String, suspects: Map<Int, String>) = withContext(NonCancellable) {
+        var fresh = 0
+        val book = change(id) {
+            val have = _books.value[id]?.sizes?.keys.orEmpty()
+            val failed = it.failed + suspects
+            fresh = it.news.count { c -> c in have }
+            it.copy(
+                active = false,
+                failed = failed,
+                chapters = it.chapters.map { c -> if (c.id in suspects) c.copy(stale = false) else c },
+                news = it.news.filterTo(HashSet()) { c -> c !in have && c !in failed },
+            )
+        }
+        if (book != null && fresh > 0) NewChapterNotice.show(context, book, fresh)
     }
 
     private suspend fun commit(id: String, saved: Map<Int, Long>, failed: Map<Int, String>) =

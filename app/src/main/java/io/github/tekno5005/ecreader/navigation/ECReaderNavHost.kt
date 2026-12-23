@@ -8,6 +8,7 @@ package io.github.tekno5005.ecreader.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +24,8 @@ import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.PluginsScreen
 import io.github.tekno5005.ecreader.plugins.SourceScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
 object Routes {
@@ -41,13 +44,25 @@ object Routes {
 }
 
 @Composable
-fun ECReaderNavHost(container: AppContainer) {
+fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String?>) {
     val nav = rememberNavController()
     // Açılışta son kitap: Activity her oluşturulduğunda bir kez; geri tuşu kütüphaneye döner.
+    // Bildirimle açıldıysa onun yerine bildirimin kitabı gösterilir.
+    val fromNotice = remember { noticeBook.value != null }
     LaunchedEffect(Unit) {
-        if (!container.settings.autoOpenLast.first()) return@LaunchedEffect
+        if (fromNotice || !container.settings.autoOpenLast.first()) return@LaunchedEffect
         val last = container.library.lastOpenedBookId() ?: return@LaunchedEffect
         if (nav.currentDestination?.route == Routes.LIBRARY) nav.navigate(Routes.reader(last))
+    }
+    LaunchedEffect(Unit) {
+        noticeBook.filterNotNull().collect { id ->
+            container.offline.load()
+            // Kitap bu arada silindiyse kütüphanede kalınır.
+            container.offline.books.value[id]?.book?.let { book ->
+                nav.navigate(Routes.novel(book.pkg, book.url)) { popUpTo(Routes.LIBRARY) }
+            }
+            noticeBook.compareAndSet(id, null)
+        }
     }
     NavHost(navController = nav, startDestination = Routes.LIBRARY) {
         composable(Routes.LIBRARY) {

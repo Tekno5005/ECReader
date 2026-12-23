@@ -8,9 +8,7 @@ package io.github.tekno5005.ecreader.offline
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.DocumentsContract
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import kotlinx.coroutines.launch
@@ -62,6 +59,9 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
     val scope = rememberCoroutineScope()
     val working by offline.working.collectAsStateWithLifecycle()
     val waiting by offline.waiting.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // İzin verilmese de güncelleme çalışır; yalnızca yeni bölüm bildirimi gelmez.
+    val askNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var options by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var showFailed by rememberSaveable { mutableStateOf(false) }
@@ -106,7 +106,13 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Yeni bölümleri otomatik indir", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = book.autoUpdate, onCheckedChange = { on -> scope.launch { offline.setAutoUpdate(book.id, on) } })
+                Switch(
+                    checked = book.autoUpdate,
+                    onCheckedChange = { on ->
+                        scope.launch { offline.setAutoUpdate(book.id, on) }
+                        if (on && NewChapterNotice.needsPermission(context)) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (book.active && book.message == null) {
@@ -207,7 +213,7 @@ private fun OptionsDialog(
         }
     }
     val start = { onStart(format, folder.takeIf { format != OfflineFormat.APP }, auto, wifiOnly) }
-    // Bildirim izni verilmese de indirme çalışır; yalnızca ilerleme bildirimi görünmez.
+    // Bildirim izni verilmese de indirme çalışır; yalnızca bildirimler görünmez.
     val askNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
     AlertDialog(
@@ -252,7 +258,7 @@ private fun OptionsDialog(
                     Column(Modifier.weight(1f)) {
                         Text("Yeni bölümleri otomatik indir")
                         Text(
-                            "İnternet varken yaklaşık 12 saatte bir bakılır.",
+                            "İnternet varken yaklaşık 12 saatte bir bakılır; yeni bölüm inince bildirim gelir.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -265,9 +271,7 @@ private fun OptionsDialog(
             TextButton(
                 enabled = format == OfflineFormat.APP || folder != null,
                 onClick = {
-                    val ask = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    if (ask) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS) else start()
+                    if (NewChapterNotice.needsPermission(context)) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS) else start()
                 },
             ) { Text(if (state == null) "İndir" else "Uygula") }
         },
