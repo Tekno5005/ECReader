@@ -16,8 +16,10 @@ import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.reader.PositionSaver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -82,14 +84,13 @@ class EpubReaderViewModel(
     private val _state = MutableStateFlow<EpubUiState>(EpubUiState.Loading)
     val state: StateFlow<EpubUiState> = _state
 
-    private var book: BookEntity? = null
+    private var positions: PositionSaver? = null
     private var publication: Publication? = null
     private var pages: EpubPages? = null
     private var cleared = false
 
     /** Açılış adımlarının süre logu; ekran son adımları işaretler. */
     val timing = OpenTiming()
-    private var lastSaved: String? = null
 
     init {
         viewModelScope.launch { load() }
@@ -104,11 +105,12 @@ class EpubReaderViewModel(
         val saved = repo.loadPosition(initial)
         val current = repo.book(bookId) ?: initial
         val customTitle = repo.customTitle(current)
-        book = current
+        positions = PositionSaver(repo, appScope, current, saved)
         timing.mark("veritabanı ve kayıtlı konum")
 
         val opened = try {
-            withContext(Dispatchers.IO) { openPublication(current) }
+            // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın (bkz. keepOrClose).
+            withContext(Dispatchers.IO + NonCancellable) { openPublication(current) }
         } catch (e: EpubOpenException) {
             _state.value = EpubUiState.Error("Kitap açılamadı: ${e.message}")
             return
@@ -123,7 +125,7 @@ class EpubReaderViewModel(
             return
         }
 
-        val locator = saved
+        val locator = saved?.locator
             ?.takeIf { it.startsWith("{") }
             ?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
         val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
@@ -155,13 +157,12 @@ class EpubReaderViewModel(
     }
 
     fun savePosition(locator: Locator) {
-        val b = book ?: return
         val p = pages ?: return
-        val json = locator.toJSON().toString()
-        if (json == lastSaved) return
-        lastSaved = json
-        val progress = (locator.locations.totalProgression ?: 0.0).toFloat()
-        appScope.launch { repo.savePosition(b, json, progress, PageProgress(p.page(locator), p.count.coerceAtLeast(1))) }
+        positions?.save(
+            locator = locator.toJSON().toString(),
+            progress = (locator.locations.totalProgression ?: 0.0).toFloat(),
+            pages = PageProgress(p.page(locator), p.count.coerceAtLeast(1)),
+        )
     }
 
     @Synchronized

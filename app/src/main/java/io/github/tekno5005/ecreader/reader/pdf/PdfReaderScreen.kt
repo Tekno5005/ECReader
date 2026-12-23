@@ -404,27 +404,31 @@ private fun VerticalPages(
     val currentOnScrollStart by rememberUpdatedState(onScrollStart)
 
     // Kalıcı yakınlaştırma: sayfalar gerçekten bu genişlikte yerleşir ve render edilir.
-    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
-    // Parmaklar ekrandayken anlık önizleme ölçeği; bırakınca [zoom]'a işlenir.
+    var wantedZoom by rememberSaveable { mutableFloatStateOf(1f) }
+    // Parmaklar ekrandayken anlık önizleme ölçeği; bırakınca [wantedZoom]'a işlenir.
     var gestureZoom by remember { mutableFloatStateOf(1f) }
     var pivot by remember { mutableStateOf(Offset.Zero) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportWidthPx = constraints.maxWidth
         val viewportHeightPx = constraints.maxHeight
+        // Compose 8190 x 262142 pikselden büyük ölçüde hata verip uygulamayı kapatır; uzun şeritli çizgi romanda aşılabilir.
+        val maxZoom = minOf(MAX_ZOOM, 8_000f / viewportWidthPx, 260_000f * aspects.min() / viewportWidthPx).coerceAtLeast(1f)
+        val zoom = min(wantedZoom, maxZoom)
         val pageWidthPx = (viewportWidthPx * zoom).roundToInt()
         val pageWidthDp = with(density) { pageWidthPx.toDp() }
 
-        val listState = remember(doc) {
+        // Ekran genişliği değişince (katlama, döndürme) sayfaların boyu da değişir; liste aynı yerden yeniden kurulur.
+        val listState = remember(doc, viewportWidthPx) {
             LazyListState(
                 firstVisibleItemIndex = nav.page,
-                firstVisibleItemScrollOffset = (nav.fraction * viewportWidthPx / aspects[nav.page]).roundToInt(),
+                firstVisibleItemScrollOffset = (nav.fraction * pageWidthPx / aspects[nav.page]).roundToInt(),
             )
         }
         val hScroll = rememberScrollState()
 
         fun commitZoom(target: Float, focus: Offset) {
-            val newZoom = target.coerceIn(1f, MAX_ZOOM)
+            val newZoom = target.coerceIn(1f, maxZoom)
             val ratio = newZoom / zoom
             gestureZoom = 1f
             if (abs(ratio - 1f) < 0.01f) return
@@ -432,7 +436,7 @@ private fun VerticalPages(
             val firstOffset = listState.firstVisibleItemScrollOffset
             val newV = (firstOffset + focus.y) * ratio - focus.y
             val newH = (hScroll.value + focus.x) * ratio - focus.x
-            zoom = newZoom
+            wantedZoom = newZoom
             scope.launch {
                 withFrameNanos { } // yeni genişlikle yerleşimi bekle
                 listState.scrollToItem(first, 0)
@@ -527,28 +531,32 @@ private fun VerticalPages(
         Box(
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                // Jestler genişlik değişince (yakınlaştırma, katlama) yeniden kurulur; hesapları güncel kalsın.
+                .pointerInput(listState, pageWidthPx, maxZoom) {
                     // İki parmak: yakınlaştırma. Initial geçişinde tüketilir ki liste kaymasın.
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         var pinching = false
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.changes.count { it.pressed } >= 2) {
-                                if (!pinching) {
-                                    pinching = true
-                                    pivot = event.calculateCentroid(useCurrent = true)
+                        try {
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    if (!pinching) {
+                                        pinching = true
+                                        pivot = event.calculateCentroid(useCurrent = true)
+                                    }
+                                    gestureZoom = (gestureZoom * event.calculateZoom())
+                                        .coerceIn(1f / zoom, maxZoom / zoom)
+                                    event.changes.forEach { it.consume() }
                                 }
-                                gestureZoom = (gestureZoom * event.calculateZoom())
-                                    .coerceIn(1f / zoom, MAX_ZOOM / zoom)
-                                event.changes.forEach { it.consume() }
-                            }
-                        } while (event.changes.any { it.pressed })
-                        if (pinching) commitZoom(zoom * gestureZoom, pivot)
+                            } while (event.changes.any { it.pressed })
+                        } finally {
+                            // Hareketi sistem keserse de (bildirim paneli, ekran görüntüsü) sayfa önizlemede kalmaz.
+                            if (pinching) commitZoom(zoom * gestureZoom, pivot)
+                        }
                     }
                 }
-                // Genişlik değişince (yakınlaştırma, katlama) yeniden kurulur; uzun basma hesabı güncel kalsın.
-                .pointerInput(pageWidthPx) {
+                .pointerInput(listState, pageWidthPx, maxZoom) {
                     detectTapGestures(
                         onTap = { currentOnTap() },
                         onLongPress = { at -> lookUpWordAt(at) },
@@ -621,8 +629,8 @@ private fun PagedPages(
         // Bir sayfanın yakınlaştırılmamış genişliği: hem ekrana hem yüksekliğe sığar.
         fun pageWidth(index: Int): Float = min(w.toFloat() / per, h * aspects[index])
 
-        // Ekran döndürülünce (per değişince) aynı sayfadan yeniden kurulur.
-        key(per) {
+        // Ekran döndürülünce veya katlanınca aynı sayfadan, yakınlaştırılmamış olarak yeniden kurulur.
+        key(w, h, per) {
             val scope = rememberCoroutineScope()
             val pager = rememberPagerState(initialPage = nav.page / per) { spreads }
             var zoom by remember { mutableFloatStateOf(1f) }
@@ -651,7 +659,8 @@ private fun PagedPages(
 
             fun save() {
                 val spread = pager.settledPage
-                val page = spread * per
+                // Çift sayfanın sağındaki sayfada kalındıysa o sayfa korunur.
+                val page = if (nav.page / per == spread) nav.page else spread * per
                 onSave(page, 0f, if (spread == spreads - 1) 1f else page.toFloat() / doc.pageCount)
             }
 
@@ -704,28 +713,31 @@ private fun PagedPages(
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                             var pinched = false
                             var panning = false
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val pressed = event.changes.filter { it.pressed }
-                                if (pressed.size >= 2) {
-                                    pinched = true
-                                    zoomTo(zoom * event.calculateZoom(), event.calculateCentroid(useCurrent = true))
-                                    pan = clampPan(pan + event.calculatePan(), zoom)
-                                    event.changes.forEach { it.consume() }
-                                } else if (pressed.size == 1 && (zoom > 1f || pinched)) {
-                                    val change = pressed.first()
-                                    if (!panning && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                        panning = true
+                            try {
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.size >= 2) {
+                                        pinched = true
+                                        zoomTo(zoom * event.calculateZoom(), event.calculateCentroid(useCurrent = true))
+                                        pan = clampPan(pan + event.calculatePan(), zoom)
+                                        event.changes.forEach { it.consume() }
+                                    } else if (pressed.size == 1 && (zoom > 1f || pinched)) {
+                                        val change = pressed.first()
+                                        if (!panning && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                            panning = true
+                                        }
+                                        if (panning || pinched) {
+                                            pan = clampPan(pan + change.positionChange(), zoom)
+                                            change.consume()
+                                        }
                                     }
-                                    if (panning || pinched) {
-                                        pan = clampPan(pan + change.positionChange(), zoom)
-                                        change.consume()
-                                    }
+                                } while (event.changes.any { it.pressed })
+                            } finally {
+                                if (pinched) {
+                                    if (zoom < 1.05f) zoomTo(1f, Offset(w / 2f, h / 2f))
+                                    renderZoom = zoom
                                 }
-                            } while (event.changes.any { it.pressed })
-                            if (pinched) {
-                                if (zoom < 1.05f) zoomTo(1f, Offset(w / 2f, h / 2f))
-                                renderZoom = zoom
                             }
                         }
                     }

@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.util.LruCache
+import io.github.tekno5005.ecreader.data.openForReading
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import java.io.FileNotFoundException
+import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -59,8 +60,8 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) : Paged
      * (çoğu PDF'te sayfalar aynı boyuttadır), sonra kalanları sırayla okur.
      */
     override suspend fun primeAspects(page: Int) = withContext(dispatcher) {
-        if (pageCount == 0 || closed) return@withContext
-        val guess = readAspect(page.coerceIn(0, pageCount - 1))
+        if (pageCount == 0) return@withContext
+        val guess = readAspect(page.coerceIn(0, pageCount - 1)) ?: return@withContext
         _aspects.value = FloatArray(pageCount) { guess }
     }
 
@@ -69,7 +70,7 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) : Paged
         while (start < pageCount && !closed) {
             val end = min(start + 32, pageCount)
             val next = _aspects.value.copyOf()
-            for (i in start until end) next[i] = readAspect(i)
+            for (i in start until end) readAspect(i)?.let { next[i] = it }
             _aspects.value = next
             start = end
             // Bekleyen render işlerine sıra ver.
@@ -77,13 +78,16 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) : Paged
         }
     }
 
-    private fun readAspect(index: Int): Float {
-        val page = renderer.openPage(index)
-        try {
-            return if (page.height > 0) page.width.toFloat() / page.height else DEFAULT_ASPECT
-        } finally {
-            page.close()
-        }
+    private fun readAspect(index: Int): Float? = withPage(index) { pageAspect(it.width, it.height) }
+
+    /**
+     * Sayfayı açıp [read] ile okur; yalnızca [dispatcher] üzerinde çağrılır. PdfRenderer bozuk sayfada hata atar:
+     * o sayfa boş kalır (null), kitabın kalanı okunur.
+     */
+    private inline fun <T> withPage(index: Int, read: (PdfRenderer.Page) -> T?): T? = try {
+        if (closed) null else renderer.openPage(index).use(read)
+    } catch (e: RuntimeException) {
+        null
     }
 
     override fun cached(index: Int, width: Int): Bitmap? = cache.get(key(index, width))
@@ -94,72 +98,39 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) : Paged
         val key = key(index, width)
         cache.get(key)?.let { return it }
         return withContext(dispatcher) {
-            if (closed) return@withContext null
             cache.get(key)?.let { return@withContext it }
-            val page = renderer.openPage(index)
             try {
-                var w = width
-                var h = (w * page.height.toFloat() / page.width).roundToInt()
-                val pixels = w.toLong() * h
-                if (pixels > MAX_PIXELS) {
-                    val s = sqrt(MAX_PIXELS.toDouble() / pixels)
-                    w = (w * s).toInt()
-                    h = (h * s).toInt()
-                }
-                val bitmap = Bitmap.createBitmap(max(1, w), max(1, h), Bitmap.Config.ARGB_8888)
-                bitmap.eraseColor(Color.WHITE)
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                cache.put(key, bitmap)
-                bitmap
+                withPage(index) { draw(it, width) }?.also { cache.put(key, it) }
             } catch (e: OutOfMemoryError) {
                 cache.evictAll()
                 null
-            } finally {
-                page.close()
             }
         }
+    }
+
+    private fun draw(page: PdfRenderer.Page, width: Int): Bitmap? {
+        val aspect = pageAspect(page.width, page.height) ?: return null
+        val w = min(width.toFloat(), sqrt(MAX_PIXELS * aspect))
+        val bitmap = Bitmap.createBitmap(max(1, w.roundToInt()), max(1, (w / aspect).roundToInt()), Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.WHITE)
+        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        return bitmap
     }
 
     /**
      * Sayfada [fx], [fy] (0..1 oranları) noktasındaki kelimeyi ve geçtiği cümleyi döndürür.
      * Metin katmanı olmayan (taranmış) sayfalarda ve Android 15 öncesinde null.
      */
-    override suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? {
-        if (!PdfText.supported || index !in 0 until pageCount) return null
-        return withContext(dispatcher) {
-            if (closed) return@withContext null
-            val page = renderer.openPage(index)
-            try {
-                PdfText.wordAt(page, fx, fy)
-            } catch (e: RuntimeException) {
-                null
-            } finally {
-                page.close()
-            }
-        }
-    }
+    override suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? =
+        withText(index) { PdfText.wordAt(it, fx, fy) }
 
-    override suspend fun pageText(index: Int): String = withText(index, "") { PdfText.pageText(it) }
+    override suspend fun pageText(index: Int): String = withText(index) { PdfText.pageText(it) }.orEmpty()
 
     override suspend fun textBounds(index: Int, range: IntRange): List<RectF> =
-        withText(index, emptyList()) { PdfText.bounds(it, range) }
+        withText(index) { PdfText.bounds(it, range) }.orEmpty()
 
-    private suspend fun <T> withText(index: Int, none: T, read: (PdfRenderer.Page) -> T): T {
-        if (!PdfText.supported || index !in 0 until pageCount) return none
-        return withContext(dispatcher) {
-            if (closed) return@withContext none
-            try {
-                val page = renderer.openPage(index)
-                try {
-                    read(page)
-                } finally {
-                    page.close()
-                }
-            } catch (e: RuntimeException) {
-                none
-            }
-        }
-    }
+    private suspend fun <T> withText(index: Int, read: (PdfRenderer.Page) -> T?): T? =
+        if (PdfText.supported && index in 0 until pageCount) withContext(dispatcher) { withPage(index, read) } else null
 
     override suspend fun close() = withContext(NonCancellable) {
         withContext(dispatcher) {
@@ -172,7 +143,7 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) : Paged
 
     companion object {
         private const val DEFAULT_ASPECT = 1f / 1.414f // A4
-        private const val MAX_PIXELS = 12_000_000L
+        private const val MAX_PIXELS = 12_000_000f
 
         private fun key(index: Int, width: Int): Long = (index.toLong() shl 32) or width.toLong()
 
@@ -181,16 +152,16 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) : Paged
 
         /**
          * @throws SecurityException parola korumalı PDF veya izin kaldırılmış klasör
-         * @throws java.io.IOException bozuk dosya
+         * @throws IOException bozuk veya ulaşılamayan dosya
          */
         suspend fun open(context: Context, uri: Uri): PdfDocument = withContext(Dispatchers.IO) {
-            val pfd = context.contentResolver.openFileDescriptor(uri, "r")
-                ?: throw FileNotFoundException(uri.toString())
+            val pfd = context.contentResolver.openForReading(uri)
             try {
                 PdfDocument(PdfRenderer(pfd))
             } catch (e: Exception) {
                 pfd.close()
-                throw e
+                // Sağlayıcı dosya yerine akış verdiyse (bulut) PdfRenderer IllegalArgumentException atar.
+                throw e as? SecurityException ?: IOException(e)
             }
         }
     }

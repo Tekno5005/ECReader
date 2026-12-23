@@ -7,10 +7,13 @@ package io.github.tekno5005.ecreader.convert
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.util.Xml
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
+import io.github.tekno5005.ecreader.data.openForReading
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -74,7 +77,8 @@ class ConvertedBooks(context: Context) {
         val zipped = input.read() == 'P'.code && input.read() == 'K'.code
         input.reset()
         val source: InputStream = if (zipped) {
-            ZipInputStream(input).apply {
+            // Dosya adı UTF-8 olmayabilir (eski Rusça arşivler); burada yalnızca uzantısına bakılır.
+            ZipInputStream(input, Charsets.ISO_8859_1).apply {
                 while (true) {
                     val entry = nextEntry ?: throw ConvertException("Zip içinde FB2 yok.")
                     if (entry.name.endsWith(".fb2", ignoreCase = true)) break
@@ -87,15 +91,18 @@ class ConvertedBooks(context: Context) {
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
         // Android'in okuyucusu DOCTYPE işlerken karakter adı tanımlatmaz.
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
-        parser.setInput(source, null) // kodlama XML bildiriminden
+        try {
+            parser.setInput(source, null) // kodlama XML bildiriminden
+        } catch (e: XmlPullParserException) {
+            throw ConvertException("FB2 dosyası bozuk ya da metin kodlaması bilinmiyor.")
+        }
         // FB2'de tanımsız ama sık rastlanan HTML adları.
         ENTITIES.forEach { (name, value) -> parser.defineEntityReplacementText(name, value) }
         block(parser)
     }
 
     private fun <T> open(book: BookEntity, block: (InputStream) -> T): T =
-        (resolver.openInputStream(Uri.parse(book.documentUri)) ?: throw IOException("Dosya açılamadı."))
-            .use(block)
+        ParcelFileDescriptor.AutoCloseInputStream(resolver.openForReading(Uri.parse(book.documentUri))).use(block)
 
     private fun InputStream.readLimited(): ByteArray {
         val out = ByteArrayOutputStream()

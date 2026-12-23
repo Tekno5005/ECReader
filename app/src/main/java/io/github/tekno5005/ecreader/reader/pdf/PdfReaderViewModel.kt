@@ -17,10 +17,12 @@ import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.reader.PositionSaver
 import io.github.tekno5005.ecreader.reader.epub.EpubOpenException
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -51,7 +53,7 @@ class PdfReaderViewModel(
     private val _state = MutableStateFlow<PdfUiState>(PdfUiState.Loading)
     val state: StateFlow<PdfUiState> = _state
 
-    private var book: BookEntity? = null
+    private var positions: PositionSaver? = null
     private var document: PagedDocument? = null
 
     init {
@@ -59,23 +61,17 @@ class PdfReaderViewModel(
     }
 
     private suspend fun load() {
-        val initial = repo.book(bookId)
-        if (initial == null) {
+        val book = repo.book(bookId)
+        if (book == null) {
             _state.value = PdfUiState.Error("Kitap bulunamadı. Kütüphaneyi yenileyin.")
             return
         }
-        val locator = repo.loadPosition(initial)
-        // loadPosition parmak izini hesaplamış olabilir; güncel satırı al.
-        val current = repo.book(bookId) ?: initial
-        book = current
+        val saved = repo.loadPosition(book)
+        positions = PositionSaver(repo, appScope, book, saved)
 
         val doc = try {
-            val uri = Uri.parse(current.documentUri)
-            if (current.format == BookFormat.CBZ) {
-                withContext(Dispatchers.IO) { CbzDocument.of(readium.openZip(uri)) }
-            } else {
-                PdfDocument.open(context, uri)
-            }
+            // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın, aşağıda kapatılır.
+            withContext(NonCancellable) { open(book) }
         } catch (e: SecurityException) {
             _state.value = PdfUiState.Error(
                 "Kitap açılamadı. Dosya parola korumalı olabilir ya da klasör izni kaldırılmış olabilir.",
@@ -98,23 +94,26 @@ class PdfReaderViewModel(
             return
         }
 
-        val (page, fraction) = parseLocator(locator, doc.pageCount)
+        val (page, fraction) = parseLocator(saved?.locator, doc.pageCount)
         doc.primeAspects(page)
         doc.loadAllAspects(viewModelScope)
-        _state.value = PdfUiState.Ready(current.title, doc, page, fraction)
+        _state.value = PdfUiState.Ready(book.title, doc, page, fraction)
     }
 
-    /**
-     * Uygulama kapsamında kaydeder: ekran kapanırken de tamamlansın.
-     */
+    private suspend fun open(book: BookEntity): PagedDocument {
+        val uri = Uri.parse(book.documentUri)
+        return if (book.format == BookFormat.CBZ) {
+            withContext(Dispatchers.IO) { CbzDocument.of(readium.openZip(uri)) }
+        } else {
+            PdfDocument.open(context, uri)
+        }
+    }
+
     fun savePosition(page: Int, fraction: Float, progress: Float) {
-        val b = book ?: return
         val count = document?.pageCount ?: return
         // Sona gelindiğinde üstteki değil son sayfa okunmuş sayılır.
         val pages = PageProgress(if (progress >= 1f) count else page + 1, count)
-        appScope.launch {
-            repo.savePosition(b, "pdf:$page:${fraction.coerceIn(0f, 1f)}", progress, pages)
-        }
+        positions?.save("pdf:$page:${fraction.coerceIn(0f, 1f)}", progress, pages)
     }
 
     override fun onCleared() {

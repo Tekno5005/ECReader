@@ -7,14 +7,15 @@ package io.github.tekno5005.ecreader.data
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import java.io.IOException
 
 /*
- * Kullanıcının seçtiği klasördeki (SAF ağacı) ortak işlemler. Klasörü başka bir uygulama sunar: kart takılı
- * değilse yanıt vermez, istemediği isteği herhangi bir hatayla reddeder. İzin dışındaki sorunların hepsi burada
- * IOException olur; "klasör boş" ile "klasöre ulaşılamadı" karışmaz.
+ * Kullanıcının seçtiği klasördeki (SAF ağacı) ortak işlemler. Klasörü ve kitapları başka bir uygulama sunar: kart
+ * takılı değilse yanıt vermez, istemediği isteği herhangi bir hatayla reddeder. İzin dışındaki sorunların hepsi
+ * burada IOException olur; "klasör boş" ile "klasöre ulaşılamadı" karışmaz.
  */
 
 /** Ağacın kök klasörü. */
@@ -74,6 +75,14 @@ fun ContentResolver.createInTree(tree: Uri, mimeType: String, name: String): Uri
     DocumentsContract.createDocument(this, treeRoot(tree), mimeType, name)
 }
 
+/**
+ * Kitap dosyasını okumak için açar.
+ *
+ * @throws SecurityException izin kaldırılmış
+ * @throws IOException dosya yok veya kart takılı değil
+ */
+fun ContentResolver.openForReading(document: Uri): ParcelFileDescriptor = ask { openFileDescriptor(document, "r") }
+
 private inline fun <T : Any> ask(request: () -> T?): T {
     val answer = try {
         request()
@@ -82,7 +91,7 @@ private inline fun <T : Any> ask(request: () -> T?): T {
     } catch (e: RuntimeException) {
         throw IOException(e.message, e)
     }
-    return answer ?: throw IOException("Klasöre ulaşılamıyor.")
+    return answer ?: throw IOException("Klasöre veya dosyaya ulaşılamıyor.")
 }
 
 private val COLUMNS = arrayOf(

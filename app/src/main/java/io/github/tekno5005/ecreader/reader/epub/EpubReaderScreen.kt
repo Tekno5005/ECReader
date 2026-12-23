@@ -5,7 +5,6 @@
  */
 package io.github.tekno5005.ecreader.reader.epub
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.view.ActionMode
@@ -76,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.AnnotationRepository
+import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.reader.AnnotationsSheet
 import io.github.tekno5005.ecreader.reader.NoteDialog
@@ -258,8 +258,8 @@ private fun EpubContent(
     val openExternal: (String) -> Unit = { url ->
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (e: ActivityNotFoundException) {
-            // Bağlantıyı açacak uygulama yok.
+        } catch (e: RuntimeException) {
+            // Bağlantıyı açacak uygulama yok ya da adres başka uygulamaya verilemiyor (file://).
         }
     }
 
@@ -433,7 +433,10 @@ private fun EpubContent(
     }
 
     val currentProgress = locator?.locations?.totalProgression ?: 0.0
-    val bookmarksHere = marks.filter { it.kind == AnnotationKind.BOOKMARK && abs(it.progress - currentProgress) < BOOKMARK_TOLERANCE }
+    val currentPage = ready.pages.page(locator)
+    val bookmarksHere = marks.filter {
+        it.kind == AnnotationKind.BOOKMARK && PageProgress.pageAt(it.progress.toDouble(), ready.pages.count) == currentPage
+    }
 
     EpubChrome(
         visible = chromeVisible,
@@ -453,7 +456,7 @@ private fun EpubContent(
                 } else {
                     annotations.add(
                         bookId, AnnotationKind.BOOKMARK, loc.toJSON().toString(), currentProgress.toFloat(),
-                        label = loc.title ?: "Sayfa ${ready.pages.page(loc)}",
+                        label = loc.title ?: "Sayfa $currentPage",
                     )
                 }
             }
@@ -582,9 +585,6 @@ private fun ContinuousContent(
 }
 
 private const val NOTE_TINT = 0xFFFFD54F.toInt()
-
-/** Aynı yer sayılan ilerleme farkı (~bir sayfanın küçük bir kısmı). */
-private const val BOOKMARK_TOLERANCE = 0.002
 
 private fun parseLocator(json: String): Locator? =
     runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull()

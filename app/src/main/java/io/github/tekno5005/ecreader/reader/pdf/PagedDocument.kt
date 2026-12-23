@@ -11,6 +11,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 
+/** Genişlik / yükseklik; boyutu bozuk sayfada null. Ekrana yerleştirilemeyecek kadar uzun şeritler sınırlanır. */
+internal fun pageAspect(width: Int, height: Int): Float? =
+    if (width > 0 && height > 0) (width.toFloat() / height).coerceIn(1f / 64, 64f) else null
+
 /** Sayfaları resim olarak gösterilen kitap: PDF ya da çizgi roman (CBZ). */
 interface PagedDocument {
     val pageCount: Int

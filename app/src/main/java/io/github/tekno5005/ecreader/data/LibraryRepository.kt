@@ -426,20 +426,29 @@ class LibraryRepository(
         return computed
     }
 
-    suspend fun loadPosition(book: BookEntity): String? = withContext(Dispatchers.IO) {
-        dao.position(computeKey(book))?.locator
+    suspend fun loadPosition(book: BookEntity): ReadingPositionEntity? = withContext(Dispatchers.IO) {
+        dao.position(computeKey(book))
     }
 
-    suspend fun savePosition(book: BookEntity, locator: String, progress: Float, pages: PageProgress) = withContext(Dispatchers.IO) {
+    /** @param unmovedSince kitap açıldığından beri sayfa değişmediyse açılıştaki kaydın tarihi; kayıt o tarihle kalır */
+    suspend fun savePosition(
+        book: BookEntity,
+        locator: String,
+        progress: Float,
+        pages: PageProgress,
+        unmovedSince: Long? = null,
+    ) = withContext(Dispatchers.IO) {
         val clamped = progress.coerceIn(0f, 1f)
         val key = computeKey(book)
         db.withTransaction {
+            // Kitap açıkken başka cihazdan yeni konum geldi, burada ise ilerlenmedi: gelen kalır.
+            if (unmovedSince != null && dao.position(key)?.updatedAt != unmovedSince) return@withTransaction
             dao.upsertPosition(
                 ReadingPositionEntity(
                     key = key,
                     locator = locator,
                     progress = clamped,
-                    updatedAt = System.currentTimeMillis(),
+                    updatedAt = unmovedSince ?: System.currentTimeMillis(),
                     page = pages.page,
                     pageCount = pages.count,
                 ),

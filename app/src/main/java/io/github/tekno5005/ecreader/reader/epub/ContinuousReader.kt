@@ -35,6 +35,7 @@ import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.getOrElse
 import org.readium.r2.shared.util.mediatype.MediaType
+import org.readium.r2.shared.util.use
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.Locale
@@ -319,9 +320,8 @@ class ContinuousReader(
 
     private fun book(encodedPath: String): WebResourceResponse {
         val url = Url(encodedPath) ?: return empty()
-        val resource = publication.get(url) ?: return empty()
         // WebView'un arka plan iş parçacığındayız; beklemek arayüzü durdurmaz.
-        val bytes = runBlocking { resource.read() }.getOrElse { return empty() }
+        val bytes = publication.get(url)?.use { resource -> runBlocking { resource.read() }.getOrElse { null } } ?: return empty()
         val index = indexes[encodedPath]
         val type = (if (index != null) links[index] else publication.linkWithHref(url))?.mediaType?.toString()
             ?: if (index != null) "application/xhtml+xml" else typeByExtension(encodedPath)

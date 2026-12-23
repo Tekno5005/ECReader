@@ -46,13 +46,19 @@ object Routes {
 @Composable
 fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String?>) {
     val nav = rememberNavController()
+    // Kapanan ekran, geçiş bitene kadar dokunulabilir durur. Hızlı ikinci dokunuş aynı ekranı bir daha açmasın;
+    // geri düğmesinde de alttaki ekranı kapatmasın (kütüphane de kapanınca boş ekran kalırdı).
+    fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
+    fun close(route: String) {
+        nav.popBackStack(route, inclusive = true)
+    }
     // Açılışta son kitap: Activity her oluşturulduğunda bir kez; geri tuşu kütüphaneye döner.
     // Bildirimle açıldıysa onun yerine bildirimin kitabı gösterilir.
     val fromNotice = remember { noticeBook.value != null }
     LaunchedEffect(Unit) {
         if (fromNotice || !container.settings.autoOpenLast.first()) return@LaunchedEffect
         val last = container.library.lastOpenedBookId() ?: return@LaunchedEffect
-        if (nav.currentDestination?.route == Routes.LIBRARY) nav.navigate(Routes.reader(last))
+        if (nav.currentDestination?.route == Routes.LIBRARY) open(Routes.reader(last))
     }
     LaunchedEffect(Unit) {
         noticeBook.filterNotNull().collect { id ->
@@ -68,11 +74,11 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         composable(Routes.LIBRARY) {
             LibraryScreen(
                 container = container,
-                onOpenBook = { id -> nav.navigate(Routes.reader(id)) },
-                onOpenVocabulary = { nav.navigate(Routes.VOCABULARY) },
-                onOpenPlugins = { nav.navigate(Routes.PLUGINS) },
-                onOpenSync = { nav.navigate(Routes.SYNC) },
-                onOpenNovels = { nav.navigate(Routes.source(PluginRepository.LNCRAWL)) },
+                onOpenBook = { id -> open(Routes.reader(id)) },
+                onOpenVocabulary = { open(Routes.VOCABULARY) },
+                onOpenPlugins = { open(Routes.PLUGINS) },
+                onOpenSync = { open(Routes.SYNC) },
+                onOpenNovels = { open(Routes.source(PluginRepository.LNCRAWL)) },
             )
         }
         composable(
@@ -82,22 +88,22 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
             ReaderScreen(
                 bookId = entry.arguments?.getLong("bookId") ?: -1L,
                 container = container,
-                onBack = { nav.popBackStack() },
+                onBack = { close(Routes.READER) },
             )
         }
         composable(Routes.VOCABULARY) {
-            VocabularyScreen(words = container.words, onBack = { nav.popBackStack() })
+            VocabularyScreen(words = container.words, onBack = { close(Routes.VOCABULARY) })
         }
         composable(Routes.SYNC) {
-            SyncScreen(sync = container.sync, settings = container.settings, onBack = { nav.popBackStack() })
+            SyncScreen(sync = container.sync, settings = container.settings, onBack = { close(Routes.SYNC) })
         }
         composable(Routes.PLUGINS) {
             PluginsScreen(
                 repo = container.plugins,
                 offline = container.offline,
-                onOpenNovel = { pkg, url -> nav.navigate(Routes.novel(pkg, url)) },
-                onOpen = { pkg -> nav.navigate(Routes.source(pkg)) },
-                onBack = { nav.popBackStack() },
+                onOpenNovel = { pkg, url -> open(Routes.novel(pkg, url)) },
+                onOpen = { pkg -> open(Routes.source(pkg)) },
+                onBack = { close(Routes.PLUGINS) },
             )
         }
         composable(Routes.SOURCE, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) { e ->
@@ -106,8 +112,8 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 repo = container.plugins,
                 offline = container.offline,
                 pkg = pkg,
-                onOpenNovel = { url -> nav.navigate(Routes.novel(pkg, url)) },
-                onBack = { nav.popBackStack() },
+                onOpenNovel = { url -> open(Routes.novel(pkg, url)) },
+                onBack = { close(Routes.SOURCE) },
             )
         }
         composable(
@@ -124,8 +130,8 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 offline = container.offline,
                 pkg = pkg,
                 url = url,
-                onOpenChapter = { i -> nav.navigate(Routes.chapter(pkg, url, i)) },
-                onBack = { nav.popBackStack() },
+                onOpenChapter = { i -> open(Routes.chapter(pkg, url, i)) },
+                onBack = { close(Routes.NOVEL) },
             )
         }
         composable(
@@ -150,7 +156,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onNavigate = { i ->
                     nav.navigate(Routes.chapter(pkg, url, i)) { popUpTo(Routes.NOVEL) }
                 },
-                onBack = { nav.popBackStack() },
+                onBack = { close(Routes.CHAPTER) },
             )
         }
     }

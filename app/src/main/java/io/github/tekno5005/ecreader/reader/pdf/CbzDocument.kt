@@ -75,7 +75,7 @@ class CbzDocument private constructor(
     private suspend fun readAspect(index: Int): Float? {
         // Boyut genellikle dosyanın başındadır; büyük EXIF bloğu varsa resmin tamamı okunur.
         val size = read(index, HEADER)?.let(::bounds) ?: read(index)?.let(::bounds) ?: return null
-        return size.first.toFloat() / size.second
+        return pageAspect(size.first, size.second)
     }
 
     private fun bounds(bytes: ByteArray): Pair<Int, Int>? {

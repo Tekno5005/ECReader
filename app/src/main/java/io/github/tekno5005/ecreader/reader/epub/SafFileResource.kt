@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
+import io.github.tekno5005.ecreader.data.openForReading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.readium.r2.shared.util.AbsoluteUrl
@@ -71,13 +72,14 @@ class SafFileResource private constructor(
     }
 
     companion object {
-        /** Sağlayıcı gerçek bir dosya vermiyorsa (ör. bulut akışı) null. */
+        /**
+         * Sağlayıcı gerçek bir dosya vermiyorsa (ör. bulut akışı) null.
+         *
+         * @throws SecurityException izin kaldırılmış
+         * @throws IOException dosyaya ulaşılamıyor
+         */
         fun open(resolver: ContentResolver, uri: Uri, url: AbsoluteUrl): SafFileResource? {
-            val pfd = try {
-                resolver.openFileDescriptor(uri, "r")
-            } catch (e: Exception) {
-                null
-            } ?: return null
+            val pfd = resolver.openForReading(uri)
             val size = pfd.statSize
             if (size <= 0) {
                 pfd.close()

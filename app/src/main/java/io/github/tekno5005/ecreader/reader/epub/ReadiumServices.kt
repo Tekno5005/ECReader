@@ -59,6 +59,9 @@ class ReadiumServices(context: Context) {
      * parçacığında sürdüğü için ana iş parçacığından çağrılmamalı.
      *
      * @param positionsKey konum listesinin önbellek anahtarı (parmak izi); null ise saklanmaz.
+     * @throws EpubOpenException EPUB değil veya bozuk
+     * @throws SecurityException izin kaldırılmış
+     * @throws java.io.IOException dosyaya ulaşılamıyor
      */
     suspend fun open(uri: Uri, positionsKey: String? = null, timing: OpenTiming? = null): OpenedEpub {
         val url = uri.toAbsoluteUrl() ?: throw EpubOpenException("Geçersiz dosya adresi.")
@@ -95,7 +98,7 @@ class ReadiumServices(context: Context) {
         return OpenedEpub(publication, toc)
     }
 
-    /** Zip dosyasını (CBZ) rastgele erişimle açar; çağıran kapatır. */
+    /** Zip dosyasını (CBZ) rastgele erişimle açar; çağıran kapatır. Hataları [open] ile aynıdır. */
     suspend fun openZip(uri: Uri): Container<Resource> {
         val url = uri.toAbsoluteUrl() ?: throw EpubOpenException("Geçersiz dosya adresi.")
         val file = SafFileResource.open(appContext.contentResolver, uri, url)
