@@ -207,7 +207,16 @@ class LncrawlSource(
 
     private fun poll(search: Search): SearchPage {
         val id = search.jobId ?: open(search) ?: return finish(search)
-        val job = client.get("/job/$id")
+        val job = try {
+            client.get("/job/$id")
+        } catch (e: LncrawlException) {
+            // İş sunucudan silinmiş; "Yeniden dene" aynı işi değil, yeni bir aramayı sorsun.
+            if (e.code == 404) {
+                current = null
+                activeJob.id = null
+            }
+            throw e
+        }
         val site = search.site
         val several = search.sites.size > 1
         val all = job.optJSONObject("extra")?.optJSONArray("search_results").objects().mapNotNull { o ->

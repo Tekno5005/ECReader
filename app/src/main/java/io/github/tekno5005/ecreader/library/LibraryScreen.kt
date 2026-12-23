@@ -126,7 +126,7 @@ fun LibraryScreen(
         }
     }
 
-    var searching by remember { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -240,7 +240,7 @@ fun LibraryScreen(
                     state.books.isEmpty() && state.query.isNotBlank() -> EmptyMessage("\"${state.query}\" için sonuç yok.")
                     state.books.isEmpty() && state.filter != LibraryFilter.All -> EmptyMessage(state.filter.emptyText())
                     state.books.isEmpty() -> EmptyMessage(
-                        "Eklenen klasörlerde PDF veya EPUB bulunamadı.\nYenilemek için aşağı çekin.",
+                        "Eklenen klasörlerde kitap bulunamadı.\nYenilemek için aşağı çekin.",
                     )
                     state.viewMode == LibraryViewMode.GRID -> BookGrid(state, actions, onLongPress = { sheetFor = it.id })
                     else -> BookList(state, actions, onLongPress = { sheetFor = it.id })

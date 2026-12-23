@@ -15,6 +15,8 @@ import io.github.tekno5005.ecreader.convert.EpubWriter
 import io.github.tekno5005.ecreader.convert.TxtParser
 import io.github.tekno5005.ecreader.convert.escapeXml
 import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.data.createInTree
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -45,6 +47,8 @@ internal class OfflineExporter(
             } ?: return null
             created = null
             return Result(target.toString(), key.ifEmpty { null })
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SecurityException) {
             throw IOException("Klasöre yazma izni yok; klasörü yeniden seçin.")
         } catch (e: RuntimeException) {
@@ -74,11 +78,8 @@ internal class OfflineExporter(
 
     private fun create(book: OfflineBook): Uri {
         val tree = Uri.parse(book.folder ?: throw IOException("Klasör seçilmemiş."))
-        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val name = book.title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').take(100).ifBlank { "Kitap" }
-        return DocumentsContract.createDocument(
-            context.contentResolver, parent, book.format.mimeType, "$name.${book.format.extension}",
-        ) ?: throw IOException("Dosya oluşturulamadı.")
+        return context.contentResolver.createInTree(tree, book.format.mimeType, "$name.${book.format.extension}")
     }
 
     private fun language(book: OfflineBook): String? =

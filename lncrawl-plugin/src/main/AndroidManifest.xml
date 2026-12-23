@@ -23,6 +23,7 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="io.github.tekno5005.ecreader.PLUGIN_SETTINGS" />

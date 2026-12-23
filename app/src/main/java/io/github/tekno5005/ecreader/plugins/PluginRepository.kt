@@ -138,7 +138,7 @@ class PluginRepository(
                 apiVersion = api,
                 certSha256 = cert,
             )
-        }.sortedBy { it.label.lowercase() }
+        }.sortedBy { it.label.lowercase() }.distinctBy { it.packageName } // bir APK'da birden çok kaynak olabilir
     }
 
     suspend fun setTrusted(plugin: InstalledPlugin, trusted: Boolean) =

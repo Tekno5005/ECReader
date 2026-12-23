@@ -116,7 +116,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
                     return@launch
                 }
                 _state.value = _state.value?.copy(current = from)
-                if (prepare(from) && _state.value?.playing == true) play(from)
+                begin(from)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -149,7 +149,14 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val from = s.current ?: return
         _state.value = s.copy(playing = true, message = null, missingVoice = false)
         ReadAloudService.start(context)
-        startJob = scope.launch { if (prepare(from) && _state.value?.playing == true) play(from) }
+        startJob = scope.launch { begin(from) }
+    }
+
+    /** Ses hazırlanırken okuma duraklatılmış ya da başka cümleye geçilmiş olabilir. */
+    private suspend fun begin(from: Spoken) {
+        if (!prepare(from)) return
+        val s = _state.value ?: return
+        if (s.playing) play(s.current ?: from)
     }
 
     fun next() = seek { nextOf(it) }
@@ -267,7 +274,6 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
 
     private fun onStarted(id: String) {
         val item = queued[id] ?: return
-        errors = 0
         wakeLock.acquire(WAKE_MS)
         _state.value = _state.value?.copy(current = item)
         if (viewers == 0) source?.save(item.unit, item.sentence)
@@ -276,7 +282,9 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
 
     private fun onFinished(id: String, failed: Boolean) {
         if (queued.remove(id) == null) return
-        if (failed && ++errors >= MAX_ERRORS) {
+        // Ses çıkışı açılamadığında motor cümleyi "başladı" deyip hatayla bitirir; art arda hatalar sayılır.
+        errors = if (failed) errors + 1 else 0
+        if (errors >= MAX_ERRORS) {
             fail("Ses motoru metni okuyamadı.")
         } else if (ended && queued.isEmpty()) {
             finish()

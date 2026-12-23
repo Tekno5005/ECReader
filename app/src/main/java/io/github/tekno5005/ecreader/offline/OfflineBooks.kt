@@ -436,7 +436,8 @@ class OfflineBooks(
                     now.copy(
                         file = result.file,
                         fileKey = result.fileKey,
-                        filePending = now.chapters != book.chapters,
+                        // Yazılırken gelen bölümler dosyada yok.
+                        filePending = now.chapters != book.chapters || _books.value[book.id]?.sizes != state.sizes,
                         message = null,
                     )
                 }

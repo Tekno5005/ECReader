@@ -721,6 +721,12 @@ fun PluginChapterScreen(
             onNavigate(unit)
         }
     }
+    /** Kullanıcı bölüm değiştirince okuma durur; yoksa yeni ekran okunan bölüme geri dönerdi. */
+    fun open(chapter: Int) {
+        readAloud.stop(speechKey)
+        if (chapter > index) scroll.leaveForNext()
+        onNavigate(chapter)
+    }
     // Metnin dizilişini değiştiren her şeyden sonra aynı metne dönülür.
     var width by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -776,13 +782,10 @@ fun PluginChapterScreen(
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Filled.FormatSize, contentDescription = "Görünüm ayarları")
                     }
-                    IconButton(enabled = index > 0, onClick = { onNavigate(index - 1) }) {
+                    IconButton(enabled = index > 0, onClick = { open(index - 1) }) {
                         Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Önceki bölüm")
                     }
-                    IconButton(enabled = index + 1 < count, onClick = {
-                        scroll.leaveForNext()
-                        onNavigate(index + 1)
-                    }) {
+                    IconButton(enabled = index + 1 < count, onClick = { open(index + 1) }) {
                         Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Sonraki bölüm")
                     }
                 },
@@ -863,15 +866,8 @@ fun PluginChapterScreen(
                     }
                     item {
                         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { onNavigate(index - 1) }) { Text("Önceki") }
-                            OutlinedButton(
-                                shape = MaterialTheme.shapes.small,
-                                enabled = index + 1 < count,
-                                onClick = {
-                                    scroll.leaveForNext()
-                                    onNavigate(index + 1)
-                                },
-                            ) { Text("Sonraki") }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { open(index - 1) }) { Text("Önceki") }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index + 1 < count, onClick = { open(index + 1) }) { Text("Sonraki") }
                         }
                     }
                 }
