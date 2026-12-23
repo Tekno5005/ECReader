@@ -27,7 +27,7 @@ class SettingsRepository(private val context: Context) {
 
     val themeMode: Flow<ThemeMode> = enumPref(KEY_THEME, ThemeMode.SYSTEM)
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
-    val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.GRID)
+    val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.LIST)
     /**
      * Yeniden akan metnin görünümü. Önceki sürümün ayrı tuttuğu yazı tipi ve boyut
      * tercihleri varsa ilk okumada bunlardan oluşturulur.

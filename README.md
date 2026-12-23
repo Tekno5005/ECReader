@@ -10,6 +10,9 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF ve EPUB destekler.
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
   Artımlı tarama, PDF ve EPUB kapakları, EPUB'dan başlık/yazar, ızgara/liste, arama, sıralama,
   "Okumaya devam et" satırı, aşağı çekerek yenileme.
+- **Kitap kartları:** tür, boyut ve ilerleme çizgisi; favori, okunacak, okundu, raflar, paylaşma, başlık/yazar düzenleme,
+  kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
+  Favoriler, Okunacaklar, Okundu, raflar ve Kaldırılanlar kütüphanede filtredir.
 - **PDF okuyucu:** dikey kaydırma veya yatay sayfa çevirme (yatay ekranda iki sayfa), iki parmakla ve çift dokunmayla yakınlaştırma,
   sayfa kaydırıcısı, tam ekran.
 - **EPUB okuyucu:** sayfalı veya kaydırmalı görünüm, kenara dokunarak sayfa çevirme, içindekiler.
@@ -34,7 +37,7 @@ Tek modül, paketlere bölünmüş:
 
 | Paket | İçerik |
 |---|---|
-| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`), `LibraryRepository` |
+| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`), `LibraryRepository` |
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, EPUB meta veri çıkarıcı, parmak izi |
 | `library` | Kütüphane ekranı ve ViewModel'i |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |
@@ -56,6 +59,8 @@ Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).
 ```
 ./gradlew assembleDebug
 ```
+
+EPUB açılış adımlarının süreleri `ECReaderAcilis` etiketiyle loglanır: `adb logcat -s ECReaderAcilis`
 
 ## Lisans
 ECReader, GPL-3.0-or-later ile lisanslanmıştır. Ayrıntılar için [LICENSE](LICENSE).

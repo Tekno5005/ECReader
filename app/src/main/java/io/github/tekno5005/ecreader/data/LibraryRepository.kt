@@ -8,6 +8,7 @@ package io.github.tekno5005.ecreader.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.room.withTransaction
 import io.github.tekno5005.ecreader.scanner.CoverGenerator
 import io.github.tekno5005.ecreader.scanner.EpubMetadataExtractor
@@ -16,17 +17,21 @@ import io.github.tekno5005.ecreader.scanner.FolderScanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
 
 data class ScanReport(
     val added: Int,
     val removed: Int,
     val failedFolders: List<String>,
 )
+
+enum class DeleteFileResult { DELETED, NEEDS_PERMISSION, FAILED }
 
 class LibraryRepository(
     context: Context,
@@ -39,13 +44,108 @@ class LibraryRepository(
 ) {
     private val resolver = context.contentResolver
     private val dao = db.libraryDao()
+    private val marksDao = db.bookMarksDao()
     private val scanMutex = Mutex()
     private val enrichMutex = Mutex()
 
-    val books: Flow<List<BookEntity>> = dao.observeBooks()
+    val books: Flow<List<LibraryBook>> =
+        combine(dao.observeBooks(), marksDao.observeMarks(), marksDao.observeShelfBooks()) { books, marks, shelfBooks ->
+            val marksByKey = marks.associateBy { it.bookKey }
+            val shelvesByKey = shelfBooks.groupBy({ it.bookKey }, { it.shelfId })
+            books.map { book ->
+                val key = book.knownKey()
+                val m = marksByKey[key]
+                LibraryBook(
+                    book = book.withCustom(m),
+                    originalTitle = book.title,
+                    originalAuthor = book.author,
+                    favorite = m?.favorite == true,
+                    toRead = m?.toRead == true,
+                    finished = m?.finished == true,
+                    hidden = m?.hidden == true,
+                    shelfIds = shelvesByKey[key]?.toSet().orEmpty(),
+                )
+            }
+        }
+    val shelves: Flow<List<ShelfEntity>> = marksDao.observeShelves()
     val folders: Flow<List<FolderEntity>> = dao.observeFolders()
 
-    suspend fun book(id: Long): BookEntity? = dao.book(id)
+    /** Kullanıcının verdiği başlık/yazar uygulanmış kitap. */
+    suspend fun book(id: Long): BookEntity? =
+        dao.book(id)?.let { it.withCustom(marksDao.marks(it.knownKey())) }
+
+    /** Kullanıcı başlığı değiştirdiyse o, değilse null. */
+    suspend fun customTitle(book: BookEntity): String? = marksDao.marks(book.knownKey())?.customTitle
+
+    private fun BookEntity.knownKey(): String = fingerprint?.takeIf { it.isNotEmpty() } ?: ("uri:$documentUri")
+
+    private fun BookEntity.withCustom(m: BookMarksEntity?): BookEntity = when {
+        m == null || (m.customTitle == null && m.customAuthor == null) -> this
+        else -> copy(
+            title = m.customTitle ?: title,
+            author = if (m.customAuthor != null) m.customAuthor.ifEmpty { null } else author,
+        )
+    }
+
+    // --- İşaretler ve raflar ---
+
+    /** Kitabın işaretlerini değiştirir (favori, okunacak, okundu, gizli, başlık/yazar). */
+    suspend fun updateMarks(bookId: Long, change: (BookMarksEntity) -> BookMarksEntity) = withContext(Dispatchers.IO) {
+        val book = dao.book(bookId) ?: return@withContext
+        val key = computeKey(book)
+        db.withTransaction {
+            val current = marksDao.marks(key) ?: BookMarksEntity(bookKey = key)
+            marksDao.upsertMarks(change(current).copy(bookKey = key, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun setOnShelf(bookId: Long, shelfId: Long, on: Boolean) = withContext(Dispatchers.IO) {
+        val book = dao.book(bookId) ?: return@withContext
+        val key = computeKey(book)
+        if (on) marksDao.addToShelf(ShelfBookEntity(shelfId, key)) else marksDao.removeFromShelf(shelfId, key)
+    }
+
+    /** Rafı oluşturur (aynı ad varsa onu kullanır) ve kitabı ekler. */
+    suspend fun addToNewShelf(bookId: Long, name: String) = withContext(Dispatchers.IO) {
+        val book = dao.book(bookId) ?: return@withContext
+        val key = computeKey(book)
+        db.withTransaction {
+            val shelfId = marksDao.shelfByName(name)?.id
+                ?: marksDao.insertShelf(ShelfEntity(name = name, createdAt = System.currentTimeMillis()))
+            marksDao.addToShelf(ShelfBookEntity(shelfId, key))
+        }
+    }
+
+    suspend fun deleteShelf(shelfId: Long) = marksDao.deleteShelf(shelfId)
+
+    // --- Dosyayı silme ---
+
+    suspend fun folderOf(bookId: Long): FolderEntity? = dao.book(bookId)?.let { dao.folder(it.folderId) }
+
+    /** Klasörler salt okunur izinle eklenir; yazma izni yalnızca dosya silinecekse istenir. */
+    suspend fun grantWrite(treeUri: Uri) = withContext(Dispatchers.IO) {
+        resolver.takePersistableUriPermission(treeUri, READ_WRITE)
+    }
+
+    /** Kitap dosyasını cihazdan kalıcı olarak siler. Okuma konumu ve notlar veritabanında kalır. */
+    suspend fun deleteFile(bookId: Long): DeleteFileResult = withContext(Dispatchers.IO) {
+        val book = dao.book(bookId) ?: return@withContext DeleteFileResult.FAILED
+        val folder = dao.folder(book.folderId) ?: return@withContext DeleteFileResult.FAILED
+        val writable = resolver.persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder.treeUri }
+        if (!writable) return@withContext DeleteFileResult.NEEDS_PERMISSION
+        val deleted = try {
+            DocumentsContract.deleteDocument(resolver, Uri.parse(book.documentUri))
+        } catch (e: FileNotFoundException) {
+            false
+        } catch (e: RuntimeException) {
+            // Sağlayıcı silmeyi desteklemiyor veya reddetti.
+            false
+        }
+        if (!deleted) return@withContext DeleteFileResult.FAILED
+        scanMutex.withLock { dao.deleteBooks(listOf(book.id)) }
+        book.coverPath?.let { File(it).delete() }
+        DeleteFileResult.DELETED
+    }
 
     /** @return yeni eklendiyse true, zaten varsa false. SecurityException fırlatabilir. */
     suspend fun addFolder(treeUri: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -67,10 +167,7 @@ class LibraryRepository(
                 dao.deleteFolder(folder.id)
             }
             runCatching {
-                resolver.releasePersistableUriPermission(
-                    Uri.parse(folder.treeUri),
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
+                resolver.releasePersistableUriPermission(Uri.parse(folder.treeUri), READ_WRITE)
             }
         }
     }
@@ -238,4 +335,8 @@ class LibraryRepository(
 
     private fun titleFromFileName(name: String): String =
         name.substringBeforeLast('.').replace('_', ' ').trim().ifEmpty { name }
+
+    private companion object {
+        const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    }
 }

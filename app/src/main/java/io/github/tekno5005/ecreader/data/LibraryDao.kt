@@ -26,6 +26,9 @@ interface LibraryDao {
     @Query("SELECT * FROM folders WHERE treeUri = :treeUri")
     suspend fun folderByUri(treeUri: String): FolderEntity?
 
+    @Query("SELECT * FROM folders WHERE id = :id")
+    suspend fun folder(id: Long): FolderEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertFolder(folder: FolderEntity): Long
 
@@ -65,7 +68,12 @@ interface LibraryDao {
     @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id")
     suspend fun markOpened(id: Long, at: Long)
 
-    @Query("SELECT id FROM books WHERE lastOpenedAt IS NOT NULL ORDER BY lastOpenedAt DESC LIMIT 1")
+    /** Kütüphaneden kaldırılan kitaplar hariç. */
+    @Query(
+        "SELECT id FROM books WHERE lastOpenedAt IS NOT NULL AND " +
+            "COALESCE(NULLIF(fingerprint, ''), 'uri:' || documentUri) NOT IN " +
+            "(SELECT bookKey FROM book_marks WHERE hidden = 1) ORDER BY lastOpenedAt DESC LIMIT 1",
+    )
     suspend fun lastOpenedBookId(): Long?
 
     // --- Arka plan zenginleştirme ---

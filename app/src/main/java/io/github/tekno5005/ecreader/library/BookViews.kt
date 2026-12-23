@@ -6,17 +6,13 @@
 package io.github.tekno5005.ecreader.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +37,7 @@ private val PlaceholderColors = listOf(
 
 /** Kapak varsa resmi, yoksa başlıklı renkli bir kart gösterir (2:3 oran). */
 @Composable
-fun BookCover(book: BookEntity, modifier: Modifier = Modifier) {
+fun BookCover(book: BookEntity, modifier: Modifier = Modifier, showFormat: Boolean = true) {
     val shape = RoundedCornerShape(6.dp)
     Box(modifier.aspectRatio(2f / 3f).clip(shape)) {
         if (book.coverPath != null) {
@@ -66,7 +62,7 @@ fun BookCover(book: BookEntity, modifier: Modifier = Modifier) {
                 )
             }
         }
-        FormatBadge(book, Modifier.align(Alignment.TopEnd).padding(4.dp))
+        if (showFormat) FormatBadge(book, Modifier.align(Alignment.TopEnd).padding(4.dp))
     }
 }
 
@@ -96,9 +92,10 @@ private fun ProgressBar(book: BookEntity, modifier: Modifier = Modifier) {
     }
 }
 
+/** Dokununca açar, uzun basınca kartı (işlemleri) gösterir. */
 @Composable
-fun BookGridItem(book: BookEntity, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.clickable(onClick = onClick)) {
+fun BookGridItem(book: BookEntity, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.combinedClickable(onLongClickLabel = "Kitap işlemleri", onLongClick = onLongClick, onClick = onClick)) {
         BookCover(book, Modifier.fillMaxWidth())
         ProgressBar(book, Modifier.padding(top = 4.dp))
         Text(
@@ -109,31 +106,4 @@ fun BookGridItem(book: BookEntity, onClick: () -> Unit, modifier: Modifier = Mod
             modifier = Modifier.padding(top = 4.dp),
         )
     }
-}
-
-@Composable
-fun BookListItem(book: BookEntity, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BookCover(book, Modifier.width(48.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(book.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(book.author, book.format.name, formatSize(book.sizeBytes)).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            ProgressBar(book)
-        }
-    }
-}
-
-private fun formatSize(bytes: Long): String? = when {
-    bytes <= 0 -> null
-    bytes < 1024 * 1024 -> "%.0f KB".format(bytes / 1024.0)
-    else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
 }

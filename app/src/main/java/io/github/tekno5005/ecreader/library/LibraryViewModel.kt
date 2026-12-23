@@ -12,10 +12,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
-import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.DeleteFileResult
 import io.github.tekno5005.ecreader.data.FolderEntity
+import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.ScanReport
+import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.SettingsRepository
@@ -34,10 +36,30 @@ import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
 
+sealed interface LibraryFilter {
+    data object All : LibraryFilter
+    data object Favorites : LibraryFilter
+    data object ToRead : LibraryFilter
+    data object Finished : LibraryFilter
+    data class Shelf(val id: Long) : LibraryFilter
+
+    /** Kütüphaneden kaldırılan, dosyası duran kitaplar. */
+    data object Hidden : LibraryFilter
+}
+
+/** Ekranın altında gösterilen bildirim; [undo] varsa "Geri al" düğmesi çıkar. */
+class LibraryMessage(val text: String, val undo: (() -> Unit)? = null)
+
+/** Dosya silmek için klasöre yazma izni gerekiyor; ekran klasör seçiciyi açar. */
+data class WriteRequest(val bookId: Long, val folder: FolderEntity)
+
 data class LibraryUiState(
     val loaded: Boolean = false,
-    val books: List<BookEntity> = emptyList(),
-    val continueReading: List<BookEntity> = emptyList(),
+    val books: List<LibraryBook> = emptyList(),
+    val continueReading: List<LibraryBook> = emptyList(),
+    val shelves: List<ShelfEntity> = emptyList(),
+    val filter: LibraryFilter = LibraryFilter.All,
+    val hiddenCount: Int = 0,
     val folders: List<FolderEntity> = emptyList(),
     val query: String = "",
     val sort: LibrarySort = LibrarySort.TITLE,
@@ -50,34 +72,62 @@ class LibraryViewModel(
     private val settings: SettingsRepository,
 ) : ViewModel() {
 
+    private data class ViewOptions(
+        val query: String,
+        val filter: LibraryFilter,
+        val sort: LibrarySort,
+        val mode: LibraryViewMode,
+    )
+
     private val query = MutableStateFlow("")
+    private val filter = MutableStateFlow<LibraryFilter>(LibraryFilter.All)
     private val refreshing = MutableStateFlow(false)
-    private val messageChannel = Channel<String>(Channel.BUFFERED)
-    val messages: Flow<String> = messageChannel.receiveAsFlow()
+    private val messageChannel = Channel<LibraryMessage>(Channel.BUFFERED)
+    val messages: Flow<LibraryMessage> = messageChannel.receiveAsFlow()
+
+    private val _writeRequest = MutableStateFlow<WriteRequest?>(null)
+    val writeRequest: StateFlow<WriteRequest?> = _writeRequest
 
     private val turkish = Locale.forLanguageTag("tr")
     private val collator = Collator.getInstance(turkish)
 
     val state: StateFlow<LibraryUiState> =
-        combine(repo.books, repo.folders, query, settings.librarySort, settings.libraryViewMode) {
-                books, folders, q, sort, mode ->
+        combine(
+            repo.books,
+            repo.folders,
+            repo.shelves,
+            combine(query, filter, settings.librarySort, settings.libraryViewMode, ::ViewOptions),
+        ) { books, folders, shelves, options ->
+            val (q, wanted, sort, mode) = options
+            // Seçili raf silinmişse tüm kitaplara dönülür.
+            val active = if (wanted is LibraryFilter.Shelf && shelves.none { it.id == wanted.id }) LibraryFilter.All else wanted
             // Aynı dosya iki klasörden görünüyorsa (iç içe klasör eklenmiş) tek göster.
-            val unique = books.distinctBy { it.fingerprint?.takeIf(String::isNotEmpty) ?: it.documentUri }
+            val unique = books.distinctBy { it.book.fingerprint?.takeIf(String::isNotEmpty) ?: it.book.documentUri }
+            val visible = unique.filterNot { it.hidden }
+            val hidden = unique.filter { it.hidden }
+            val inFilter = when (active) {
+                LibraryFilter.All -> visible
+                LibraryFilter.Favorites -> visible.filter { it.favorite }
+                LibraryFilter.ToRead -> visible.filter { it.toRead }
+                LibraryFilter.Finished -> visible.filter { it.finished }
+                is LibraryFilter.Shelf -> visible.filter { active.id in it.shelfIds }
+                LibraryFilter.Hidden -> hidden
+            }
             val needle = q.trim().lowercase(turkish)
-            val filtered = if (needle.isEmpty()) unique else unique.filter { b ->
+            val filtered = if (needle.isEmpty()) inFilter else inFilter.filter { (b) ->
                 b.title.lowercase(turkish).contains(needle) ||
                     b.fileName.lowercase(turkish).contains(needle) ||
                     b.author?.lowercase(turkish)?.contains(needle) == true
             }
             val sorted = when (sort) {
-                LibrarySort.TITLE -> filtered.sortedWith(compareBy(collator) { it.title })
+                LibrarySort.TITLE -> filtered.sortedWith(compareBy(collator) { it.book.title })
                 LibrarySort.RECENT -> filtered.sortedWith(
-                    compareByDescending<BookEntity> { it.lastOpenedAt ?: 0L }.thenBy(collator) { it.title },
+                    compareByDescending<LibraryBook> { it.book.lastOpenedAt ?: 0L }.thenBy(collator) { it.book.title },
                 )
-                LibrarySort.ADDED -> filtered.sortedByDescending { it.addedAt }
+                LibrarySort.ADDED -> filtered.sortedByDescending { it.book.addedAt }
             }
-            val continueReading = if (needle.isEmpty()) {
-                unique.filter { it.lastOpenedAt != null }.sortedByDescending { it.lastOpenedAt }.take(10)
+            val continueReading = if (needle.isEmpty() && active == LibraryFilter.All) {
+                visible.filter { it.book.lastOpenedAt != null }.sortedByDescending { it.book.lastOpenedAt }.take(10)
             } else {
                 emptyList()
             }
@@ -85,6 +135,9 @@ class LibraryViewModel(
                 loaded = true,
                 books = sorted,
                 continueReading = continueReading,
+                shelves = shelves,
+                filter = active,
+                hiddenCount = hidden.size,
                 folders = folders,
                 query = q,
                 sort = sort,
@@ -107,7 +160,7 @@ class LibraryViewModel(
             try {
                 val report = repo.rescanAll()
                 if (userInitiated || report.failedFolders.isNotEmpty()) {
-                    messageChannel.send(report.describe())
+                    notify(report.describe())
                 }
             } finally {
                 refreshing.value = false
@@ -120,22 +173,118 @@ class LibraryViewModel(
             val added = try {
                 repo.addFolder(treeUri)
             } catch (e: SecurityException) {
-                messageChannel.send("Klasöre erişim izni alınamadı.")
+                notify("Klasöre erişim izni alınamadı.")
                 return@launch
             }
-            if (added) refresh() else messageChannel.send("Bu klasör zaten ekli.")
+            if (added) refresh() else notify("Bu klasör zaten ekli.")
         }
     }
 
     fun removeFolder(folder: FolderEntity) {
         viewModelScope.launch {
             repo.removeFolder(folder)
-            messageChannel.send("\"${folder.displayName}\" kütüphaneden kaldırıldı.")
+            notify("\"${folder.displayName}\" kütüphaneden kaldırıldı.")
         }
     }
 
     fun setQuery(value: String) {
         query.value = value
+    }
+
+    fun setFilter(value: LibraryFilter) {
+        filter.value = value
+    }
+
+    private suspend fun notify(text: String, undo: (() -> Unit)? = null) =
+        messageChannel.send(LibraryMessage(text, undo))
+
+    fun toggleFavorite(item: LibraryBook) {
+        viewModelScope.launch { repo.updateMarks(item.id) { it.copy(favorite = !item.favorite) } }
+    }
+
+    fun toggleToRead(item: LibraryBook) {
+        viewModelScope.launch { repo.updateMarks(item.id) { it.copy(toRead = !item.toRead) } }
+    }
+
+    /** Okundu işaretlenen kitap okunacaklar listesinden çıkar. */
+    fun toggleFinished(item: LibraryBook) {
+        val finished = !item.finished
+        viewModelScope.launch {
+            repo.updateMarks(item.id) { it.copy(finished = finished, toRead = it.toRead && !finished) }
+        }
+    }
+
+    /** Dosyadaki bilgiyle aynı olan alan özel değer olarak saklanmaz. */
+    fun editInfo(item: LibraryBook, title: String, author: String) {
+        viewModelScope.launch {
+            repo.updateMarks(item.id) {
+                it.copy(
+                    customTitle = title.takeIf { t -> t.isNotEmpty() && t != item.originalTitle },
+                    customAuthor = author.takeIf { a -> a != item.originalAuthor.orEmpty() },
+                )
+            }
+        }
+    }
+
+    fun setOnShelf(item: LibraryBook, shelf: ShelfEntity, on: Boolean) {
+        viewModelScope.launch { repo.setOnShelf(item.id, shelf.id, on) }
+    }
+
+    fun addToNewShelf(item: LibraryBook, name: String) {
+        viewModelScope.launch { repo.addToNewShelf(item.id, name) }
+    }
+
+    fun deleteShelf(shelf: ShelfEntity) {
+        viewModelScope.launch { repo.deleteShelf(shelf.id) }
+    }
+
+    /** Dosyaya dokunmadan kütüphaneden kaldırır. */
+    fun hide(item: LibraryBook) {
+        viewModelScope.launch {
+            repo.updateMarks(item.id) { it.copy(hidden = true) }
+            notify("\u201c${item.book.title}\u201d kütüphaneden kaldırıldı.", undo = { restore(item) })
+        }
+    }
+
+    fun restore(item: LibraryBook) {
+        viewModelScope.launch { repo.updateMarks(item.id) { it.copy(hidden = false) } }
+    }
+
+    /** Kullanıcı onayladıktan sonra çağrılır: dosyayı kalıcı olarak siler. */
+    fun deleteFile(bookId: Long) {
+        viewModelScope.launch {
+            when (repo.deleteFile(bookId)) {
+                DeleteFileResult.DELETED -> notify("Dosya silindi.")
+                DeleteFileResult.FAILED -> notify("Dosya silinemedi. Klasörün sağlayıcısı silmeye izin vermiyor olabilir.")
+                DeleteFileResult.NEEDS_PERMISSION ->
+                    repo.folderOf(bookId)?.let { _writeRequest.value = WriteRequest(bookId, it) }
+            }
+        }
+    }
+
+    fun cancelWriteRequest() {
+        _writeRequest.value = null
+    }
+
+    /** Klasör seçici sonucu; yalnızca kitabın kendi klasörü seçildiyse silinir. */
+    fun onWriteFolderPicked(treeUri: Uri?) {
+        val request = _writeRequest.value ?: return
+        _writeRequest.value = null
+        viewModelScope.launch {
+            if (treeUri == null) {
+                notify("İzin verilmedi, dosya silinmedi.")
+            } else if (treeUri.toString() != request.folder.treeUri) {
+                notify("Farklı bir klasör seçildi, dosya silinmedi. \u201c${request.folder.displayName}\u201d klasörünü seçin.")
+            } else {
+                try {
+                    repo.grantWrite(treeUri)
+                } catch (e: SecurityException) {
+                    notify("Yazma izni alınamadı, dosya silinmedi.")
+                    return@launch
+                }
+                deleteFile(request.bookId)
+            }
+        }
     }
 
     fun setSort(sort: LibrarySort) {

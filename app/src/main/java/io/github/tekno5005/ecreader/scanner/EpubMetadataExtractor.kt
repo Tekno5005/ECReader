@@ -22,7 +22,7 @@ class EpubMetadataExtractor(context: Context, private val readium: ReadiumServic
 
     suspend fun extract(book: BookEntity): Result? {
         val publication = try {
-            readium.open(Uri.parse(book.documentUri))
+            readium.open(Uri.parse(book.documentUri)).publication
         } catch (e: Exception) {
             return null
         }

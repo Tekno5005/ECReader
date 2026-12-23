@@ -14,20 +14,26 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class, AnnotationEntity::class],
-    version = 4,
+    entities = [
+        FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class,
+        AnnotationEntity::class, BookMarksEntity::class, ShelfEntity::class, ShelfBookEntity::class,
+    ],
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
         AutoMigration(from = 1, to = 2),
         // v3: vocabulary (kelime defteri) tablosu eklendi.
         AutoMigration(from = 2, to = 3),
+        // v5: book_marks, shelves ve shelf_books tabloları eklendi (3->4 elle, aşağıda).
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun vocabularyDao(): VocabularyDao
     abstract fun annotationDao(): AnnotationDao
+    abstract fun bookMarksDao(): BookMarksDao
 
     companion object {
         /**

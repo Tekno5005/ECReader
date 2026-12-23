@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.library
 
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,6 +48,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
@@ -71,14 +78,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
-import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.FolderEntity
+import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.ThemeMode
@@ -103,8 +111,27 @@ fun LibraryScreen(
         if (uri != null) vm.addFolder(uri)
     }
 
+    val pickWriteFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        vm.onWriteFolderPicked(uri)
+    }
+    val writeRequest by vm.writeRequest.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Diyaloglar kimlikle tutulur; içerik her zaman güncel durumdan okunur.
+    var sheetFor by remember { mutableStateOf<Long?>(null) }
+    var shelvesFor by remember { mutableStateOf<Long?>(null) }
+    var removeFor by remember { mutableStateOf<LibraryBook?>(null) }
+    var editFor by remember { mutableStateOf<LibraryBook?>(null) }
+
     LaunchedEffect(Unit) {
-        vm.messages.collect { snackbar.showSnackbar(it) }
+        vm.messages.collect { message ->
+            val result = snackbar.showSnackbar(
+                message.text,
+                actionLabel = message.undo?.let { "Geri al" },
+                duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) message.undo?.invoke()
+        }
     }
 
     BackHandler(enabled = searching) {
@@ -112,9 +139,22 @@ fun LibraryScreen(
         vm.setQuery("")
     }
 
-    val open: (BookEntity) -> Unit = { book ->
-        vm.markOpened(book.id)
-        onOpenBook(book.id)
+    val actions = remember(vm, context) {
+        BookActions(
+            open = { item ->
+                sheetFor = null
+                vm.markOpened(item.id)
+                onOpenBook(item.id)
+            },
+            toggleFavorite = vm::toggleFavorite,
+            toggleToRead = vm::toggleToRead,
+            toggleFinished = vm::toggleFinished,
+            shelves = { shelvesFor = it.id },
+            share = { shareBook(context, it.book) },
+            remove = { removeFor = it },
+            restore = vm::restore,
+            edit = { editFor = it },
+        )
     }
 
     Scaffold(
@@ -147,26 +187,85 @@ fun LibraryScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = { vm.refresh() },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            when {
-                !state.loaded -> Unit
-                state.folders.isEmpty() -> EmptyMessage(
-                    "Henüz klasör eklenmedi.\nPDF ve EPUB dosyalarınızın olduğu bir klasör seçin.",
-                    action = "Klasör seç",
-                    onAction = { pickFolder.launch(null) },
-                )
-                state.books.isEmpty() && state.query.isNotBlank() -> EmptyMessage("\"${state.query}\" için sonuç yok.")
-                state.books.isEmpty() -> EmptyMessage(
-                    "Eklenen klasörlerde PDF veya EPUB bulunamadı.\nYenilemek için aşağı çekin.",
-                )
-                state.viewMode == LibraryViewMode.GRID -> BookGrid(state, open)
-                else -> BookList(state, open)
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (state.folders.isNotEmpty()) FilterRow(state, vm::setFilter)
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { vm.refresh() },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            ) {
+                when {
+                    !state.loaded -> Unit
+                    state.folders.isEmpty() -> EmptyMessage(
+                        "Henüz klasör eklenmedi.\nPDF ve EPUB dosyalarınızın olduğu bir klasör seçin.",
+                        action = "Klasör seç",
+                        onAction = { pickFolder.launch(null) },
+                    )
+                    state.books.isEmpty() && state.query.isNotBlank() -> EmptyMessage("\"${state.query}\" için sonuç yok.")
+                    state.books.isEmpty() && state.filter != LibraryFilter.All -> EmptyMessage(state.filter.emptyText())
+                    state.books.isEmpty() -> EmptyMessage(
+                        "Eklenen klasörlerde PDF veya EPUB bulunamadı.\nYenilemek için aşağı çekin.",
+                    )
+                    state.viewMode == LibraryViewMode.GRID -> BookGrid(state, actions, onLongPress = { sheetFor = it.id })
+                    else -> BookList(state, actions, onLongPress = { sheetFor = it.id })
+                }
             }
         }
+    }
+
+    // Kitap işlem sırasında listeden çıkarsa (ör. filtre) panel de kapanır.
+    val current = state.books + state.continueReading
+    sheetFor?.let { id -> current.firstOrNull { it.id == id } }?.let { item ->
+        ModalBottomSheet(onDismissRequest = { sheetFor = null }) {
+            BookCard(item, actions, Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+        }
+    }
+    shelvesFor?.let { id -> current.firstOrNull { it.id == id } }?.let { item ->
+        ShelvesDialog(
+            item = item,
+            shelves = state.shelves,
+            onToggle = { shelf, on -> vm.setOnShelf(item, shelf, on) },
+            onCreate = { name -> vm.addToNewShelf(item, name) },
+            onDeleteShelf = vm::deleteShelf,
+            onDismiss = { shelvesFor = null },
+        )
+    }
+    removeFor?.let { item ->
+        RemoveBookDialog(
+            item = item,
+            onConfirm = { deleteFile ->
+                removeFor = null
+                sheetFor = null
+                if (deleteFile) vm.deleteFile(item.id) else vm.hide(item)
+            },
+            onDismiss = { removeFor = null },
+        )
+    }
+    editFor?.let { item ->
+        EditBookDialog(
+            item = item,
+            onSave = { title, author ->
+                vm.editInfo(item, title, author)
+                editFor = null
+            },
+            onDismiss = { editFor = null },
+        )
+    }
+    writeRequest?.let { request ->
+        AlertDialog(
+            onDismissRequest = vm::cancelWriteRequest,
+            title = { Text("Silme izni gerekiyor") },
+            text = {
+                Text(
+                    "ECReader bu klasörü yalnızca okuyabiliyor. Açılacak ekranda aynı klasörü " +
+                        "(\u201c${request.folder.displayName}\u201d) seçip izin verince dosya silinir.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { pickWriteFolder.launch(folderStartUri(request.folder)) }) { Text("Klasörü seç") }
+            },
+            dismissButton = { TextButton(onClick = vm::cancelWriteRequest) { Text("Vazgeç") } },
+        )
     }
 
     if (showFolders) {
@@ -324,8 +423,50 @@ private fun LibraryTopBar(
     )
 }
 
+/** Klasör seçici doğrudan ilgili klasörde açılsın diye. */
+private fun folderStartUri(folder: FolderEntity): Uri {
+    val tree = Uri.parse(folder.treeUri)
+    return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+}
+
 @Composable
-private fun BookGrid(state: LibraryUiState, onOpen: (BookEntity) -> Unit) {
+private fun FilterRow(state: LibraryUiState, onFilter: (LibraryFilter) -> Unit) {
+    val filters = buildList {
+        add(LibraryFilter.All to "Tümü")
+        add(LibraryFilter.Favorites to "Favoriler")
+        add(LibraryFilter.ToRead to "Okunacaklar")
+        add(LibraryFilter.Finished to "Okundu")
+        state.shelves.forEach { add(LibraryFilter.Shelf(it.id) to it.name) }
+        if (state.hiddenCount > 0 || state.filter == LibraryFilter.Hidden) {
+            add(LibraryFilter.Hidden to "Kaldırılanlar (${state.hiddenCount})")
+        }
+    }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        items(filters, key = { it.first.toString() }) { (filter, label) ->
+            FilterChip(
+                selected = state.filter == filter,
+                onClick = { onFilter(filter) },
+                label = { Text(label, maxLines = 1) },
+            )
+        }
+    }
+}
+
+private fun LibraryFilter.emptyText() = when (this) {
+    LibraryFilter.All -> ""
+    LibraryFilter.Favorites -> "Favori kitap yok.\nEklemek için kitap kartındaki yıldıza dokunun."
+    LibraryFilter.ToRead -> "Okunacaklar listesi boş.\nEklemek için kitap kartındaki saate dokunun."
+    LibraryFilter.Finished -> "Okundu işaretli kitap yok."
+    is LibraryFilter.Shelf -> "Bu raf boş."
+    LibraryFilter.Hidden -> "Kaldırılan kitap yok."
+}
+
+@Composable
+private fun BookGrid(state: LibraryUiState, actions: BookActions, onLongPress: (LibraryBook) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 108.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
@@ -335,45 +476,47 @@ private fun BookGrid(state: LibraryUiState, onOpen: (BookEntity) -> Unit) {
     ) {
         if (state.continueReading.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                ContinueReadingRow(state.continueReading, onOpen, horizontalPadding = 0.dp)
+                ContinueReadingRow(state.continueReading, actions, onLongPress, horizontalPadding = 0.dp)
             }
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 SectionTitle("Tüm kitaplar (${state.books.size})", Modifier.padding(top = 8.dp))
             }
         }
         items(state.books, key = { it.id }, contentType = { "book" }) { book ->
-            BookGridItem(book, onClick = { onOpen(book) })
+            BookGridItem(book.book, onClick = { actions.open(book) }, onLongClick = { onLongPress(book) })
         }
     }
 }
 
+/** Kartlar; geniş ekranda (açık katlanabilir, tablet) yan yana iki sütun. */
 @Composable
-private fun BookList(state: LibraryUiState, onOpen: (BookEntity) -> Unit) {
-    LazyColumn(
-        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+private fun BookList(state: LibraryUiState, actions: BookActions, onLongPress: (LibraryBook) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 320.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (state.continueReading.isNotEmpty()) {
-            item(contentType = "continue") {
-                ContinueReadingRow(state.continueReading, onOpen, horizontalPadding = 16.dp)
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
+                ContinueReadingRow(state.continueReading, actions, onLongPress, horizontalPadding = 4.dp)
             }
-            item(contentType = "header") {
-                SectionTitle(
-                    "Tüm kitaplar (${state.books.size})",
-                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                )
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                SectionTitle("Tüm kitaplar (${state.books.size})", Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
             }
         }
         items(state.books, key = { it.id }, contentType = { "book" }) { book ->
-            BookListItem(book, onClick = { onOpen(book) })
+            BookCard(book, actions)
         }
     }
 }
 
 @Composable
 private fun ContinueReadingRow(
-    books: List<BookEntity>,
-    onOpen: (BookEntity) -> Unit,
+    books: List<LibraryBook>,
+    actions: BookActions,
+    onLongPress: (LibraryBook) -> Unit,
     horizontalPadding: androidx.compose.ui.unit.Dp,
 ) {
     Column {
@@ -383,7 +526,12 @@ private fun ContinueReadingRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(books, key = { "c" + it.id }) { book ->
-                BookGridItem(book, onClick = { onOpen(book) }, modifier = Modifier.width(96.dp))
+                BookGridItem(
+                    book.book,
+                    onClick = { actions.open(book) },
+                    onLongClick = { onLongPress(book) },
+                    modifier = Modifier.width(96.dp),
+                )
             }
         }
     }

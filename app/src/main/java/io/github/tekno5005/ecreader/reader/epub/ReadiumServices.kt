@@ -7,15 +7,31 @@ package io.github.tekno5005.ecreader.reader.epub
 
 import android.content.Context
 import android.net.Uri
+import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.PositionsService
+import org.readium.r2.shared.publication.services.positionsServiceFactory
+import org.readium.r2.shared.util.AbsoluteUrl
+import org.readium.r2.shared.util.FileExtension
+import org.readium.r2.shared.util.Url
+import org.readium.r2.shared.util.asset.Asset
 import org.readium.r2.shared.util.asset.AssetRetriever
+import org.readium.r2.shared.util.format.Format
+import org.readium.r2.shared.util.format.FormatSpecification
+import org.readium.r2.shared.util.format.Specification
 import org.readium.r2.shared.util.getOrElse
 import org.readium.r2.shared.util.http.DefaultHttpClient
+import org.readium.r2.shared.util.mediatype.MediaType
 import org.readium.r2.shared.util.toAbsoluteUrl
+import org.readium.r2.shared.util.zip.ZipArchiveOpener
 import org.readium.r2.streamer.PublicationOpener
 import org.readium.r2.streamer.parser.DefaultPublicationParser
+import java.io.File
 
 class EpubOpenException(message: String) : Exception(message)
+
+/** [toc] ayrı taşınır; [publication] içindeki içindekiler listesi boştur (bkz. [ReadiumServices.open]). */
+class OpenedEpub(val publication: Publication, val toc: List<Link>)
 
 /**
  * Readium'un açma bileşenleri; uygulama başına tek örnek. PDF'ler Readium ile
@@ -25,6 +41,8 @@ class ReadiumServices(context: Context) {
     private val appContext = context.applicationContext
     private val httpClient = DefaultHttpClient()
     private val assetRetriever = AssetRetriever(appContext.contentResolver, httpClient)
+    private val zipOpener = ZipArchiveOpener()
+    private val positionsCache = PositionsCache(File(appContext.cacheDir, "positions"))
     private val opener = PublicationOpener(
         publicationParser = DefaultPublicationParser(
             appContext,
@@ -34,15 +52,72 @@ class ReadiumServices(context: Context) {
         ),
     )
 
-    /** Çağıran, işi bitince [Publication.close] çağırmalı. */
-    suspend fun open(uri: Uri): Publication {
+    /**
+     * Çağıran, işi bitince [Publication.close] çağırmalı. XML ayrıştırması çağıranın iş
+     * parçacığında sürdüğü için ana iş parçacığından çağrılmamalı.
+     *
+     * @param positionsKey konum listesinin önbellek anahtarı (parmak izi); null ise saklanmaz.
+     */
+    suspend fun open(uri: Uri, positionsKey: String? = null, timing: OpenTiming? = null): OpenedEpub {
         val url = uri.toAbsoluteUrl() ?: throw EpubOpenException("Geçersiz dosya adresi.")
-        val asset = assetRetriever.retrieve(url)
-            .getOrElse { throw EpubOpenException(it.message) }
-        return opener.open(asset, allowUserInteraction = false)
-            .getOrElse {
-                asset.close()
-                throw EpubOpenException(it.message)
-            }
+        val direct = openDirect(uri, url)
+        val asset = direct
+            ?: assetRetriever.retrieve(url).getOrElse { throw EpubOpenException(it.message) }
+        timing?.mark(if (direct != null) "dosya ve zip dizini" else "dosya ve zip dizini (yavaş yol)")
+
+        var toc: List<Link> = emptyList()
+        val publication = opener.open(
+            asset,
+            allowUserInteraction = false,
+            onCreatePublication = {
+                // İçindekiler burada alınıp navigator'dan saklanır; yoksa ilk sayfada ana iş
+                // parçacığında karesel bir başlık haritası kurar. Başlıklar konumlara eklenir.
+                toc = manifest.tableOfContents
+                val titles = titlesByHref(toc)
+                manifest = manifest.copy(tableOfContents = emptyList())
+                servicesBuilder.positionsServiceFactory?.let { originalFactory ->
+                    servicesBuilder.positionsServiceFactory = { context ->
+                        (originalFactory(context) as? PositionsService)?.let { original ->
+                            StoredPositionsService(
+                                context.manifest.readingOrder, titles, original, positionsCache, positionsKey,
+                            )
+                        }
+                    }
+                }
+            },
+        ).getOrElse {
+            asset.close()
+            throw EpubOpenException(it.message)
+        }
+        timing?.mark("OPF ve içindekiler")
+        return OpenedEpub(publication, toc)
+    }
+
+    /**
+     * Biçim araması yapmadan, tek dosya tanıtıcısıyla açar. EPUB'a benzemeyen veya DRM'li
+     * dosyada null döner; Readium'un genel yolu doğru hatayı verir.
+     */
+    private suspend fun openDirect(uri: Uri, url: AbsoluteUrl): Asset? {
+        val file = SafFileResource.open(appContext.contentResolver, uri, url) ?: return null
+        val asset = zipOpener.open(EPUB, file).getOrElse {
+            file.close()
+            return null
+        }
+        val entries = asset.container.entries
+        if (CONTAINER_XML !in entries || DRM_FILES.any { it in entries }) {
+            asset.close()
+            return null
+        }
+        return asset
+    }
+
+    private companion object {
+        val EPUB = Format(
+            specification = FormatSpecification(Specification.Zip, Specification.Epub),
+            mediaType = MediaType.EPUB,
+            fileExtension = FileExtension("epub"),
+        )
+        val CONTAINER_XML = Url("META-INF/container.xml")!!
+        val DRM_FILES = listOf(Url("META-INF/license.lcpl")!!, Url("META-INF/rights.xml")!!)
     }
 }

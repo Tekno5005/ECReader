@@ -1,0 +1,350 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.library
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.BookFormat
+import io.github.tekno5005.ecreader.data.LibraryBook
+import io.github.tekno5005.ecreader.data.ShelfEntity
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** Kart düğmelerinin yaptığı işler. */
+class BookActions(
+    val open: (LibraryBook) -> Unit,
+    val toggleFavorite: (LibraryBook) -> Unit,
+    val toggleToRead: (LibraryBook) -> Unit,
+    val toggleFinished: (LibraryBook) -> Unit,
+    val shelves: (LibraryBook) -> Unit,
+    val share: (LibraryBook) -> Unit,
+    val remove: (LibraryBook) -> Unit,
+    val restore: (LibraryBook) -> Unit,
+    val edit: (LibraryBook) -> Unit,
+)
+
+/** Kapak, başlık, tür ve boyut, ilerleme çizgisi ve işlem düğmeleri. */
+@Composable
+fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modifier) {
+    val book = item.book
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.clickable(onClickLabel = "Kitabı aç") { actions.open(item) }) {
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
+                BookCover(book, Modifier.width(72.dp), showFormat = false)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f).heightIn(min = 108.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        book.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    book.author?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        listOfNotNull(book.format.name, formatSize(book.sizeBytes)).joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.weight(1f, fill = false))
+                    DottedProgress(book.progress)
+                }
+            }
+            CardButtons(item, actions)
+        }
+    }
+}
+
+/** İki ucunda nokta olan ilerleme çizgisi. */
+@Composable
+private fun DottedProgress(progress: Float, modifier: Modifier = Modifier) {
+    val value = progress.coerceIn(0f, 1f)
+    val percent = (value * 100).roundToInt()
+    val active = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Yüzde $percent okundu" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.weight(1f).height(10.dp)) {
+            val radius = 4.dp.toPx()
+            val stroke = 3.dp.toPx()
+            val y = size.height / 2
+            val from = radius
+            val to = size.width - radius
+            drawLine(track, Offset(from, y), Offset(to, y), stroke, StrokeCap.Round)
+            if (value > 0f) drawLine(active, Offset(from, y), Offset(from + (to - from) * value, y), stroke, StrokeCap.Round)
+            drawCircle(if (value > 0f) active else track, radius, Offset(from, y))
+            // Sondaki nokta kitap bitince dolar (%99,5 ve üstü %100 görünür).
+            drawCircle(if (percent >= 100) active else track, radius, Offset(to, y))
+        }
+        Text(
+            "%$percent",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun CardButtons(item: LibraryBook, actions: BookActions) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        val slot = Modifier.weight(1f)
+        if (item.hidden) {
+            TextButton(onClick = { actions.restore(item) }) {
+                Icon(Icons.Filled.Restore, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Kütüphaneye geri al")
+            }
+            return@Row
+        }
+        Toggle(
+            item.favorite, if (item.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+            "Favori", slot,
+        ) { actions.toggleFavorite(item) }
+        Toggle(item.toRead, Icons.Filled.Schedule, "Okunacak", slot) { actions.toggleToRead(item) }
+        Toggle(item.finished, Icons.Filled.DoneAll, "Okundu", slot) { actions.toggleFinished(item) }
+        Toggle(item.shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, "Raflar", slot) { actions.shelves(item) }
+        Action(Icons.Filled.Share, "Paylaş", slot) { actions.share(item) }
+        Action(Icons.Filled.Delete, "Sil", slot) { actions.remove(item) }
+        Action(Icons.Filled.Edit, "Başlık ve yazarı düzenle", slot) { actions.edit(item) }
+    }
+}
+
+@Composable
+private fun Toggle(checked: Boolean, icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    IconToggleButton(checked = checked, onCheckedChange = { onClick() }, modifier = modifier) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Action(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private val Turkish = Locale.forLanguageTag("tr")
+
+/** "2,0 MB" */
+private fun formatSize(bytes: Long): String? = when {
+    bytes <= 0 -> null
+    bytes < 1024 * 1024 -> String.format(Turkish, "%.0f KB", bytes / 1024.0)
+    else -> String.format(Turkish, "%.1f MB", bytes / (1024.0 * 1024.0))
+}
+
+/** Dosyayı başka bir uygulamayla paylaşır; alıcıya yalnızca bu dosya için okuma izni verilir. */
+fun shareBook(context: Context, book: BookEntity) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType(if (book.format == BookFormat.PDF) "application/pdf" else "application/epub+zip")
+        .putExtra(Intent.EXTRA_STREAM, Uri.parse(book.documentUri))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        context.startActivity(Intent.createChooser(send, book.title))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "Paylaşılacak uygulama bulunamadı.", Toast.LENGTH_SHORT).show()
+    } catch (e: SecurityException) {
+        Toast.makeText(context, "Dosya paylaşılamadı: klasör izni yok.", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** Varsayılan yalnızca kütüphaneden kaldırır; dosyayı silmek ayrıca işaretlenir. */
+@Composable
+fun RemoveBookDialog(item: LibraryBook, onConfirm: (deleteFile: Boolean) -> Unit, onDismiss: () -> Unit) {
+    var deleteFile by rememberSaveable(item.id) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (deleteFile) "Dosya silinsin mi?" else "Kütüphaneden kaldırılsın mı?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("\u201c${item.book.title}\u201d")
+                Text(
+                    if (deleteFile) {
+                        "${item.book.fileName} telefondan kalıcı olarak silinir. Bu işlem geri alınamaz."
+                    } else {
+                        "Dosya telefonda kalır. Kitabı \u201cKaldırılanlar\u201d filtresinden geri alabilirsiniz."
+                    },
+                    color = if (deleteFile) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CheckRow("Dosyayı da telefondan sil", deleteFile) { deleteFile = it }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(deleteFile) }) {
+                if (deleteFile) Text("Dosyayı sil", color = MaterialTheme.colorScheme.error) else Text("Kaldır")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
+}
+
+@Composable
+fun EditBookDialog(item: LibraryBook, onSave: (title: String, author: String) -> Unit, onDismiss: () -> Unit) {
+    var title by rememberSaveable(item.id) { mutableStateOf(item.book.title) }
+    var author by rememberSaveable(item.id) { mutableStateOf(item.book.author.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kitap bilgisi") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, maxLines = 3)
+                OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true)
+                Text(
+                    "Yalnızca kütüphanedeki görünüm değişir, dosyaya dokunulmaz.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = {
+                    title = item.originalTitle
+                    author = item.originalAuthor.orEmpty()
+                }) { Text("Dosyadaki bilgiye dön") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(title.trim(), author.trim()) }, enabled = title.isNotBlank()) { Text("Kaydet") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
+}
+
+@Composable
+fun ShelvesDialog(
+    item: LibraryBook,
+    shelves: List<ShelfEntity>,
+    onToggle: (ShelfEntity, Boolean) -> Unit,
+    onCreate: (String) -> Unit,
+    onDeleteShelf: (ShelfEntity) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var confirm by remember { mutableStateOf<ShelfEntity?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Raflar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (shelves.isEmpty()) Text("Henüz raf yok. Aşağıdan bir raf oluşturun.")
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    items(shelves, key = { it.id }) { shelf ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CheckRow(shelf.name, shelf.id in item.shelfIds, Modifier.weight(1f)) { onToggle(shelf, it) }
+                            IconButton(onClick = { confirm = shelf }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "${shelf.name} rafını sil")
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        name, { name = it },
+                        label = { Text("Yeni raf") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = {
+                            onCreate(name.trim())
+                            name = ""
+                        },
+                        enabled = name.isNotBlank(),
+                    ) { Icon(Icons.Filled.Add, contentDescription = "Rafı oluştur ve kitabı ekle") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
+    )
+    confirm?.let { shelf ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Raf silinsin mi?") },
+            text = { Text("\u201c${shelf.name}\u201d rafı silinir. İçindeki kitaplar kütüphanede kalır.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteShelf(shelf)
+                    confirm = null
+                }) { Text("Sil") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } },
+        )
+    }
+}
+
+@Composable
+private fun CheckRow(text: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(12.dp))
+        Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}

@@ -242,6 +242,9 @@ private fun EpubContent(
                         }
                     }
                 },
+                paginationListener = object : EpubNavigatorFragment.PaginationListener {
+                    override fun onPageLoaded() = vm.timing.finish("ilk sayfanın çizimi")
+                },
                 listener = object : EpubNavigatorFragment.Listener {
                     override fun onExternalLinkActivated(url: AbsoluteUrl) {
                         try {
@@ -258,7 +261,10 @@ private fun EpubContent(
     AndroidFragment(
         clazz = EpubNavigatorFragment::class.java,
         modifier = Modifier.fillMaxSize(),
-        onUpdate = { navigator = it },
+        onUpdate = {
+            if (navigator == null) vm.timing.mark("okuyucu kurulumu")
+            navigator = it
+        },
     )
 
     // Kenarlara dokunma sayfa çevirir, ortaya dokunma menüyü açar/kapatır.
@@ -367,7 +373,7 @@ private fun EpubContent(
 
     if (showToc) {
         TocSheet(
-            toc = ready.publication.tableOfContents,
+            toc = ready.toc,
             currentHref = locator?.href?.toString(),
             onSelect = { link ->
                 showToc = false

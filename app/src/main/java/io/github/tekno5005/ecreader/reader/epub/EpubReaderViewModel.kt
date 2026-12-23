@@ -15,13 +15,16 @@ import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.PositionsService
 
 sealed interface EpubUiState {
     data object Loading : EpubUiState
@@ -29,6 +32,7 @@ sealed interface EpubUiState {
     data class Ready(
         val title: String,
         val publication: Publication,
+        val toc: List<Link>,
         val initialLocator: Locator?,
     ) : EpubUiState
 }
@@ -45,6 +49,10 @@ class EpubReaderViewModel(
 
     private var book: BookEntity? = null
     private var publication: Publication? = null
+    private var cleared = false
+
+    /** Açılış adımlarının süre logu; ekran son adımları işaretler. */
+    val timing = OpenTiming()
     private var lastSaved: String? = null
 
     init {
@@ -59,10 +67,12 @@ class EpubReaderViewModel(
         }
         val saved = repo.loadPosition(initial)
         val current = repo.book(bookId) ?: initial
+        val customTitle = repo.customTitle(current)
         book = current
+        timing.mark("veritabanı ve kayıtlı konum")
 
-        val pub = try {
-            readium.open(Uri.parse(current.documentUri))
+        val opened = try {
+            withContext(Dispatchers.IO) { openPublication(current) }
         } catch (e: EpubOpenException) {
             _state.value = EpubUiState.Error("EPUB açılamadı: ${e.message}")
             return
@@ -70,17 +80,33 @@ class EpubReaderViewModel(
             _state.value = EpubUiState.Error("EPUB açılamadı. Klasör izni kaldırılmış olabilir.")
             return
         }
-        if (!viewModelScope.isActive) {
-            pub.close()
-            return
-        }
-        publication = pub
 
         val locator = saved
             ?.takeIf { it.startsWith("{") }
             ?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
-        val title = pub.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
-        _state.value = EpubUiState.Ready(title, pub, locator)
+        val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
+        _state.value = EpubUiState.Ready(title, opened.publication, opened.toc, locator)
+    }
+
+    private suspend fun openPublication(book: BookEntity): OpenedEpub {
+        val opened = readium.open(
+            Uri.parse(book.documentUri),
+            positionsKey = book.fingerprint?.takeIf { it.isNotEmpty() },
+            timing = timing,
+        )
+        keepOrClose(opened.publication)
+        // Navigator bu listeyi ana iş parçacığında bekler; burada önceden hazırlanır.
+        val service = opened.publication.findService(PositionsService::class)
+        val count = service?.positions()?.size ?: 0
+        val source = if ((service as? StoredPositionsService)?.fromDisk == true) "diskten" else "hesaplandı"
+        timing.mark("konum listesi ($count konum, $source)")
+        return opened
+    }
+
+    /** Ekran, kitap açılırken kapandıysa dosya açık kalmasın. */
+    @Synchronized
+    private fun keepOrClose(pub: Publication) {
+        if (cleared) pub.close() else publication = pub
     }
 
     fun savePosition(locator: Locator) {
@@ -92,7 +118,9 @@ class EpubReaderViewModel(
         appScope.launch { repo.savePosition(b, json, progress) }
     }
 
+    @Synchronized
     override fun onCleared() {
+        cleared = true
         publication?.close()
         publication = null
     }
