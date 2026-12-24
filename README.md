@@ -40,6 +40,8 @@ isteğe bağlı ayrı APK'lardır.
   Eklenti kendi sürecinde çalışır, kullanıcı onayıyla etkinleşir; ayrıntılar `plugin-api/README.md`.
 - **Resimli bölümler:** eklenti manga veya çizgi roman bölümü verirse, sayfalar arasında boşluk olmadan dikey kayar;
   bölüm okunurken sonraki de hazırlanır.
+- **Bölüm listesi:** kitap sayfasındaki ve okurken üstteki (resimli bölümde alttaki) "Bölümler" düğmesi, okunan bölümden
+  başlayan listeyi açar; numara veya adla aranır.
 - **Web romanda kaldığın yer:** her bölüm, yazı boyutu veya ekran değişse de aynı paragraftan sürer.
 - **Yeni bölüm bildirimi:** otomatik güncelleme yeni bölüm indirince kitap adı ve bölüm sayısıyla haber verir.
 - **Çevrimdışı indirme:** eklentideki kitabın bütün bölümleri indirilir (uygulama içinde, istenirse ayrıca EPUB

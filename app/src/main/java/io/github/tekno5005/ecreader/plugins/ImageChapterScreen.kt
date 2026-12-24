@@ -74,6 +74,10 @@ fun ImageChapterScreen(
         vm.leave()
         onNavigate(chapter)
     }
+    var showChapters by remember { mutableStateOf(false) }
+    if (showChapters) {
+        ChapterSheet(vm.novel?.chapters.orEmpty(), index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
+    }
 
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
         when (state) {
@@ -124,6 +128,9 @@ fun ImageChapterScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { open(index - 1) }) {
                         Text("Önceki")
+                    }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, enabled = chapters.isNotEmpty(), onClick = { showChapters = true }) {
+                        Text("Bölümler")
                     }
                     OutlinedButton(
                         shape = MaterialTheme.shapes.small,

@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
@@ -577,10 +578,10 @@ fun NovelScreen(
             loading = false
         }
     }
-    val chapters = remember(novel, filter) {
-        val all = novel?.chapters.orEmpty().withIndex().toList()
-        val wanted = filter.trim()
-        if (wanted.isEmpty()) all else all.filter { it.value.title.contains(wanted, ignoreCase = true) }
+    val chapters = remember(novel, filter) { findChapters(novel?.chapters.orEmpty(), filter) }
+    var showChapters by remember { mutableStateOf(false) }
+    if (showChapters) {
+        ChapterSheet(novel?.chapters.orEmpty(), last, onOpen = onOpenChapter, onDismiss = { showChapters = false })
     }
 
     Scaffold(
@@ -609,10 +610,7 @@ fun NovelScreen(
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(n.title, style = MaterialTheme.typography.headlineSmall)
                         n.author?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
-                        n.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         error?.let { ErrorText(it) }
-                        Text("${n.chapters.size} bölüm", style = MaterialTheme.typography.labelLarge)
-                        if (!images) OfflinePanel(offline, pkg, url, n, download)
                         last?.let { i ->
                             n.chapters.getOrNull(i)?.let { chapter ->
                                 OutlinedButton(
@@ -624,6 +622,15 @@ fun NovelScreen(
                                 }
                             }
                         }
+                        if (n.chapters.isNotEmpty()) {
+                            OutlinedButton(
+                                shape = MaterialTheme.shapes.small,
+                                onClick = { showChapters = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Bölümler (${n.chapters.size})") }
+                        }
+                        n.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        if (!images) OfflinePanel(offline, pkg, url, n, download)
                         if (n.chapters.size > 30) {
                             OutlinedTextField(
                                 value = filter,
@@ -637,12 +644,7 @@ fun NovelScreen(
                     HorizontalDivider()
                 }
                 items(chapters) { (index, chapter) ->
-                    Text(
-                        chapter.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (index == last) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenChapter(index) }.padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
+                    ChapterRow(chapter.title, index == last) { onOpenChapter(index) }
                 }
             }
         }
@@ -780,6 +782,10 @@ private fun PluginChapterScreen(
     if (showSettings) {
         ReaderSettingsSheet(settings = settings, kind = ReaderKind.PLUGIN, onDismiss = { showSettings = false })
     }
+    var showChapters by remember { mutableStateOf(false) }
+    if (showChapters) {
+        ChapterSheet(novel?.chapters.orEmpty(), index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
+    }
 
     Scaffold(
         topBar = {
@@ -804,6 +810,9 @@ private fun PluginChapterScreen(
                     }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Filled.FormatSize, contentDescription = "Görünüm ayarları")
+                    }
+                    IconButton(enabled = count > 0, onClick = { showChapters = true }) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Bölümler")
                     }
                     IconButton(enabled = index > 0, onClick = { open(index - 1) }) {
                         Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Önceki bölüm")
@@ -890,6 +899,7 @@ private fun PluginChapterScreen(
                     item {
                         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { open(index - 1) }) { Text("Önceki") }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { showChapters = true }) { Text("Bölümler") }
                             OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index + 1 < count, onClick = { open(index + 1) }) { Text("Sonraki") }
                         }
                     }
