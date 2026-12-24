@@ -1,3 +1,5 @@
+<img src="docs/icon.svg" alt="ECReader simgesi" width="96">
+
 # ECReader
 
 Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CBZ destekler.
