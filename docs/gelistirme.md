@@ -66,28 +66,36 @@ Gerekenler: JDK 17 veya üstü, Android SDK 37.2.
 .\gradlew.bat :app:assembleDebug :lncrawl-plugin:assembleDebug :sample-plugin:assembleDebug :manga-plugin:assembleDebug
 ```
 
-APK'lar her modülün `build\outputs\apk\debug` klasöründedir. Deneme APK'ları o bilgisayarın debug anahtarıyla imzalanır;
-yayımlanan sürümle birbirinin üstüne kurulamaz.
+APK'lar her modülün `build\outputs\apk\debug` klasöründedir. `app`, `lncrawl-plugin` ve `manga-plugin` deneme APK'ları depodaki
+`deneme-anahtari.p12` ile imzalanır; hangi bilgisayarda derlenirse derlensin birbirinin üstüne kurulur. Bu anahtar herkese
+açıktır, sürüm imzalamakta kullanılmaz: deneme APK'sı ile yayımlanan sürüm birbirinin üstüne kurulamaz.
+
+### Bilgisayarsız: GitHub Actions
+Her kod gönderiminde GitHub `app`, `lncrawl-plugin` ve `manga-plugin` deneme APK'larını derler (`.github/workflows/derle.yml`).
+Depodaki **Actions** sekmesinde çalıştırmayı açın; APK'lar sayfanın altında, **Artifacts** bölümündedir ve indirmek için
+GitHub'a giriş gerekir. Otomatik test yoktur; yeşil işaret yalnızca derlemenin geçtiğini gösterir.
 
 ## 4. Sürüm çıkarma
-Gerekenler: yukarıdakiler, GitHub CLI (`gh auth login` yapılmış) ve depoya yazma izni.
-
 1. `app/build.gradle.kts` içinde `versionCode` değerini bir artırın, `versionName` değerini yazın. Değişen eklentinin
    `versionCode` değerini de artırın; yoksa telefon güncelleme olduğunu anlamaz.
 2. `docs/surum-notlari/<versionName>.md` dosyasını yazın.
-3. Commit'leri tarayıp (şifre, sunucu adresi, kişisel bilgi) `main` dalına gönderin. Betik yerel klasörü değil, GitHub'daki `main`'i derler.
-4. Taslağı hazırlayın:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools\surum.ps1
-   ```
-5. `%USERPROFILE%\ECReader-surum\<sürüm>` içindeki APK'ları telefona kurup deneyin: kütüphane, PDF, EPUB, CBZ, sözlük, eklentiler.
-6. Sorun yoksa yayımlayın; etiket bu adımda oluşur:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools\surum.ps1 -Yayimla
-   ```
+3. Commit'leri tarayıp (şifre, sunucu adresi, kişisel bilgi) `main` dalına gönderin. Yalnızca GitHub'daki `main` derlenir.
+4. Taslağı hazırlayın: **Actions → Sürüm taslağı → Run workflow** (`.github/workflows/surum.yml`). Derleme bitince iş onay
+   bekler: çalıştırmanın sayfasında **Review deployments → surum → Approve and deploy**. APK'lar imzalanır, sertifikaları
+   denetlenir ve **Releases** sayfasına taslak olarak yüklenir; taslağı yalnızca depoya yazma izni olanlar görür.
+5. Taslaktaki APK'ları telefona kurup deneyin: kütüphane, PDF, EPUB, CBZ, sözlük, eklentiler.
+6. Sorun yoksa taslağı açıp **Edit → Publish release** ile yayımlayın; etiket bu adımda oluşur.
+
+Aynı işi Windows'ta yapan betik: `tools\surum.ps1` (GitHub CLI ve `%USERPROFILE%\.ecreader\release.jks` ister).
+
+### GitHub'daki imza kasası
+Depo ayarlarındaki `surum` ortamında (Settings → Environments) iki gizli değer durur: `IMZA_ANAHTARI` (`release.jks`
+dosyasının Base64 hâli) ve `IMZA_SIFRESI`. Ortam yalnızca `main` dalına açıktır ve her imza onay ister; gönderim ve pull
+request derlemeleri bu değerleri göremez.
 
 ### İmza anahtarı
-İlk çalıştırmada `%USERPROFILE%\.ecreader\release.jks` oluşturulur. **Dosyayı ve şifresini ayrı yerlerde yedekleyin.**
+Asıl dosya `%USERPROFILE%\.ecreader\release.jks`; GitHub'daki kopya geri okunamadığı için yedek yerine geçmez.
+**Dosyayı ve şifresini ayrı yerlerde yedekleyin.**
 Biri kaybolursa kurulu uygulamalar bir daha güncellenemez; herkesin kaldırıp yeniden kurması gerekir. Anahtar ve şifre
 depoya, sohbete veya ekran görüntüsüne girmez.
 
