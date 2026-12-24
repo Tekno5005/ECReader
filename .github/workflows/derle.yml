@@ -15,13 +15,5 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: ls -la ~/.android 2>/dev/null || echo "ONCE .android yok"
-      - run: ./gradlew --no-daemon :app:assembleDebug :lncrawl-plugin:assembleDebug :manga-plugin:assembleDebug
-      - run: |
-          BT=$ANDROID_HOME/build-tools/37.0.0
-          mkdir yayin
-          curl -sSfL https://api.github.com/repos/Tekno5005/ECReader/releases/tags/v0.1.0 | jq -r '.assets[].browser_download_url' | xargs -n1 -I{} sh -c 'cd yayin && curl -sSfLO "{}"'
-          for f in $(find . -path '*/outputs/apk/debug/*.apk') yayin/*.apk; do
-            echo "APK $f"
-            $BT/aapt2 dump badging "$f" | grep -E '^(package|minSdkVersion|targetSdkVersion|application-debuggable)'
-            $BT/apksigner verify --print-certs "$f" | grep -E 'SHA-256|DN'
-          done
+      - run: ./gradlew --no-daemon :lncrawl-plugin:assembleDebug
+      - run: $ANDROID_HOME/build-tools/37.0.0/apksigner verify --print-certs lncrawl-plugin/build/outputs/apk/debug/lncrawl-plugin-debug.apk
