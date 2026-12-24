@@ -40,7 +40,7 @@ bölümde `null` döndürün. Bu eklentilerde çevrimdışı indirme henüz yokt
 Filtre: `PluginInfo.filters` doluysa arama ekranında filtre düğmesi çıkar; seçilenler
 `search(query, page, filters)` yöntemine gelir, seçimi ECReader hatırlar. Bu alanların hepsi isteğe bağlıdır.
 
-Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni ve
+Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama), `manga-plugin/` (resimli bölüm indirme) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni ve
 telefonda çizilen bir resimli bölüm sunar).
 
 ## Sınırlar

@@ -9,6 +9,17 @@
         android:theme="@style/Theme.Settings"
         android:usesCleartextTraffic="false"
         android:allowBackup="false">
+        <provider
+            android:name=".MangaSourceProvider"
+            android:authorities="io.github.tekno5005.ecreader.plugin.manga.source"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.tekno5005.ecreader.SOURCE_PLUGIN" />
+            </intent-filter>
+            <meta-data
+                android:name="io.github.tekno5005.ecreader.PLUGIN_API"
+                android:value="1" />
+        </provider>
         <activity
             android:name=".SettingsActivity"
             android:exported="true"

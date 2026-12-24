@@ -9,6 +9,10 @@ eklentisi dosyasını kullanıcı seçer.
 2. Kaynak ekranındaki ayar düğmesine dokunun, **Eklenti dosyası seç** ile telefondaki bir site eklentisi APK'sını gösterin.
 3. Paket adını, sürümü ve imzanın SHA-256 özetini denetleyip onaylayın.
 
+Kurulu siteler arama ekranındaki filtrede görünür; hiçbiri seçilmezse hepsi sırayla aranır. Bölümün sayfaları önce
+telefona iner (aynı anda en çok 3), sonra açılır; bölüm okunurken sonraki de iner ve bunun için mobil veri de
+kullanılır. Son 3 bölüm önbellekte kalır.
+
 Eklenti sisteme kurulmaz; bu uygulamanın özel klasörüne salt okunur kopyalanır. Güncelleme aynı yolla yapılır ve
 yalnızca aynı imzayla kabul edilir. Site eklentisinin kodu bu uygulamanın içinde çalışır: ECReader'ın dosyalarına
 erişemez, ama internete çıkar.

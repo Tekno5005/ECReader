@@ -296,14 +296,16 @@ fun SourceScreen(
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpened by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(pkg) {
+    var infoKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pkg, infoKey) {
         info = try { repo.info(pkg) } catch (e: PluginException) { null }
         if (!search.started) search.search(query)
     }
-    // Ayarlar değişmiş olabilir; dönünce baştan aranır.
+    // Ayarlar değişmiş olabilir; dönünce filtreler yenilenir, baştan aranır.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (settingsOpened) {
             settingsOpened = false
+            infoKey++
             search.search(query)
         }
     }
