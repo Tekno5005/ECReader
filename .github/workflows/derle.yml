@@ -14,7 +14,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: ls -la ~/.android 2>/dev/null || echo "ONCE: .android yok"
+      - run: ls -la ~/.android 2>/dev/null || echo "ONCE .android yok"
       - run: ./gradlew --no-daemon :app:assembleDebug :lncrawl-plugin:assembleDebug :manga-plugin:assembleDebug
       - run: |
           BT=$ANDROID_HOME/build-tools/37.0.0
