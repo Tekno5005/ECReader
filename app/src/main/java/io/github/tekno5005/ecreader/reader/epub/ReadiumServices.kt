@@ -70,15 +70,18 @@ class ReadiumServices(context: Context) {
             ?: assetRetriever.retrieve(url).getOrElse { throw EpubOpenException(it.message) }
         timing?.mark(if (direct != null) "dosya ve zip dizini" else "dosya ve zip dizini (yavaş yol)")
 
-        var toc: List<Link> = emptyList()
+        var toc: List<Link>? = null
         val publication = opener.open(
             asset,
             allowUserInteraction = false,
-            onCreatePublication = {
+            onCreatePublication = create@{
+                // Readium 3.4.0 bunu iki kez çağırır; ikincisinde liste artık boştur.
+                if (toc != null) return@create
                 // İçindekiler burada alınıp navigator'dan saklanır; yoksa ilk sayfada ana iş
                 // parçacığında karesel bir başlık haritası kurar. Başlıklar konumlara eklenir.
-                toc = manifest.tableOfContents
-                val titles = titlesByHref(toc)
+                val links = manifest.tableOfContents
+                toc = links
+                val titles = titlesByHref(links)
                 manifest = manifest.copy(tableOfContents = emptyList())
                 servicesBuilder.positionsServiceFactory?.let { originalFactory ->
                     servicesBuilder.positionsServiceFactory = { context ->
@@ -95,7 +98,7 @@ class ReadiumServices(context: Context) {
             throw EpubOpenException(it.message)
         }
         timing?.mark("OPF ve içindekiler")
-        return OpenedEpub(publication, toc)
+        return OpenedEpub(publication, toc.orEmpty())
     }
 
     /** Zip dosyasını (CBZ) rastgele erişimle açar; çağıran kapatır. Hataları [open] ile aynıdır. */
