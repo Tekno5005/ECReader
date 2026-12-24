@@ -17,3 +17,4 @@ jobs:
           for f in $(find . -path '*/outputs/apk/debug/*.apk'); do
             echo "APK $f"; $ANDROID_HOME/build-tools/37.0.0/apksigner verify --print-certs "$f" | grep -E 'SHA-256|DN'
           done
+# 2
