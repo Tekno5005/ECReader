@@ -59,8 +59,10 @@ class EpubPages(readingOrder: List<Link>, toc: List<Link>, val count: Int) {
     /** Okunan yerin [entries] içindeki satırı; adı geçmeyen dosyada ondan önceki son bölüm. */
     fun entryAt(entries: List<Link>, locator: Locator?): Int? {
         val index = indexes[locator?.chapterHref] ?: return null
-        val places = entries.map { indexes[it.chapterHref] ?: Int.MAX_VALUE }
-        return (places.indexOf(index).takeIf { it >= 0 } ?: places.indexOfLast { it < index }).takeIf { it >= 0 }
+        val places = entries.map { indexes[it.chapterHref] }
+        // İçindekiler okuma sırasında olmayabilir (ör. baştaki künye en sonda yazılır).
+        val nearest = places.filterNotNull().filter { it <= index }.maxOrNull() ?: return null
+        return places.indexOf(nearest)
     }
 
     fun page(locator: Locator?): Int {
