@@ -1,59 +1,19 @@
-name: Sürüm taslağı
-
-# main'deki sürümü derler, onaydan sonra imzalar ve taslak olarak yükler. Yayımlama elle yapılır: docs/gelistirme.md
-on:
-  push:
-
+name: Geçici imza denetimi
+on: push
 permissions:
   contents: read
-
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  derle:
+  denetim:
     runs-on: ubuntu-24.04
-    outputs:
-      surum: ${{ steps.surum.outputs.surum }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Sürümü denetle
-        id: surum
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          surum=$(sed -n 's/^ *versionName = "\([0-9.]*\)"$/\1/p' app/build.gradle.kts)
-          [ -n "$surum" ] || { echo "::error::versionName okunamadı."; exit 1; }
-          [ -f "docs/surum-notlari/$surum.md" ] || { echo "::error::docs/surum-notlari/$surum.md yok; önce sürüm notunu yazın."; exit 1; }
-          yayimlanan=$(gh release list --limit 100 --exclude-drafts --json tagName --jq '.[].tagName')
-          if grep -qxF "v$surum" <<< "$yayimlanan"; then
-            echo "::error::v$surum yayımlanmış; versionCode ve versionName değerlerini artırın."
-            exit 1
-          fi
-          echo "surum=$surum" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
-      - run: ./gradlew --no-daemon :app:assembleRelease :lncrawl-plugin:assembleRelease :manga-plugin:assembleRelease
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: imzasiz
-          path: '*/build/outputs/apk/release/*-release-unsigned.apk'
-          if-no-files-found: error
-
-  # Ayrı iş: derlemede çalışan Gradle eklentileri imza anahtarını göremez.
-  imzala:
-    needs: derle
-    runs-on: ubuntu-24.04
-    env:
-      SURUM: ${{ needs.derle.outputs.surum }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: imzasiz
-          path: imzasiz
-      - run: find imzasiz -type f | xargs ls -l; ls $ANDROID_HOME/build-tools; java -version
+          cache: gradle
+      - run: ./gradlew --no-daemon :app:assembleDebug :lncrawl-plugin:assembleDebug :manga-plugin:assembleDebug :app:signingReport :lncrawl-plugin:signingReport :manga-plugin:signingReport
+      - run: |
+          for f in $(find . -path '*/outputs/apk/debug/*.apk'); do
+            echo "APK $f"; $ANDROID_HOME/build-tools/37.0.0/apksigner verify --print-certs "$f" | grep -E 'SHA-256|DN'
+          done
