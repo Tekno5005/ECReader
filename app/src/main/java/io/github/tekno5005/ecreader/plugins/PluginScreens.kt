@@ -125,7 +125,10 @@ import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
 import io.github.tekno5005.ecreader.speech.stateFor
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.ChapterRow
+import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.findChapters
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.NightBackground
 import io.github.tekno5005.ecreader.ui.theme.NightOnSurface
@@ -578,10 +581,11 @@ fun NovelScreen(
             loading = false
         }
     }
-    val chapters = remember(novel, filter) { findChapters(novel?.chapters.orEmpty(), filter) }
+    val titles = remember(novel) { novel?.chapters.orEmpty().map { it.title } }
+    val chapters = remember(titles, filter) { findChapters(titles, filter) }
     var showChapters by remember { mutableStateOf(false) }
     if (showChapters) {
-        ChapterSheet(novel?.chapters.orEmpty(), last, onOpen = onOpenChapter, onDismiss = { showChapters = false })
+        ChapterSheet("Bölümler", titles, last, onOpen = onOpenChapter, onDismiss = { showChapters = false })
     }
 
     Scaffold(
@@ -643,8 +647,8 @@ fun NovelScreen(
                     }
                     HorizontalDivider()
                 }
-                items(chapters) { (index, chapter) ->
-                    ChapterRow(chapter.title, index == last) { onOpenChapter(index) }
+                items(chapters) { (index, title) ->
+                    ChapterRow(title, index == last) { onOpenChapter(index) }
                 }
             }
         }
@@ -784,7 +788,7 @@ private fun PluginChapterScreen(
     }
     var showChapters by remember { mutableStateOf(false) }
     if (showChapters) {
-        ChapterSheet(novel?.chapters.orEmpty(), index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
+        ChapterSheet("Bölümler", novel?.chapters.orEmpty().map { it.title }, index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
     }
 
     Scaffold(

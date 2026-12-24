@@ -3,7 +3,7 @@
  * Copyright (C) 2026 ECReader katkıcıları
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-package io.github.tekno5005.ecreader.plugins
+package io.github.tekno5005.ecreader.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,34 +35,44 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.tekno5005.ecreader.plugin.api.ChapterItem
 
 /**
  * Yazılana uyan bölümler, listedeki sıralarıyla. Sayı yazılırsa adında tam o sayı geçenler; yoksa listede o
  * sıradaki bölüm. Yazılan boşsa hepsi.
  */
-internal fun findChapters(chapters: List<ChapterItem>, text: String): List<IndexedValue<ChapterItem>> {
-    val all = chapters.withIndex().toList()
+internal fun findChapters(titles: List<String>, text: String): List<IndexedValue<String>> {
+    val all = titles.withIndex().toList()
     val wanted = text.trim()
     if (wanted.isEmpty()) return all
     val digits = wanted.trimStart('0')
     if (digits.isNotEmpty() && digits.all { it in '0'..'9' }) {
         val whole = Regex("(?<![0-9])0*$digits(?![0-9])")
-        all.filter { whole.containsMatchIn(it.value.title) }.ifEmpty { null }?.let { return it }
+        all.filter { whole.containsMatchIn(it.value) }.ifEmpty { null }?.let { return it }
         digits.toIntOrNull()?.let { all.getOrNull(it - 1) }?.let { return listOf(it) }
     }
-    return all.filter { it.value.title.contains(wanted, ignoreCase = true) }
+    return all.filter { it.value.contains(wanted, ignoreCase = true) }
 }
 
-/** Kitabın bölüm listesi; [current] bölümünden açılır. Seçilince önce panel kapanır. */
+/**
+ * Kitabın bölüm listesi; [current] bölümünden açılır. Seçilince önce panel kapanır.
+ *
+ * @param depth alt başlığın düzeyi; 0 en üsttür
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChapterSheet(chapters: List<ChapterItem>, current: Int?, onOpen: (Int) -> Unit, onDismiss: () -> Unit) {
+fun ChapterSheet(
+    heading: String,
+    titles: List<String>,
+    current: Int?,
+    onOpen: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    depth: (Int) -> Int = { 0 },
+) {
     // Birkaç bölüm yukarıdan başlar ki okunanın çevresi görünsün.
     val start = ((current ?: 0) - 3).coerceAtLeast(0)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = start)
     var filter by rememberSaveable { mutableStateOf("") }
-    val shown = remember(chapters, filter) { findChapters(chapters, filter) }
+    val shown = remember(titles, filter) { findChapters(titles, filter) }
     var searched by remember { mutableStateOf(filter) }
     LaunchedEffect(filter) {
         if (filter == searched) return@LaunchedEffect
@@ -74,10 +84,14 @@ fun ChapterSheet(chapters: List<ChapterItem>, current: Int?, onOpen: (Int) -> Un
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Text(
-            "Bölümler (${chapters.size})",
+            if (titles.isEmpty()) heading else "$heading (${titles.size})",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
+        if (titles.isEmpty()) {
+            Text("Bu kitapta içindekiler tablosu yok.", modifier = Modifier.padding(16.dp).navigationBarsPadding())
+            return@ModalBottomSheet
+        }
         OutlinedTextField(
             value = filter,
             onValueChange = { filter = it },
@@ -89,8 +103,8 @@ fun ChapterSheet(chapters: List<ChapterItem>, current: Int?, onOpen: (Int) -> Un
         // Yükseklik sabit kalır; yoksa arama sonuçları azaldıkça panel küçülüp kutu aşağı kayardı.
         LazyColumn(state = list, modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             if (shown.isEmpty()) item { Text("Bölüm bulunamadı.", modifier = Modifier.padding(16.dp)) }
-            items(shown, key = { it.index }) { (index, chapter) ->
-                ChapterRow(chapter.title, index == current) {
+            items(shown, key = { it.index }) { (index, title) ->
+                ChapterRow(title, index == current, depth(index)) {
                     onDismiss()
                     onOpen(index)
                 }
@@ -100,7 +114,7 @@ fun ChapterSheet(chapters: List<ChapterItem>, current: Int?, onOpen: (Int) -> Un
 }
 
 @Composable
-internal fun ChapterRow(title: String, current: Boolean, onClick: () -> Unit) {
+internal fun ChapterRow(title: String, current: Boolean, depth: Int = 0, onClick: () -> Unit) {
     Text(
         title,
         style = MaterialTheme.typography.bodyLarge,
@@ -109,6 +123,6 @@ internal fun ChapterRow(title: String, current: Boolean, onClick: () -> Unit) {
             .background(if (current) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .semantics { selected = current }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(start = (16 + depth * 16).dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
     )
 }

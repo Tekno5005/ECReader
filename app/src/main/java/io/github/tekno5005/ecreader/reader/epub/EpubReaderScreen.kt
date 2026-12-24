@@ -13,21 +13,14 @@ import android.view.MenuItem
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -77,6 +70,7 @@ import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
 import io.github.tekno5005.ecreader.speech.stateFor
+import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.vocabulary.WordContext
@@ -371,14 +365,14 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     SelectionBar(onBack = ::clearSelection)
 
     if (showToc) {
-        TocSheet(
-            toc = ready.toc,
-            current = locator?.chapterHref,
-            onSelect = { link ->
-                showToc = false
-                ready.publication.locatorFromLink(link)?.let(::goTo)
-            },
+        val entries = remember(ready.toc) { flatten(ready.toc) }
+        ChapterSheet(
+            heading = "İçindekiler",
+            titles = remember(entries) { entries.map { (link, _) -> link.title?.takeIf { it.isNotBlank() } ?: link.href.toString() } },
+            current = remember(entries, locator?.chapterHref) { ready.pages.entryAt(entries.map { it.first }, locator) },
+            onOpen = { ready.publication.locatorFromLink(entries[it].first)?.let(::goTo) },
             onDismiss = { showToc = false },
+            depth = { entries[it].second },
         )
     }
     ReaderPanels(
@@ -532,36 +526,3 @@ private class WordSelectionCallback(private val onRequest: (SelectionRequest) ->
 /** İçindekiler, alt başlıklarıyla düz liste: bağlantı ve derinliği. */
 private fun flatten(links: List<Link>, depth: Int = 0): List<Pair<Link, Int>> =
     links.flatMap { listOf(it to depth) + flatten(it.children, depth + 1) }
-
-/** @param current açık bölümün adresi (bkz. [chapterHref]) */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TocSheet(toc: List<Link>, current: String?, onSelect: (Link) -> Unit, onDismiss: () -> Unit) {
-    val entries = remember(toc) { flatten(toc) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            "İçindekiler",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        if (entries.isEmpty()) {
-            Text("Bu kitapta içindekiler tablosu yok.", modifier = Modifier.padding(24.dp))
-        } else {
-            LazyColumn(Modifier.navigationBarsPadding()) {
-                items(entries) { (link, depth) ->
-                    Text(
-                        link.title?.takeIf { it.isNotBlank() } ?: link.href.toString(),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (link.chapterHref == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(link) }
-                            .padding(start = (24 + depth * 16).dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
-                    )
-                }
-            }
-        }
-    }
-}

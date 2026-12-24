@@ -42,6 +42,7 @@ import io.github.tekno5005.ecreader.reader.pdf.PdfNavigator
 import io.github.tekno5005.ecreader.reader.pdf.VerticalPages
 import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 
 /** Resimli bölüm: çizgi roman okuyucusunun dikey görünümü, sayfalar arasında boşluk olmadan. */
@@ -76,7 +77,7 @@ fun ImageChapterScreen(
     }
     var showChapters by remember { mutableStateOf(false) }
     if (showChapters) {
-        ChapterSheet(vm.novel?.chapters.orEmpty(), index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
+        ChapterSheet("Bölümler", vm.novel?.chapters.orEmpty().map { it.title }, index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
     }
 
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
