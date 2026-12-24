@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.readium.r2.shared.publication.Href
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.services.PositionsService
@@ -64,7 +63,7 @@ class PositionsCache(private val dir: File) {
  */
 class StoredPositionsService(
     private val readingOrder: List<Link>,
-    private val titles: Map<Href, String>,
+    private val titles: Map<String, String?>,
     private val original: PositionsService,
     private val cache: PositionsCache,
     private val cacheKey: String?,
@@ -107,7 +106,7 @@ class StoredPositionsService(
             val count = counts[index]
             val href = link.url()
             val type = link.mediaType ?: MediaType.XHTML
-            val title = titles[link.href] ?: link.title
+            val title = titles[link.chapterHref] ?: link.title
             val start = previous
             previous += count
             List(count) { i ->
@@ -127,15 +126,18 @@ class StoredPositionsService(
 }
 
 /**
- * Bölüm adresi -> içindekiler başlığı. Readium'un navigator'ı aynı eşlemeyi her bağlantıda
- * tüm haritayı kopyalayarak kurar (binlerce bölümde karesel); sonuç aynı, süre doğrusal.
- * Üst başlık alt başlığa, aynı düzeyde sonraki öncekine üstün gelir.
+ * Bölüm dosyasının adresi -> içindekiler başlığı. Üst başlık alt başlığa üstün gelir. Dosyanın içine (#) giden
+ * başlık, o düzeyde dosyanın tek başlığıysa kullanılır; birkaç bölümlük dosyada hangisinin okunduğu bilinmez.
  */
-fun titlesByHref(toc: List<Link>): Map<Href, String> {
-    val result = HashMap<Href, String>()
-    for (link in toc) {
-        link.title?.takeIf { it.isNotEmpty() }?.let { result[link.href] = it }
-        for ((href, title) in titlesByHref(link.children)) result.putIfAbsent(href, title)
+fun titlesByFile(toc: List<Link>): Map<String, String?> {
+    val result = HashMap<String, String?>()
+    var level = toc
+    while (level.isNotEmpty()) {
+        for ((file, links) in level.filter { !it.title.isNullOrEmpty() }.groupBy { it.chapterHref }) {
+            if (file in result) continue
+            result[file] = (links.lastOrNull { '#' !in it.href.toString() } ?: links.singleOrNull())?.title
+        }
+        level = level.flatMap { it.children }
     }
     return result
 }

@@ -81,7 +81,7 @@ class ReadiumServices(context: Context) {
                 // parçacığında karesel bir başlık haritası kurar. Başlıklar konumlara eklenir.
                 val links = manifest.tableOfContents
                 toc = links
-                val titles = titlesByHref(links)
+                val titles = titlesByFile(links)
                 manifest = manifest.copy(tableOfContents = emptyList())
                 servicesBuilder.positionsServiceFactory?.let { originalFactory ->
                     servicesBuilder.positionsServiceFactory = { context ->
