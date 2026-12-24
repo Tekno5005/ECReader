@@ -61,5 +61,6 @@ object Links {
 
     /** Kimlik 8 harf ve rakamdır; hepsi küçük harfse kimlik değil, adın ilk sözcüğüdür. */
     private val TITLE_PATH = Regex("^/titles/(?![a-z]{8}-)[A-Za-z0-9]{8}-([^/]+)")
-    private val CHAPTER_PATH = Regex("^/([^/]+)/chapter-[^/]+/?$")
+    /** Rakam aranır: adı "chapter-" ile başlayan kitabın bağlantısı (/novel/chapter-of-fate) kısaltılmasın. */
+    private val CHAPTER_PATH = Regex("^/([^/]+)/chapter-[0-9][^/]*/?$")
 }
