@@ -170,7 +170,11 @@ var ECR = (function () {
     var y = window.scrollY, changed = false;
     capture();
     while (items.length > 1 && topOf(items[items.length - 1]) > y + vh() * (1 + AHEAD + KEEP)) remove(items.pop());
-    while (items.length > 1 && topOf(items[1]) < y - vh() * (BEHIND + KEEP)) { remove(items.shift()); changed = true; }
+    while (items.length > 1 && topOf(items[1]) < y - vh() * (BEHIND + KEEP)) {
+      y -= topOf(items[1]); // silinen bölüm kadar yukarı kayılır; eski y ile okunan bölüm de silinirdi
+      remove(items.shift());
+      changed = true;
+    }
     if (changed) restore();
   }
 
