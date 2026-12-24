@@ -3,7 +3,7 @@
  * Copyright (C) 2026 ECReader katkıcıları
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Mihon'un (f0c8cca, Apache-2.0) MetroInjektRegistrar sınıfından uyarlandı: Metro yok, nesneler burada kurulur.
+ * Mihon'un (v0.21.3, Apache-2.0) MetroInjektRegistrar sınıfından uyarlandı: Metro yok, nesneler burada kurulur.
  */
 package io.github.tekno5005.ecreader.plugin.manga
 

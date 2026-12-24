@@ -46,7 +46,7 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CB
   listeden seçilebilir. Arama sonuçları kapak ve kısa özetle gelir:
   kapaklar kitabın sitesinden, novelbuddy sonuçlarının özeti novelbuddy'nin arama API'sinden doğrudan telefona iner
   (bu siteler telefonun IP adresini görür), diğer özetler sunucunuzdan alınır.
-- **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.6)
+- **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).
 - **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar ve son açılanlar, seçilen bir klasör

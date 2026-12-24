@@ -1,4 +1,4 @@
-// Mihon (f0c8cca, Apache-2.0) dosyasından sadeleştirildi: DNS seçenekleri, günlük ve Cloudflare geçişi yok.
+// Mihon (v0.21.3, Apache-2.0) dosyasından sadeleştirildi: DNS seçenekleri, günlük ve Cloudflare geçişi yok.
 package eu.kanade.tachiyomi.network
 
 import android.content.Context

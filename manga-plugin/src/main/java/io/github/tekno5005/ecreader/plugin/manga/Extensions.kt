@@ -3,7 +3,7 @@
  * Copyright (C) 2026 ECReader katkıcıları
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Denetim ve yükleme adımları Mihon'un (f0c8cca, Apache-2.0) ExtensionLoader sınıfından uyarlandı.
+ * Denetim ve yükleme adımları Mihon'un (v0.21.3, Apache-2.0) ExtensionLoader sınıfından uyarlandı.
  */
 package io.github.tekno5005.ecreader.plugin.manga
 
@@ -39,9 +39,9 @@ class ExtensionPackage(
 /** Eklentideki bir site. Adı ve kimliği eklentinin kodundan gelir; hatası yüklenirken çıksın diye burada okunur. */
 class Site(val source: HttpSource) {
     val id: String = source.id.toString()
-    val label: String = source.name + when (val language = source.language) {
-        "mul" -> " (çok dilli)"
-        "und" -> ""
+    val label: String = source.name + when (val language = source.lang) {
+        "all" -> " (çok dilli)"
+        "", "other" -> ""
         else -> " (${language.uppercase()})"
     }
 }
@@ -136,11 +136,13 @@ class Extensions private constructor(private val app: Application) {
             throw MangaException("Bu paket bir Mihon site eklentisi değil.")
         }
         val meta = info.applicationInfo?.metaData ?: Bundle.EMPTY
+        // 1.4 eklentileri sürümü ayrıca bildirmez: "1.4.12" sürüm adının başıdır.
         val lib = meta.getFloat(META_LIB).takeIf { it != 0f }?.toString()
-        if (lib != LIB_VERSION) {
+            ?: info.versionName.orEmpty().substringBeforeLast('.').takeIf { it.toDoubleOrNull() != null }
+        if (lib !in LIB_VERSIONS) {
             throw MangaException(
                 "Bu eklenti uyumsuz: " + (lib?.let { "eklenti sürümü $it" } ?: "eklenti sürümü belirtilmemiş") +
-                    ", desteklenen sürüm $LIB_VERSION.",
+                    ", desteklenen sürümler ${LIB_VERSIONS.joinToString(" ve ")}.",
             )
         }
         val signatures = signatures(info)
@@ -150,12 +152,19 @@ class Extensions private constructor(private val app: Application) {
         return ExtensionPackage(
             file = file,
             packageName = info.packageName,
-            name = meta.getString(META_NAME) ?: info.packageName,
+            name = meta.getString(META_NAME) ?: label(info, file) ?: info.packageName,
             versionName = info.versionName.orEmpty(),
             versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong(),
             signatures = signatures,
             sourceClasses = classes.map { if (it.startsWith(".")) info.packageName + it else it },
         )
+    }
+
+    /** 1.4 eklentileri adını uygulama etiketinde "Tachiyomi: Site" biçiminde taşır. */
+    private fun label(info: PackageInfo, file: File): String? = info.applicationInfo?.let { application ->
+        application.sourceDir = file.path // kurulu olmayan paketin etiketi ancak dosyası bilinirse okunur
+        application.publicSourceDir = file.path
+        app.packageManager.getApplicationLabel(application).toString().substringAfter("Tachiyomi: ")
     }
 
     @Suppress("DEPRECATION")
@@ -193,7 +202,7 @@ class Extensions private constructor(private val app: Application) {
         private const val META_CLASS = "tachiyomi.extension.class"
         private const val META_NAME = "tachiyomix.name"
         private const val META_LIB = "tachiyomix.extensionLib"
-        private const val LIB_VERSION = "1.6"
+        private val LIB_VERSIONS = listOf("1.4", "1.6")
 
         private var instance: Extensions? = null
 

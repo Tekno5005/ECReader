@@ -1,4 +1,4 @@
-// Mihon (f0c8cca, Apache-2.0) dosyası; ECReader için değiştirildi: Metro notları çıkarıldı.
+// Mihon (v0.21.3, Apache-2.0) dosyası; ECReader için değiştirildi: Metro notları çıkarıldı.
 package eu.kanade.tachiyomi.network
 
 import android.content.Context

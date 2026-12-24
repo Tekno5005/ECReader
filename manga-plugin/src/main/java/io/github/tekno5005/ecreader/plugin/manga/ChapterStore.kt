@@ -16,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
@@ -144,7 +145,8 @@ class ChapterStore(private val dir: File, private val scope: CoroutineScope) {
             if (response.body.contentType()?.subtype == "html") throw MangaException("Site resim yerine web sayfası gönderdi.")
             val part = File.createTempFile(target.name, PART, target.parentFile)
             try {
-                part.outputStream().use { out -> response.body.byteStream().copyTo(out) }
+                // Bölümden vazgeçilince süren okuma da kesilir.
+                runInterruptible { part.outputStream().use { out -> response.body.byteStream().copyTo(out) } }
                 if (part.length() == 0L) throw MangaException("Site boş resim gönderdi.")
                 if (!part.renameTo(target)) throw MangaException("Sayfa kaydedilemedi.")
             } finally {

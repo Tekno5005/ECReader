@@ -8,6 +8,7 @@ package io.github.tekno5005.ecreader.plugin.manga
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
 import io.github.tekno5005.ecreader.plugin.api.ChapterImages
 import io.github.tekno5005.ecreader.plugin.api.ChapterItem
 import io.github.tekno5005.ecreader.plugin.api.FilterOption
@@ -141,13 +142,16 @@ class MangaCatalog(
         askSite {
             val known = asked.value
             val update = site.source.getMangaUpdate(known.copy(), emptyList(), fetchDetails = true, fetchChapters = true)
-            // Kaynak yalnızca bulduğu alanları doldurur; adresi hiç vermeyebilir.
-            val manga = update.manga()
-            val chapters = update.chapters().asReversed() // siteler yeniden eskiye sıralar
-            val groups = chapters.flatMapTo(HashSet()) { it.scanlators }
+            // Kaynak yalnızca bulduğu alanları doldurur; adı ve adresi hiç vermeyebilir.
+            val manga = update.manga
+            val title = titleOf(manga).ifBlank { known.title }
+            val series = known.copy().also { it.title = title }
+            val chapters = update.chapters.distinctBy { it.url }.asReversed() // siteler yeniden eskiye sıralar
+            chapters.forEach { @Suppress("DEPRECATION") site.source.prepareNewChapter(it, series) } // bazıları adı burada düzeltir
+            val groups = chapters.mapNotNullTo(HashSet()) { it.scanlator }
             NovelDetails(
                 url = Addresses.series(site.id, known.url),
-                title = manga.title.ifBlank { known.title },
+                title = title,
                 author = manga.author ?: manga.artist ?: known.author,
                 description = manga.description ?: known.description,
                 coverUrl = (manga.thumbnail_url ?: known.thumbnail_url)?.let { Addresses.cover(site.id, it) },
@@ -158,7 +162,14 @@ class MangaCatalog(
 
     /** Aynı bölümü birden çok grup çevirmişse grup adı ayırt ettirir. */
     private fun title(chapter: SChapter, withGroup: Boolean): String =
-        if (withGroup && chapter.scanlators.isNotEmpty()) "${chapter.name} · ${chapter.scanlators.joinToString()}" else chapter.name
+        if (withGroup && !chapter.scanlator.isNullOrBlank()) "${chapter.name} · ${chapter.scanlator}" else chapter.name
+
+    /** Kaynak doldurmadıysa boş; Mihon'da ad sonradan atanan bir alandır. */
+    private fun titleOf(manga: SManga): String = try {
+        manga.title
+    } catch (e: UninitializedPropertyAccessException) {
+        ""
+    }
 
     /** Kapak sitenin kendi istemcisi ve başlıklarıyla alınır; alınamazsa null. */
     fun cover(address: String): ByteArray? = runBlocking(Dispatchers.IO) {

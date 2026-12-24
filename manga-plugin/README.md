@@ -18,13 +18,12 @@ yalnızca aynı imzayla kabul edilir. Site eklentisinin kodu bu uygulamanın iç
 erişemez, ama internete çıkar.
 
 ## Sınırlar
-- Yalnızca `tachiyomix.extensionLib` değeri 1.6 olan eklentiler çalışır.
+- Yalnızca 1.4 ve 1.6 sürümlü site eklentileri çalışır.
 - Cloudflare doğrulaması isteyen siteler ve şifresiz (http) bağlantılar açılmaz.
 - Site eklentilerinin kendi ayar ekranları gösterilmez.
-- Mihon'un 1.7 ile gelen `util.ImageDecoder` sınıfı ve `AppInfo.getMaxContentRating` yöntemi yoktur.
 
 ## Mihon'dan alınan dosyalar
-`eu/kanade/tachiyomi`, `mihon` ve `tachiyomi` paketlerindeki dosyalar Mihon'un `f0c8cca` sürümündendir:
+`eu/kanade/tachiyomi`, `mihon` ve `tachiyomi` paketlerindeki dosyalar Mihon'un v0.21.3 sürümündendir:
 
 > Copyright © 2015 Javier Tomás
 > Copyright © 2024 Mihon Open Source Project

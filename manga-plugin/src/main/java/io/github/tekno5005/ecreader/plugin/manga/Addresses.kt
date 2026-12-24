@@ -10,17 +10,15 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * ECReader'a verilen adresler. Her biri site kimliğini ve sitenin geri isteyeceği alanları (1.6 eklentilerinin
+ * ECReader'a verilen adresler. Her biri site kimliğini ve sitenin geri isteyeceği alanları (eklentilerin
  * doldurabildiklerinin hepsini) taşır; böylece eklenti hiçbir listeyi saklamak zorunda kalmaz.
  */
 object Addresses {
@@ -36,7 +34,7 @@ object Addresses {
         "author" to text(m.author),
         "artist" to text(m.artist),
         "description" to text(m.description),
-        "genres" to texts(m.genres),
+        "genre" to text(m.genre),
         "status" to m.status.takeIf { it != SManga.UNKNOWN }?.let { JsonPrimitive(it) },
         "update" to m.update_strategy.takeIf { it != UpdateStrategy.ALWAYS_UPDATE }?.let { JsonPrimitive(it.name) },
         "initialized" to m.initialized.takeIf { it }?.let { JsonPrimitive(it) },
@@ -51,7 +49,7 @@ object Addresses {
             author = o.text("author")
             artist = o.text("artist")
             description = o.text("description")
-            genres = o.texts("genres")
+            genre = o.text("genre")
             o.text("status")?.let { status = it.toInt() }
             o.text("update")?.let { update_strategy = UpdateStrategy.valueOf(it) }
             initialized = o.text("initialized") != null
@@ -62,8 +60,8 @@ object Addresses {
     fun chapter(site: String, c: SChapter): String = json(
         site, c.url,
         "name" to text(c.name),
-        "number" to text(c.number),
-        "groups" to texts(c.scanlators),
+        "number" to c.chapter_number.takeIf { it != -1f }?.let { JsonPrimitive(it) },
+        "group" to text(c.scanlator),
         "date" to c.date_upload.takeIf { it != 0L }?.let { JsonPrimitive(it) },
         "memo" to c.memo.takeIf { it.isNotEmpty() },
     ).toString()
@@ -72,8 +70,8 @@ object Addresses {
         SChapter.create().apply {
             url = o.text("url")!!
             name = o.text("name").orEmpty()
-            number = o.text("number")
-            scanlators = o.texts("groups")
+            o.text("number")?.let { chapter_number = it.toFloat() }
+            scanlator = o.text("group")
             o.text("date")?.let { date_upload = it.toLong() }
             o["memo"]?.let { memo = it.jsonObject }
         }
@@ -92,11 +90,7 @@ object Addresses {
 
     private fun text(value: String?) = value?.takeIf { it.isNotEmpty() }?.let { JsonPrimitive(it) }
 
-    private fun texts(values: List<String>) = values.takeIf { it.isNotEmpty() }?.let { v -> JsonArray(v.map { JsonPrimitive(it) }) }
-
     private fun JsonObject.text(name: String): String? = get(name)?.jsonPrimitive?.content
-
-    private fun JsonObject.texts(name: String): List<String> = get(name)?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
 
     private fun <T> read(address: String, build: (JsonObject) -> T): Address<T> = try {
         val o = Json.parseToJsonElement(address).jsonObject

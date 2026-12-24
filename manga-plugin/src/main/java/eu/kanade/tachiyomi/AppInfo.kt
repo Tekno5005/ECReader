@@ -1,4 +1,4 @@
-// Mihon (f0c8cca, Apache-2.0) dosyasından uyarlandı: değerler bu eklentinin; 1.7 yöntemi yok.
+// Mihon (v0.21.3, Apache-2.0) dosyasından uyarlandı: değerler bu eklentinin.
 package eu.kanade.tachiyomi
 
 import android.os.Build

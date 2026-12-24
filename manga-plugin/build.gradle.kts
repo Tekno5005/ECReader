@@ -49,7 +49,7 @@ kotlin {
 dependencies {
     implementation(project(":plugin-api"))
 
-    // Sürümler Mihon f0c8cca ile aynı: site eklentileri bu kitaplıkları buradan kullanır.
+    // Sürümler Mihon v0.21.3 ile aynı: site eklentileri bu kitaplıkları buradan kullanır.
     implementation(libs.okhttp.core)
     implementation(libs.okhttp.brotli)
     implementation(libs.okhttp.zstd)

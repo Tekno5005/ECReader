@@ -1,4 +1,4 @@
-// Mihon (f0c8cca, Apache-2.0) dosyası; ECReader için değiştirildi: Compose @Stable notu çıkarıldı.
+// Mihon (v0.21.3, Apache-2.0) dosyası; ECReader için değiştirildi: Compose @Stable notu çıkarıldı.
 package eu.kanade.tachiyomi.source.model
 
 data class FilterList(val list: List<Filter<*>>) : List<Filter<*>> by list {

@@ -37,7 +37,7 @@ class SettingsActivity : Activity() {
             textSize = 22f
         })
         column.add(TextView(this).apply {
-            text = "Telefonunuza indirdiğiniz bir Mihon site eklentisini (APK, sürüm 1.6) seçin. Eklentinin kodu bu " +
+            text = "Telefonunuza indirdiğiniz bir Mihon site eklentisini (APK, sürüm 1.4 veya 1.6) seçin. Eklentinin kodu bu " +
                 "uygulamanın içinde çalışır ve internete çıkar; yalnızca güvendiğiniz kaynaktan kurun."
             setPadding(0, dp(12), 0, dp(12))
         })
