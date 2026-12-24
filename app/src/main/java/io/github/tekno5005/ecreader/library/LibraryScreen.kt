@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -105,6 +107,7 @@ import io.github.tekno5005.ecreader.ui.components.AppMenuItem
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +118,7 @@ fun LibraryScreen(
     onOpenPlugins: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenNovels: () -> Unit,
+    onOpenManga: () -> Unit,
 ) {
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -124,10 +128,12 @@ fun LibraryScreen(
 
     // Ekran her öne geldiğinde yeniden bakılır: eklenti kurulmuş, kaldırılmış veya kapatılmış olabilir.
     var novelsEnabled by rememberSaveable { mutableStateOf(false) }
+    var mangaEnabled by rememberSaveable { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            container.plugins.enabled(PluginRepository.LNCRAWL).collect { novelsEnabled = it }
+            launch { container.plugins.enabled(PluginRepository.LNCRAWL).collect { novelsEnabled = it } }
+            launch { container.plugins.enabled(PluginRepository.MANGA).collect { mangaEnabled = it } }
         }
     }
 
@@ -212,15 +218,13 @@ fun LibraryScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (novelsEnabled && !searching) {
-                FilledTonalButton(
-                    onClick = onOpenNovels,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            if ((novelsEnabled || mangaEnabled) && !searching) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Filled.TravelExplore, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Web romanlar", maxLines = 1)
+                    if (novelsEnabled) SourceButton("Web romanlar", Icons.Filled.TravelExplore, onOpenNovels)
+                    if (mangaEnabled) SourceButton("Manga", Icons.Filled.AutoStories, onOpenManga)
                 }
             }
             if (state.folders.isNotEmpty()) FilterRow(state, vm::setFilter)
@@ -425,6 +429,16 @@ private fun LibraryTopBar(
 
 /** Klasör seçici doğrudan ilgili klasörde açılsın diye. */
 private fun folderStartUri(folder: FolderEntity): Uri = treeRoot(Uri.parse(folder.treeUri))
+
+/** Etkin eklentinin kaynak ekranını açar; iki eklenti etkinse düğmeler yan yanadır. */
+@Composable
+private fun RowScope.SourceButton(label: String, icon: ImageVector, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f)) {
+        Icon(icon, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(label, maxLines = 1)
+    }
+}
 
 @Composable
 private fun FilterRow(state: LibraryUiState, onFilter: (LibraryFilter) -> Unit) {

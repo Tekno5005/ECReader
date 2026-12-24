@@ -295,8 +295,9 @@ class PluginRepository(
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     companion object {
-        /** Etkinken kütüphane ekranında kendi düğmesi olan eklenti. */
+        /** Etkinken kütüphane ekranında kendi düğmesi olan eklentiler. */
         const val LNCRAWL = "io.github.tekno5005.ecreader.plugin.lncrawl"
+        const val MANGA = "io.github.tekno5005.ecreader.plugin.manga"
 
         private const val MAX_COVERS = 600
         private const val COVER_RETRY_MS = 5 * 60_000L

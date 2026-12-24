@@ -79,6 +79,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onOpenPlugins = { open(Routes.PLUGINS) },
                 onOpenSync = { open(Routes.SYNC) },
                 onOpenNovels = { open(Routes.source(PluginRepository.LNCRAWL)) },
+                onOpenManga = { open(Routes.source(PluginRepository.MANGA)) },
             )
         }
         composable(
