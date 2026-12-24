@@ -42,6 +42,7 @@ class EpubSpeech(
     private val savePosition: (Locator) -> Unit,
 ) : SpeechSource {
     private val links = publication.readingOrder
+    private val contents = contentsPage(publication.manifest)
     private val indexes = chapterIndexes(links)
     private var positions: List<List<Locator>> = emptyList()
 
@@ -52,7 +53,7 @@ class EpubSpeech(
 
     override suspend fun sentences(unit: Int): List<Sentence> = withContext(Dispatchers.Default) {
         if (positions.isEmpty()) positions = publication.positionsByReadingOrder()
-        val link = links.getOrNull(unit) ?: return@withContext emptyList()
+        val link = links.getOrNull(unit)?.takeIf { it != contents } ?: return@withContext emptyList()
         val start = publication.locatorFromLink(link) ?: return@withContext emptyList()
         val resource = publication.get(link) ?: return@withContext emptyList()
         val tokenizer = TextContentTokenizer(locale?.let(::Language), TextUnit.Sentence)

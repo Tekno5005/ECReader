@@ -68,6 +68,8 @@ class StoredPositionsService(
     private val original: PositionsService,
     private val cache: PositionsCache,
     private val cacheKey: String?,
+    /** Konumu olmayan sayfa: eklendiği kitapta kayıtlı yerlerin sayfa numaraları kaymaz. */
+    private val uncounted: Link?,
 ) : PositionsService {
 
     private class Positions(val byReadingOrder: List<List<Locator>>, val flat: List<Locator>)
@@ -90,7 +92,8 @@ class StoredPositionsService(
         loaded ?: withContext(Dispatchers.IO) {
             val stored = cacheKey?.let { cache.load(it, readingOrder) }
             fromDisk = stored != null
-            val counts = stored ?: original.positionsByReadingOrder().map { it.size }
+            val counts = stored ?: original.positionsByReadingOrder()
+                .mapIndexed { i, list -> if (readingOrder[i] == uncounted) 0 else list.size }
                 .also { if (cacheKey != null) cache.save(cacheKey, readingOrder, it) }
             val lists = build(counts)
             Positions(lists, lists.flatten())

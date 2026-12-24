@@ -18,6 +18,8 @@ class DraftBook(
     val language: String?,
     val chapters: List<DraftChapter>,
     val images: List<DraftImage> = emptyList(),
+    /** İçindekiler, kitabın ilk sayfası olarak da görünür. */
+    val contentsPage: Boolean = false,
 )
 
 /** [title] null ise bölüm içindekilerde görünmez (ör. ilk sayfa ya da uzun bölümün devamı). */
@@ -58,6 +60,10 @@ internal fun escapeXml(text: CharSequence): String = buildString(text.length + 1
 
 /** En küçük geçerli EPUB 3: Readium'un okuduğu dosyalar dışında bir şey içermez. */
 internal object EpubWriter {
+    const val IDENTIFIER = "ecreader"
+
+    /** İçindekiler sayfasının kitaptaki adresi. */
+    const val CONTENTS = "OEBPS/nav.xhtml"
 
     /** @param body bölümün gövdesi; büyük kitapta sırası gelince üretilebilir. */
     fun write(book: DraftBook, out: OutputStream, body: (Int) -> CharSequence = { book.chapters[it].body }) {
@@ -75,7 +81,7 @@ internal object EpubWriter {
             zip.closeEntry()
             zip.text("META-INF/container.xml", CONTAINER)
             zip.text("OEBPS/content.opf", opf(book))
-            zip.text("OEBPS/nav.xhtml", nav(book))
+            zip.text(CONTENTS, nav(book))
             zip.text("OEBPS/style.css", CSS)
             val lang = book.language?.let { " lang=\"${escapeXml(it)}\" xml:lang=\"${escapeXml(it)}\"" }.orEmpty()
             book.chapters.forEachIndexed { i, chapter ->
@@ -108,7 +114,7 @@ internal object EpubWriter {
     private fun opf(book: DraftBook) = buildString {
         append(XML)
         append("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\">")
-        append("<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">ecreader</dc:identifier>")
+        append("<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">$IDENTIFIER</dc:identifier>")
         append("<dc:title>${escapeXml(book.title.ifBlank { "Kitap" })}</dc:title>")
         book.author?.let { append("<dc:creator>${escapeXml(it)}</dc:creator>") }
         append("<dc:language>${escapeXml(book.language ?: "und")}</dc:language></metadata><manifest>")
@@ -121,6 +127,7 @@ internal object EpubWriter {
             append("<item id=\"i$i\" href=\"${image.name}\" media-type=\"${image.mediaType}\"${if (image.cover) " properties=\"cover-image\"" else ""}/>")
         }
         append("</manifest><spine>")
+        if (book.contentsPage) append("<itemref idref=\"nav\"/>")
         book.chapters.indices.forEach { append("<itemref idref=\"c$it\"/>") }
         append("</spine></package>")
     }
@@ -128,7 +135,9 @@ internal object EpubWriter {
     private fun nav(book: DraftBook) = buildString {
         append(XML)
         append("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\">")
-        append("<head><title>İçindekiler</title></head><body><nav epub:type=\"toc\">")
+        append("<head><meta charset=\"utf-8\"/><title>İçindekiler</title>")
+        append("<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head>")
+        append("<body><nav epub:type=\"toc\"><h2>İçindekiler</h2>")
         var open = 0 // açık <ol> sayısı; her birinin son <li>'si de açıktır
         book.chapters.forEachIndexed { i, chapter ->
             val title = chapter.title?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
@@ -156,5 +165,6 @@ internal object EpubWriter {
         "<rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>"
     private const val CSS = "p{margin:0 0 .7em}h1,h2,h3{text-align:center;margin:1.6em 0 1em}" +
         "h4{margin:1.2em 0 .6em}blockquote{margin:1em 0 1em 1.5em}img{max-width:100%}" +
-        ".img{text-align:center;margin:1em 0}.v{margin:0}.st{margin:0 0 1em 1.5em}.by{text-align:right;font-style:italic}"
+        ".img{text-align:center;margin:1em 0}.v{margin:0}.st{margin:0 0 1em 1.5em}.by{text-align:right;font-style:italic}" +
+        "nav ol{list-style:none;margin:0;padding:0}nav ol ol{padding-left:1.2em}nav li{margin:.6em 0}"
 }

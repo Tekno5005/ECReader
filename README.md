@@ -45,7 +45,7 @@ isteğe bağlı ayrı APK'lardır.
 - **Web romanda kaldığın yer:** her bölüm, yazı boyutu veya ekran değişse de aynı paragraftan sürer.
 - **Yeni bölüm bildirimi:** otomatik güncelleme yeni bölüm indirince kitap adı ve bölüm sayısıyla haber verir.
 - **Çevrimdışı indirme:** eklentideki kitabın bütün bölümleri indirilir (uygulama içinde, istenirse ayrıca EPUB
-  veya TXT dosyası). Durdurulup sürdürülebilir; kitap başına isteğe bağlı otomatik yeni bölüm denetimi vardır.
+  veya TXT dosyası; EPUB'un ilk sayfası içindekilerdir). Durdurulup sürdürülebilir; kitap başına isteğe bağlı otomatik yeni bölüm denetimi vardır.
   Yalnızca Wi-Fi (varsayılan) veya mobil ağla da indirme seçilebilir.
 - **lncrawl eklentisi:** kendi [lightnovel-crawler](https://github.com/lncrawl/lightnovel-crawler) (v4.14) sunucunuzdan
   web roman arama, bağlantıyla ekleme ve okuma. Etkinken kütüphanede "Web romanlar" düğmesi görünür; arama ve

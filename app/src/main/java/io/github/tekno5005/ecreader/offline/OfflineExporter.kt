@@ -94,6 +94,7 @@ internal class OfflineExporter(
             // Dosya adı bölümün kalıcı numarasından gelir; araya bölüm girince kayıtlı konumlar kaymaz.
             chapters = book.chapters.map { DraftChapter(title = it.title, file = it.id) },
             images = listOfNotNull(cover?.let { DraftImage("cover.jpg", "image/jpeg", it.readBytes(), cover = true) }),
+            contentsPage = true,
         )
         // Metinler teker teker okunur: binlerce bölüm belleğe birlikte sığmayabilir.
         EpubWriter.write(draft, out) { i ->

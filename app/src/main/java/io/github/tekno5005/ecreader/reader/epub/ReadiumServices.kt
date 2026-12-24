@@ -88,6 +88,7 @@ class ReadiumServices(context: Context) {
                         (originalFactory(context) as? PositionsService)?.let { original ->
                             StoredPositionsService(
                                 context.manifest.readingOrder, titles, original, positionsCache, positionsKey,
+                                contentsPage(context.manifest),
                             )
                         }
                     }
