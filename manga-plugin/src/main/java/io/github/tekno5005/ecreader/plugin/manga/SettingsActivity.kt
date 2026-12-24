@@ -50,11 +50,20 @@ class SettingsActivity : Activity() {
         column.add(status)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.add(list)
+        column.add(Button(this).apply {
+            text = "Lisanslar"
+            setOnClickListener { showLicenses() }
+        })
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(column)
         })
         work("Yükleniyor…") { "" }
+    }
+
+    private fun showLicenses() {
+        val text = assets.open("licenses.txt").bufferedReader().use { it.readText() }
+        AlertDialog.Builder(this).setTitle("Lisanslar").setMessage(text).setPositiveButton("Kapat", null).show()
     }
 
     private fun pick() {

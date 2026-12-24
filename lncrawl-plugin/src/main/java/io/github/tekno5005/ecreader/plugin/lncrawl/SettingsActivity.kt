@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.plugin.lncrawl
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -89,10 +90,19 @@ class SettingsActivity : Activity() {
                 "yukarıdaki sunucuya gönderilir."
             setPadding(0, dp(12), 0, 0)
         })
+        column.add(Button(this).apply {
+            text = "Lisanslar"
+            setOnClickListener { showLicenses() }
+        })
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(column)
         })
+    }
+
+    private fun showLicenses() {
+        val text = assets.open("licenses.txt").bufferedReader().use { it.readText() }
+        AlertDialog.Builder(this).setTitle("Lisanslar").setMessage(text).setPositiveButton("Kapat", null).show()
     }
 
     private fun save() {

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
@@ -117,6 +118,7 @@ fun LibraryScreen(
     onOpenVocabulary: () -> Unit,
     onOpenPlugins: () -> Unit,
     onOpenSync: () -> Unit,
+    onOpenLicenses: () -> Unit,
     onOpenNovels: () -> Unit,
     onOpenManga: () -> Unit,
 ) {
@@ -204,6 +206,7 @@ fun LibraryScreen(
                 onVocabulary = onOpenVocabulary,
                 onPlugins = onOpenPlugins,
                 onSync = onOpenSync,
+                onLicenses = onOpenLicenses,
             )
         },
         floatingActionButton = {
@@ -330,6 +333,7 @@ private fun LibraryTopBar(
     onVocabulary: () -> Unit,
     onPlugins: () -> Unit,
     onSync: () -> Unit,
+    onLicenses: () -> Unit,
 ) {
     var sortMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -412,6 +416,7 @@ private fun LibraryTopBar(
                         Item("Eşitleme", Icons.Filled.Sync, onSync)
                         Item("Tema", Icons.Filled.Contrast) { themeMenu = true }
                         Item("Vurgu rengi", Icons.Filled.Palette) { accentMenu = true }
+                        Item("Lisanslar", Icons.Filled.Info, onLicenses)
                     }
                     val night = LocalUiTheme.current == ThemeMode.NIGHT
                     ChoiceMenu(

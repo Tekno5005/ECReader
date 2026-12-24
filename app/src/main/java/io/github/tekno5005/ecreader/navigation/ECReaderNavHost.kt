@@ -16,6 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.library.LibraryScreen
+import io.github.tekno5005.ecreader.licenses.LicensesScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
 import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
 import io.github.tekno5005.ecreader.plugins.ChapterScreen
@@ -34,6 +35,7 @@ object Routes {
     const val VOCABULARY = "vocabulary"
     const val PLUGINS = "plugins"
     const val SYNC = "sync"
+    const val LICENSES = "licenses"
     const val SOURCE = "source/{pkg}"
     const val NOVEL = "source/{pkg}/novel/{url}"
     const val CHAPTER = "source/{pkg}/novel/{url}/{index}"
@@ -78,6 +80,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onOpenVocabulary = { open(Routes.VOCABULARY) },
                 onOpenPlugins = { open(Routes.PLUGINS) },
                 onOpenSync = { open(Routes.SYNC) },
+                onOpenLicenses = { open(Routes.LICENSES) },
                 onOpenNovels = { open(Routes.source(PluginRepository.LNCRAWL)) },
                 onOpenManga = { open(Routes.source(PluginRepository.MANGA)) },
             )
@@ -97,6 +100,9 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         }
         composable(Routes.SYNC) {
             SyncScreen(sync = container.sync, settings = container.settings, onBack = { close(Routes.SYNC) })
+        }
+        composable(Routes.LICENSES) {
+            LicensesScreen(onBack = { close(Routes.LICENSES) })
         }
         composable(Routes.PLUGINS) {
             PluginsScreen(

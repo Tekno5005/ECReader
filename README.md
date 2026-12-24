@@ -82,6 +82,7 @@ Tek modül, paketlere bölünmüş:
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
 | `sync` | Klasör tabanlı eşitleme |
+| `licenses` | Bileşenler ve lisans metinleri ekranı |
 | `settings` | DataStore tercihleri |
 
 ## Modüller
@@ -112,16 +113,25 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
 ### Üçüncü taraf bileşenler
 - **Readium Kotlin Toolkit**: Copyright © Readium Foundation. BSD-3-Clause lisansı.
   <https://github.com/readium/kotlin-toolkit/blob/develop/LICENSE>
-- **AndroidX, Jetpack Compose, Room, DataStore**: Apache-2.0.
-- **Coil**: Apache-2.0.
+- **AndroidX, Jetpack Compose, Room, DataStore, Media3, Kotlin, kotlinx**: Apache-2.0.
+- **Coil, Okio, PhotoView, Timber, Koi**: Apache-2.0.
+- **jsoup** ve Readium içindeki JavaScript kitaplıkları: MIT.
+- **Protocol Buffers** (DataStore içinde): BSD-3-Clause.
+- **desugar_jdk_libs**: GPL-2.0, Classpath Exception ile.
 - **Mihon** (`manga-plugin` içindeki kaynak arayüzü): Copyright © 2015 Javier Tomás, © 2024 Mihon Open Source Project.
   Apache-2.0; metni [manga-plugin/MIHON-LICENSE](manga-plugin/MIHON-LICENSE). <https://github.com/mihonapp/mihon>
 - **OkHttp, Okio, RxJava, kotlinx.serialization, xmlutil, QuickJS Android** (`manga-plugin`): Apache-2.0.
-  **jsoup, Injekt** (`manga-plugin`): MIT.
-- **FreeDict English-Turkish 0.3** (sözlük verisi): GNU GPL. Kaynak: <https://freedict.org/>;
+  **jsoup, Injekt, QuickJS, Brotli** (`manga-plugin`): MIT. **Zstandard** (`manga-plugin`): BSD-3-Clause.
+  **Public Suffix List** (OkHttp içinde, `manga-plugin`): MPL-2.0; kaynağı <https://publicsuffix.org/list/>.
+- **FreeDict English-Turkish 0.3** (sözlük verisi): GPL-2.0-or-later. Kaynak: <https://freedict.org/>;
   dönüştürme betiği `tools/freedict-to-tsv.pl`.
 - **Literata, Lora, Atkinson Hyperlegible Next, Source Serif 4** yazı tipleri: SIL Open Font License 1.1.
   Telif bildirimleri `app/src/main/assets/fonts/OFL-*.txt` dosyalarında.
+- **AccessibleDfA** (© Orange), **iA Writer Duospace** (IBM Plex üzerine) yazı tipleri: SIL Open Font License 1.1.
+- **OpenDyslexic** yazı tipi (Abelardo Gonzalez): CC BY 3.0; özgün Bitstream Vera yazı tipleri kendi lisansıyla.
+
+Lisans metinleri uygulamada **⋮ → Lisanslar** ekranında, eklentilerde ayar ekranındaki "Lisanslar" düğmesindedir
+(`app/src/main/assets/licenses/` ve eklentilerin `src/main/assets/licenses.txt` dosyaları).
 
 ## Deneme kitapları
 `samples/` klasöründe kamu malı bir EPUB ve PDF var; telefona kopyalama adımları
