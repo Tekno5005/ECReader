@@ -57,8 +57,8 @@ data class Account(
     val server: String,
     val user: String,
     val password: String,
-    /** Önce aranacak site, örn. "novelbuddy.me"; boşsa hepsi. */
-    val site: String,
+    /** Aranacak siteler; boşsa sunucudaki hepsi. */
+    val sites: List<String>,
     /** Sunucunun önündeki vekil her istekte bunu ister; boşsa gönderilmez. */
     val readerKey: String = "",
 )

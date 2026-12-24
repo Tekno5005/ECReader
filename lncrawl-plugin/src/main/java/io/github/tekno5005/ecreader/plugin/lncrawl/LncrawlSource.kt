@@ -59,7 +59,6 @@ class LncrawlSource(
     private val activeJob: ActiveJob,
     private val shelf: Shelf,
     private val infos: InfoStore,
-    private val web: Web,
     private val sleep: (Long) -> Unit = Thread::sleep,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -91,8 +90,7 @@ class LncrawlSource(
     private var current: Search? = null
     private val lookups = ConcurrentHashMap<String, Lookup>()
 
-    /** Son aramanın durumu: siteye soruldu mu, bilgisi bulunamayanlar, sonuç satırlarındaki notlar. */
-    private var siteQuery: String? = null
+    /** Son aramanın durumu: bilgisi bulunamayanlar, sonuç satırlarındaki notlar. */
     private val failed = HashSet<String>()
     private val notes = HashMap<String, String>()
 
@@ -139,27 +137,24 @@ class LncrawlSource(
         // Sunucu, temel hesaplarda aynı anda tek aramaya izin verir.
         cancelActive()
         cancelLookups()
-        siteQuery = query
         failed.clear()
         notes.clear()
-        // Filtre ilk sayfa içindir; sonraki sayfa her zaman "Tüm sitelerde ara".
-        val chosen = if (page == 1) Sites.all.filter { it.id in filters } else emptyList()
-        val many = chosen.size > MAX_SITES
-        val hosts = chosen.flatMapTo(HashSet()) { it.domains }
-        val sites = when {
-            page != 1 || many -> emptyList()
-            chosen.isNotEmpty() -> chosen.map { it.id }
-            else -> listOf(client.account.site).filter { it.isNotEmpty() }
-        }
+        // Site seçimi ilk sayfa içindir; sonraki sayfa her zaman "Tüm sitelerde ara". ECReader'da kalmış,
+        // artık listede olmayan seçimler sayılmaz.
+        val listed = if (page == 1) client.account.sites else emptyList()
+        val chosen = listed.filterTo(HashSet()) { it in filters }
+        val wanted = if (chosen.isEmpty()) listed else listed.filter { it in chosen }
+        val many = wanted.size > MAX_SITES
         val library = if (page == 1) {
             shelf.books()
-                .filter { hosts.isEmpty() || inSites(it.url, hosts) }
+                .filter { chosen.isEmpty() || inSites(it.url, chosen) }
                 .filter { it.title.contains(query, ignoreCase = true) || it.author?.contains(query, ignoreCase = true) == true }
                 .map(::shelfItem)
         } else {
             emptyList()
         }
-        return Search(query, page, filters, sites, if (many) hosts else emptySet(), library).also { current = it }
+        val sites = if (many) emptyList() else wanted
+        return Search(query, page, filters, sites, if (many) wanted.toSet() else emptySet(), library).also { current = it }
     }
 
     /** Sıradaki sitenin arama işini açar; kabul edilmeyen siteler atlanır. Site kalmadıysa null. */
@@ -319,10 +314,9 @@ class LncrawlSource(
         }
         // ECReader aramayı durdurmuşsa sunucudaki iş de dursun; yoksa bilgi işleri onun arkasında bekler.
         if (current != null) cancelActive()
-        fun missing() = urls.filter { infos.info(it) == null && it !in failed }
-        if (missing().any(Links::isNovelbuddy)) askNovelbuddy(missing())
         pollLookups()
-        for (url in missing()) {
+        for (url in urls) {
+            if (infos.info(url) != null || url in failed) continue
             if (!lookups.containsKey(url) && !startLookup(url)) break
         }
         return urls.mapNotNull { url ->
@@ -337,13 +331,6 @@ class LncrawlSource(
         coverUrl = info.coverUrl,
         note = notes[url]?.let { if (info.chapters > 0) "$it · ${info.chapters} bölüm" else it },
     )
-
-    private fun askNovelbuddy(urls: List<String>) {
-        val query = siteQuery ?: return
-        siteQuery = null
-        val found = Novelbuddy.search(web, query)
-        urls.filter(Links::isNovelbuddy).forEach { url -> found[Novelbuddy.slug(url)]?.let { infos.putInfo(url, it) } }
-    }
 
     private fun pollLookups() {
         for ((url, lookup) in lookups) {

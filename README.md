@@ -50,10 +50,10 @@ isteğe bağlı ayrı APK'lardır.
 - **lncrawl eklentisi:** kendi [lightnovel-crawler](https://github.com/lncrawl/lightnovel-crawler) (v4.14) sunucunuzdan
   web roman arama, bağlantıyla ekleme ve okuma. Etkinken kütüphanede "Web romanlar" düğmesi görünür; arama ve
   indirilenler aynı sayfadadır. Sunucu adresi, giriş bilgileri ve (sunucu istiyorsa) `X-Reader-Key` gizli anahtarı eklentinin ayar ekranından girilir,
-  telefonda Android Keystore ile şifreli saklanır; yalnızca HTTPS kabul edilir. Aranacak siteler dile göre gruplu
-  listeden seçilebilir. Arama sonuçları kapak ve kısa özetle gelir:
-  kapaklar kitabın sitesinden, novelbuddy sonuçlarının özeti novelbuddy'nin arama API'sinden doğrudan telefona iner
-  (bu siteler telefonun IP adresini görür), diğer özetler sunucunuzdan alınır.
+  telefonda Android Keystore ile şifreli saklanır; yalnızca HTTPS kabul edilir. İçinde hazır site yoktur:
+  aranacak siteler aynı ekrana yazılır, aramada filtre olarak seçilebilir; liste boşsa sunucudaki bütün siteler aranır.
+  Arama sonuçlarının kapağı ve kısa özeti sunucunuzdan sırayla alınır; kapak resmi kitabın sitesinden doğrudan telefona
+  iner (o site telefonun IP adresini görür).
 - **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).

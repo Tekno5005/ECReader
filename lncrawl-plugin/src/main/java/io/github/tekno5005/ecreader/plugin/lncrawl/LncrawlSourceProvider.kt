@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.plugin.lncrawl
 
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.DownloadedChapter
+import io.github.tekno5005.ecreader.plugin.api.FilterOption
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.plugin.api.NovelSummary
 import io.github.tekno5005.ecreader.plugin.api.PluginInfo
@@ -20,14 +21,17 @@ class LncrawlSourceProvider : SourcePluginProvider() {
     private var revision = -1
     private val web = HttpsWeb()
 
-    override fun info() = PluginInfo(
-        id = "lncrawl",
-        name = "lncrawl sunucum",
-        language = "mul",
-        supportsLinks = true,
-        supportsDetails = true,
-        filters = Sites.options,
-    )
+    override fun info(): PluginInfo {
+        checkCaller()
+        return PluginInfo(
+            id = "lncrawl",
+            name = "lncrawl sunucum",
+            language = "mul",
+            supportsLinks = true,
+            supportsDetails = true,
+            filters = AccountStore(requireNotNull(context)).load()?.sites.orEmpty().map { FilterOption(it, it) },
+        )
+    }
 
     override fun search(query: String, page: Int): SearchPage = search(query, page, emptySet())
 
@@ -67,7 +71,7 @@ class LncrawlSourceProvider : SourcePluginProvider() {
         val account = store.load()
             ?: throw LncrawlException("Önce sağ üstteki ayar düğmesinden sunucu adresini ve giriş bilgilerini yazın.")
         revision = saved
-        return LncrawlSource(LncrawlClient(account, store, HttpsTransport()), store, store, store, web).also { source = it }
+        return LncrawlSource(LncrawlClient(account, store, HttpsTransport()), store, store, store).also { source = it }
     }
 
     private companion object {

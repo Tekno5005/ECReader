@@ -13,27 +13,19 @@ object Links {
         text.startsWith("https://", ignoreCase = true) || text.startsWith("http://", ignoreCase = true)
 
     /**
-     * Sunucunun anlayacağı kitap adresi. lncrawl v4.14.0, novelbuddy'nin yeni biçimli
-     * bağlantılarını (/titles/VYPGVZ8z-shadow-slave) bulamaz, kısa biçimi (/shadow-slave) bulur;
-     * arama sonuçları da yeni biçimde gelir. Bölüm bağlantısı yapıştırılırsa kitabınkine indirgenir.
+     * Sunucunun anlayacağı kitap adresi. lncrawl v4.14.0, kimlikli bağlantıları (/titles/Ab12Cd34-kitap-adi)
+     * bulamaz, kısa biçimi (/kitap-adi) bulur; arama sonuçları ise kimlikli gelir. Kitabın hemen altındaki
+     * bölüm bağlantısı (/kitap-adi/chapter-12) da kitabınkine indirgenir.
      */
     fun novel(link: String): String {
         val trimmed = link.trim()
-        val uri = parse(trimmed) ?: return trimmed
-        val host = uri.host.lowercase()
-        if (!isNovelbuddy(trimmed)) return trimmed.substringBefore('#')
-        val parts = uri.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
-        val slug = if (parts.firstOrNull() == "titles") {
-            parts.getOrNull(1)?.substringAfter('-', "")
-        } else {
-            parts.firstOrNull()
-        }
-        return if (slug.isNullOrEmpty()) trimmed else "https://${host.removePrefix("www.")}/$slug"
+        val host = host(trimmed) ?: return trimmed
+        val path = parse(trimmed)?.rawPath.orEmpty()
+        val slug = TITLE_PATH.find(path) ?: CHAPTER_PATH.find(path)
+        return if (slug == null) trimmed.substringBefore('#') else "https://$host/${slug.groupValues[1]}"
     }
 
     fun host(link: String): String? = parse(link)?.host?.lowercase()?.removePrefix("www.")
-
-    fun isNovelbuddy(link: String): Boolean = host(link) in NOVELBUDDY
 
     /** Ayarlardaki sunucu adresini düzeltir; kabul edilmeyecekse kullanıcıya gösterilecek hatayı fırlatır. */
     fun server(text: String): String {
@@ -55,9 +47,11 @@ object Links {
         require(key.all { it in '!'..'~' }) { "Gizli anahtarda boşluk veya özel harf olamaz; yeniden kopyalayın." }
     }
 
-    /** "https://novelbuddy.me/" -> "novelbuddy.me" */
-    fun site(text: String): String =
-        text.trim().lowercase().substringAfter("://").substringBefore('/')
+    /** Ayarlara yazılan siteler ("https://www.ornek.com/" -> "ornek.com"); tanınmayan satırda hata fırlatır. */
+    fun sites(text: String): List<String> = text.split('\n', ',', ' ').map { it.trim() }.filter { it.isNotEmpty() }.map { typed ->
+        val site = host("https://" + typed.substringAfter("://"))
+        requireNotNull(site?.takeIf { '.' in it }) { "Site adresi geçersiz: $typed" }
+    }.distinct()
 
     private fun parse(link: String): URI? = try {
         URI(link).takeIf { it.host != null }
@@ -65,5 +59,7 @@ object Links {
         null
     }
 
-    private val NOVELBUDDY = listOf("novelbuddy.me", "novelbuddy.io", "novelbuddy.com")
+    /** Kimlik 8 harf ve rakamdır; hepsi küçük harfse kimlik değil, adın ilk sözcüğüdür. */
+    private val TITLE_PATH = Regex("^/titles/(?![a-z]{8}-)[A-Za-z0-9]{8}-([^/]+)")
+    private val CHAPTER_PATH = Regex("^/([^/]+)/chapter-[^/]+/?$")
 }

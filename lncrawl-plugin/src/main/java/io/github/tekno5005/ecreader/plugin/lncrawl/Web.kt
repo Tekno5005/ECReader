@@ -10,14 +10,10 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Kaynak sitelere giden istekler. Kullanıcının sunucu bilgileri buraya hiç ulaşmaz. */
-fun interface Web {
+/** Kapakların sitelerine giden istekler. Kullanıcının sunucu bilgileri buraya hiç ulaşmaz. */
+class HttpsWeb {
     @Throws(IOException::class)
-    fun get(url: String): ByteArray
-}
-
-class HttpsWeb : Web {
-    override fun get(url: String): ByteArray {
+    fun get(url: String): ByteArray {
         val address = if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring(7) else url
         if (!address.startsWith("https://", ignoreCase = true)) throw IOException("Yalnızca https")
         // Yönlendirme izlenir; HttpURLConnection https'ten http'ye geçmez.

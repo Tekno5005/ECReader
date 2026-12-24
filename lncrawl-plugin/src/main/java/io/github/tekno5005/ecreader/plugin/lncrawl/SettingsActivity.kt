@@ -25,7 +25,7 @@ class SettingsActivity : Activity() {
     private lateinit var user: EditText
     private lateinit var password: EditText
     private lateinit var readerKey: EditText
-    private lateinit var site: EditText
+    private lateinit var sites: EditText
     private lateinit var status: TextView
     private lateinit var save: Button
     private lateinit var clear: Button
@@ -66,8 +66,10 @@ class SettingsActivity : Activity() {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSaveEnabled = false
         }
-        site = column.field(
-            "Önce aranacak site (boş bırakılırsa hepsi)", uri, if (saved == null) DEFAULT_SITE else saved.site,
+        sites = column.field(
+            "Aranacak siteler (her satıra bir adres; boş bırakılırsa sunucudaki bütün siteler)",
+            uri or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+            saved?.sites?.joinToString("\n"),
         )
         status = TextView(this).apply { setPadding(0, dp(16), 0, 0) }
         save = Button(this).apply {
@@ -107,7 +109,7 @@ class SettingsActivity : Activity() {
             val key = Links.readerKey(readerKey.text.toString()).ifEmpty {
                 old?.takeIf { it.server == address }?.readerKey.orEmpty()
             }
-            Account(address, name, secret, Links.site(site.text.toString()), key)
+            Account(address, name, secret, Links.sites(sites.text.toString()), key)
         } catch (e: IllegalArgumentException) {
             status.text = e.message
             return
@@ -125,6 +127,7 @@ class SettingsActivity : Activity() {
                     password.setText("")
                     readerKey.setText("")
                     server.setText(account.server)
+                    sites.setText(account.sites.joinToString("\n"))
                     clear.isEnabled = true
                 }
                 "Bağlandı ve kaydedildi. ECReader'a dönebilirsiniz."
@@ -140,7 +143,7 @@ class SettingsActivity : Activity() {
 
     private fun clear() {
         store.clear()
-        listOf(server, user, password, readerKey).forEach { it.setText("") }
+        listOf(server, user, password, readerKey, sites).forEach { it.setText("") }
         clear.isEnabled = false
         status.text = "Bilgiler silindi."
     }
@@ -154,9 +157,11 @@ class SettingsActivity : Activity() {
         val input = EditText(context).apply {
             id = View.generateViewId()
             inputType = type
-            setSingleLine()
-            // setSingleLine şifre gizlemeyi kaldırabildiği için tür yeniden verilir.
-            inputType = type
+            if (type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) {
+                setSingleLine()
+                // setSingleLine şifre gizlemeyi kaldırabildiği için tür yeniden verilir.
+                inputType = type
+            }
             setText(value.orEmpty())
         }
         add(TextView(context).apply {
@@ -172,8 +177,4 @@ class SettingsActivity : Activity() {
         addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    private companion object {
-        const val DEFAULT_SITE = "novelbuddy.me"
-    }
 }

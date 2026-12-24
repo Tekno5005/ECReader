@@ -9,6 +9,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.security.GeneralSecurityException
@@ -30,7 +31,7 @@ class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf, InfoStore {
     fun load(): Account? = try {
         decrypt("account")?.let {
             val o = JSONObject(it)
-            Account(o.getString("server"), o.getString("user"), o.getString("password"), o.optString("site"), o.optString("readerKey"))
+            Account(o.getString("server"), o.getString("user"), o.getString("password"), savedSites(o), o.optString("readerKey"))
         }
     } catch (e: JSONException) {
         null
@@ -40,13 +41,19 @@ class AccountStore(context: Context) : TokenStore, ActiveJob, Shelf, InfoStore {
         // Kitap kimlikleri sunucuya özeldir.
         if (load()?.server != account.server) shelf.edit().clear().apply()
         val json = JSONObject().put("server", account.server).put("user", account.user)
-            .put("password", account.password).put("site", account.site)
+            .put("password", account.password).put("sites", JSONArray(account.sites))
             .put("readerKey", account.readerKey)
         prefs.edit().clear()
             .putString("account", encrypt(json.toString()))
             .putString("token", token?.let(::encrypt))
             .putInt("revision", revision + 1)
             .apply()
+    }
+
+    /** 0.1.0'da tek site saklanırdı ("site"). */
+    private fun savedSites(o: JSONObject): List<String> {
+        val sites = o.optJSONArray("sites") ?: return listOfNotNull(o.text("site"))
+        return (0 until sites.length()).map(sites::getString)
     }
 
     fun clear() {
