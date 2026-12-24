@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.jar binary
+*.p12 binary
 *.png binary
 *.ttf binary
 *.epub binary

@@ -66,14 +66,14 @@ Gerekenler: JDK 17 veya üstü, Android SDK 37.2.
 .\gradlew.bat :app:assembleDebug :lncrawl-plugin:assembleDebug :sample-plugin:assembleDebug :manga-plugin:assembleDebug
 ```
 
-APK'lar her modülün `build\outputs\apk\debug` klasöründedir. Deneme APK'ları o bilgisayarın debug anahtarıyla imzalanır;
-yayımlanan sürümle birbirinin üstüne kurulamaz.
+APK'lar her modülün `build\outputs\apk\debug` klasöründedir. `app`, `lncrawl-plugin` ve `manga-plugin` deneme APK'ları depodaki
+`deneme-anahtari.p12` ile imzalanır; hangi bilgisayarda derlenirse derlensin birbirinin üstüne kurulur. Bu anahtar herkese
+açıktır, sürüm imzalamakta kullanılmaz: deneme APK'sı ile yayımlanan sürüm birbirinin üstüne kurulamaz.
 
 ### Bilgisayarsız: GitHub Actions
 Her kod gönderiminde GitHub `app`, `lncrawl-plugin` ve `manga-plugin` deneme APK'larını derler (`.github/workflows/derle.yml`).
 Depodaki **Actions** sekmesinde çalıştırmayı açın; APK'lar sayfanın altında, **Artifacts** bölümündedir ve indirmek için
-GitHub'a giriş gerekir. Her çalıştırma kendi debug anahtarını oluşturur: yeni APK'yı kurmadan önce eskisi kaldırılmalı,
-bu da uygulamanın verilerini siler. Otomatik test yoktur; yeşil işaret yalnızca derlemenin geçtiğini gösterir.
+GitHub'a giriş gerekir. Otomatik test yoktur; yeşil işaret yalnızca derlemenin geçtiğini gösterir.
 
 ## 4. Sürüm çıkarma
 1. `app/build.gradle.kts` içinde `versionCode` değerini bir artırın, `versionName` değerini yazın. Değişen eklentinin

@@ -27,6 +27,16 @@ android {
         versionName = "0.1.1"
     }
 
+    signingConfigs {
+        // Herkese açık deneme anahtarı: yalnızca debug APK'ları birbirinin üstüne kurulabilsin diye. Sürümler bununla imzalanmaz.
+        getByName("debug") {
+            storeFile = rootProject.file("deneme-anahtari.p12")
+            storePassword = "android"
+            keyAlias = "deneme"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             // Küçültülmüş sürüm telefonda hiç denenmedi; açmadan önce docs/gelistirme.md, "Küçültme".
