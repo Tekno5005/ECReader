@@ -77,7 +77,10 @@ Tek modül, paketlere bölünmüş:
 - `app`: ECReader
 - `plugin-api`: eklenti sözleşmesi ve temel sınıf (eklenti yazarları kullanır)
 - `sample-plugin`: çevrimdışı örnek kaynak eklentisi (ayrı APK)
-- `lncrawl-plugin`: lncrawl sunucusu eklentisi (ayrı APK, internet izni yalnızca burada)
+- `lncrawl-plugin`: lncrawl sunucusu eklentisi (ayrı APK)
+- `manga-plugin`: Mihon site eklentileriyle manga eklentisi (ayrı APK; bkz. [manga-plugin/README.md](manga-plugin/README.md))
+
+İnternet izni yalnızca `lncrawl-plugin` ve `manga-plugin` modüllerindedir.
 
 ## Derleme
 Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).
@@ -98,6 +101,10 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
   <https://github.com/readium/kotlin-toolkit/blob/develop/LICENSE>
 - **AndroidX, Jetpack Compose, Room, DataStore**: Apache-2.0.
 - **Coil**: Apache-2.0.
+- **Mihon** (`manga-plugin` içindeki kaynak arayüzü): Copyright © 2015 Javier Tomás, © 2024 Mihon Open Source Project.
+  Apache-2.0; metni [manga-plugin/MIHON-LICENSE](manga-plugin/MIHON-LICENSE). <https://github.com/mihonapp/mihon>
+- **OkHttp, Okio, RxJava, kotlinx.serialization, xmlutil, QuickJS Android** (`manga-plugin`): Apache-2.0.
+  **jsoup, Injekt** (`manga-plugin`): MIT.
 - **FreeDict English-Turkish 0.3** (sözlük verisi): GNU GPL. Kaynak: <https://freedict.org/>;
   dönüştürme betiği `tools/freedict-to-tsv.pl`.
 - **Literata, Lora, Atkinson Hyperlegible Next, Source Serif 4** yazı tipleri: SIL Open Font License 1.1.
