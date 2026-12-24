@@ -1,0 +1,97 @@
+# Geliştirme rehberi: eklenti yazma, APK derleme, sürüm çıkarma
+
+| Yapmak istediğiniz | Bölüm |
+|---|---|
+| ECReader'a yeni bir kaynak (kendi APK'sı olan eklenti) | [1](#1-ecreader-kaynak-eklentisi) |
+| Manga eklentisine yeni bir site | [2](#2-manga-eklentisi-için-site-eklentisi) |
+| Telefonda denemek için APK | [3](#3-deneme-apksı) |
+| Herkesin indireceği sürüm | [4](#4-sürüm-çıkarma) |
+
+Yalnızca erişim hakkınız olan veya yayıncının izin verdiği kaynaklar için eklenti yazın.
+
+## 1. ECReader kaynak eklentisi
+Yöntemler, manifest ve sınırlar [plugin-api/README.md](../plugin-api/README.md) dosyasındadır. Bu depoda yeni modül açmak için:
+
+1. `sample-plugin` klasörünü kopyalayın (ağ ve ayar ekranı gerekiyorsa `lncrawl-plugin` daha yakın bir örnektir).
+2. `build.gradle.kts` içinde `namespace` ve `applicationId`, manifestte `android:authorities` değerini değiştirin.
+   Üçü de başka eklentilerinkinden farklı olmalı.
+3. `settings.gradle.kts` dosyasına `include(":yeni-plugin")`, `.gitignore` dosyasına `/yeni-plugin/build/` ekleyin.
+4. Derleyip kurun: `.\gradlew.bat :yeni-plugin:assembleDebug`. ECReader'da **⋮ → Eklentiler** ekranından etkinleştirin.
+
+Unutulmaması gerekenler:
+- İnternet izni yalnızca eklentide olur, `app` modülüne eklenmez.
+- `PluginContract.API_VERSION` artırılırsa eski eklentiler çalışmaz; sözleşmeye yeni alanı isteğe bağlı ekleyin.
+- Şifre, anahtar veya sunucu adresi koda yazılmaz (depo herkese açık); kullanıcı eklentinin ayar ekranına girer.
+- Kütüphanede kendi düğmesi olsun isteniyorsa `PluginRepository` içindeki `LNCRAWL` ve `MANGA` örneğine bakın.
+
+## 2. Manga eklentisi için site eklentisi
+Bu, ECReader eklentisi değil **Mihon** biçiminde bir pakettir; telefona kurulmaz, manga eklentisinin ayar ekranından
+dosya olarak seçilir. Kurulumu ve sınırları [manga-plugin/README.md](../manga-plugin/README.md) anlatır.
+Ayrı bir Gradle projesinde tutun: bu deponun JitPack ayarı yalnızca QuickJS'e açıktır.
+
+### Paketin taşıması gerekenler
+| | 1.4 biçimi | 1.6 biçimi |
+|---|---|---|
+| Sürüm | `versionName = "1.4.N"` | `<meta-data android:name="tachiyomix.extensionLib" android:value="1.6" />` |
+| Ad | `android:label="Tachiyomi: Site Adı"` | `<meta-data android:name="tachiyomix.name" android:value="Site Adı" />` |
+| Özellik | `<uses-feature android:name="tachiyomi.extension" />` | aynı |
+| Kaynak sınıfı | `<meta-data android:name="tachiyomi.extension.class" android:value=".SiteAdi" />` | aynı |
+
+- Birden çok sınıf `;` ile ayrılır; `.` ile başlayan ad paket adıyla tamamlanır. Sınıfın parametresiz kurucusu olmalıdır.
+- APK imzalı olmalı. Güncelleme aynı anahtarla imzalanır ve `versionCode` küçülmez.
+
+### Kod
+Sınıf `HttpSource`'tan (veya `ParsedHttpSource`, `SourceFactory`) türer. ECReader yalnızca şunları çağırır: arama
+(`getSearchManga`, varsayılan filtrelerle), seri (`getMangaUpdate`), sayfalar (`getPageList`, gerekiyorsa `getImageUrl`)
+ve resim (`getImage`). 1.4'ün `fetch…` ve `…Request`/`…Parse` yöntemleri bunlara kendiliğinden bağlanır.
+Bölümleri Mihon'daki gibi **yeniden eskiye** verin; ECReader sırayı çevirir.
+
+Arayüz sınıfları, OkHttp, jsoup, RxJava, Injekt, coroutines, kotlinx.serialization ve Kotlin kitaplığı manga
+eklentisinde hazırdır. Hepsini `compileOnly` ekleyin: paket kendi kopyasını taşırsa kendi sınıfları önce yüklenir ve
+"kaynak değil" hatası alınır. Sürümler `gradle/libs.versions.toml` dosyasındadır; arayüz sınıfları için 1.4'te
+`com.github.keiyoushi:extensions-lib` (JitPack) kullanılabilir. R8 açıksa kaynak sınıfının adını koruyun.
+
+### Manga eklentisinde olmayanlar
+- Cloudflare geçişi ve şifresiz `http` bağlantı
+- Site ayar ekranı (`ConfigurableSource`): ayarlar varsayılan değerleriyle kalır
+- Popüler ve son güncellenenler listesi, site filtreleri
+- `HttpSource` olmayan kaynaklar ve 1.7 arayüzü
+
+"Yüklenemedi" ve "uyumlu değil" iletileri genelde bu listeden bir sınıfın ya da yöntemin arandığını gösterir.
+
+## 3. Deneme APK'sı
+Gerekenler: JDK 17 veya üstü, Android SDK 37.2.
+
+```powershell
+.\gradlew.bat :app:assembleDebug :lncrawl-plugin:assembleDebug :sample-plugin:assembleDebug :manga-plugin:assembleDebug
+```
+
+APK'lar her modülün `build\outputs\apk\debug` klasöründedir. Deneme APK'ları o bilgisayarın debug anahtarıyla imzalanır;
+yayımlanan sürümle birbirinin üstüne kurulamaz.
+
+## 4. Sürüm çıkarma
+Gerekenler: yukarıdakiler, GitHub CLI (`gh auth login` yapılmış) ve depoya yazma izni.
+
+1. `app/build.gradle.kts` içinde `versionCode` değerini bir artırın, `versionName` değerini yazın. Değişen eklentinin
+   `versionCode` değerini de artırın; yoksa telefon güncelleme olduğunu anlamaz.
+2. `docs/surum-notlari/<versionName>.md` dosyasını yazın.
+3. Commit'leri tarayıp (şifre, sunucu adresi, kişisel bilgi) `main` dalına gönderin. Betik yerel klasörü değil, GitHub'daki `main`'i derler.
+4. Taslağı hazırlayın:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\surum.ps1
+   ```
+5. `%USERPROFILE%\ECReader-surum\<sürüm>` içindeki APK'ları telefona kurup deneyin: kütüphane, PDF, EPUB, CBZ, sözlük, eklentiler.
+6. Sorun yoksa yayımlayın; etiket bu adımda oluşur:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\surum.ps1 -Yayimla
+   ```
+
+### İmza anahtarı
+İlk çalıştırmada `%USERPROFILE%\.ecreader\release.jks` oluşturulur. **Dosyayı ve şifresini ayrı yerlerde yedekleyin.**
+Biri kaybolursa kurulu uygulamalar bir daha güncellenemez; herkesin kaldırıp yeniden kurması gerekir. Anahtar ve şifre
+depoya, sohbete veya ekran görüntüsüne girmez.
+
+### Küçültme (R8)
+Kapalıdır: Readium ve Room ile küçültülmüş sürüm hiç denenmedi. Açılacaksa `app/build.gradle.kts` içinde
+`isMinifyEnabled` ve `isShrinkResources` açılıp release APK'sı telefonda baştan denenmelidir. `manga-plugin` için hiç
+açılmaz; site eklentileri sınıflara adıyla bağlanır.

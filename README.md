@@ -8,6 +8,10 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CB
 - **CBZ (çizgi roman):** zip içindeki resimler, PDF okuyucusunun görünümüyle
 - **Arayüz:** Kotlin + Jetpack Compose (Material 3)
 
+## İndirme
+APK'lar [Releases](https://github.com/Tekno5005/ECReader/releases) sayfasındadır; Android 8.0 ve üstü gerekir. Eklentiler
+isteğe bağlı ayrı APK'lardır.
+
 ## Özellikler (v0.1)
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
   Artımlı tarama, PDF ve EPUB kapakları, EPUB'dan başlık/yazar, ızgara/liste, arama, sıralama,
@@ -91,6 +95,8 @@ Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).
 ```
 ./gradlew assembleDebug
 ```
+
+Eklenti yazma, imzalama ve sürüm çıkarma adımları: [docs/gelistirme.md](docs/gelistirme.md)
 
 EPUB açılış adımlarının süreleri `ECReaderAcilis` etiketiyle loglanır: `adb logcat -s ECReaderAcilis`
 

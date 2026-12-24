@@ -29,9 +29,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Küçültülmüş sürüm telefonda hiç denenmedi; açmadan önce docs/gelistirme.md, "Küçültme".
+            isMinifyEnabled = false
         }
     }
 
