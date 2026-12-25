@@ -85,6 +85,7 @@ import io.github.tekno5005.ecreader.reader.ReaderPanelState
 import io.github.tekno5005.ecreader.reader.ReaderPanels
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
+import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.pageColorFilter
 import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
@@ -118,7 +119,7 @@ fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContaine
     val state by vm.state.collectAsStateWithLifecycle()
     // Boşluk rengi arayüzü izler (sistem karanlıksa koyu); sayfa içeriği ise yalnızca
     // kullanıcı Gece/Sepya seçtiyse filtrelenir.
-    Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
+    Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
         when (val s = state) {
             PdfUiState.Loading -> OnPage { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
             is PdfUiState.Error -> ReaderMessage(s.message, onBack)

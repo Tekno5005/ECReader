@@ -40,6 +40,7 @@ import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.pdf.PageSlider
 import io.github.tekno5005.ecreader.reader.pdf.PdfNavigator
 import io.github.tekno5005.ecreader.reader.pdf.VerticalPages
+import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.components.BackButton
@@ -84,7 +85,7 @@ fun ImageChapterScreen(
         ChapterSheet("Bölümler", vm.novel?.chapters.orEmpty().map { it.title }, index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
     }
 
-    Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
+    Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
         when (state) {
             is ImageChapterState.Ready -> VerticalPages(
                 doc = state.document,
