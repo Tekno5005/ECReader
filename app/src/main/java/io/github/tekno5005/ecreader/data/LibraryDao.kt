@@ -46,6 +46,12 @@ interface LibraryDao {
     @Query("SELECT * FROM books")
     suspend fun allBooks(): List<BookEntity>
 
+    @Query("SELECT * FROM books WHERE fingerprint = :fingerprint")
+    suspend fun booksWithFingerprint(fingerprint: String): List<BookEntity>
+
+    @Query("SELECT id FROM books WHERE documentUri = :documentUri")
+    suspend fun bookId(documentUri: String): Long
+
     @Query("DELETE FROM reading_positions WHERE `key` = :key")
     suspend fun deletePosition(key: String)
 

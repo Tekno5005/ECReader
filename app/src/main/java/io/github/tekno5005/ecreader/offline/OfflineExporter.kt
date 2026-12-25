@@ -16,6 +16,7 @@ import io.github.tekno5005.ecreader.convert.TxtParser
 import io.github.tekno5005.ecreader.convert.escapeXml
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.createInTree
+import io.github.tekno5005.ecreader.data.safeFileName
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
@@ -78,7 +79,7 @@ internal class OfflineExporter(
 
     private fun create(book: OfflineBook): Uri {
         val tree = Uri.parse(book.folder ?: throw IOException("Klasör seçilmemiş."))
-        val name = book.title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').take(100).ifBlank { "Kitap" }
+        val name = safeFileName(book.title, maxLength = 100)
         return context.contentResolver.createInTree(tree, book.format.mimeType, "$name.${book.format.extension}")
     }
 

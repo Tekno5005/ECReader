@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.ActionMode
 import android.view.KeyEvent
@@ -16,6 +17,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.incoming.IncomingFiles
 import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
 import io.github.tekno5005.ecreader.offline.NewChapterNotice
 import io.github.tekno5005.ecreader.reader.SelectionMenu
@@ -33,9 +35,17 @@ class MainActivity : FragmentActivity() {
     /** Yeni bölüm bildirimine dokunulan kitap; açılınca null olur. */
     private val noticeBook = MutableStateFlow<String?>(null)
 
+    /** "Birlikte aç" veya "Paylaş" ile gelen dosya; açılınca null olur. */
+    private val incomingFile = MutableStateFlow<Uri?>(null)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent) {
         NewChapterNotice.bookOf(intent)?.let { noticeBook.value = it }
+        IncomingFiles.fileOf(intent)?.let { incomingFile.value = it }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
@@ -53,7 +63,7 @@ class MainActivity : FragmentActivity() {
         // uygulama kütüphaneden açılır; okuma konumu zaten veritabanında.
         super.onCreate(null)
         // Yeniden oluşturulan Activity aynı intent'i taşır; dokunuş yalnızca ilk açılışta geçerlidir.
-        if (savedInstanceState == null) noticeBook.value = NewChapterNotice.bookOf(intent)
+        if (savedInstanceState == null) handle(intent)
         val container = (application as ECReaderApp).container
 
         // Eşitleme: öne gelince diğer cihazların değişikliklerini al, arka plana geçince
@@ -76,7 +86,7 @@ class MainActivity : FragmentActivity() {
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
             ECReaderTheme(themeMode = themeMode, accent = accent) {
-                ECReaderNavHost(container = container, noticeBook = noticeBook)
+                ECReaderNavHost(container = container, noticeBook = noticeBook, incomingFile = incomingFile)
             }
         }
     }
