@@ -284,7 +284,7 @@ internal class DocxParser(private val office: OfficeFile, private val title: Str
         }
     }
 
-    /** Çizimin içindekiler; [Fallback] aynı şeklin eski Word için kopyasıdır. */
+    /** Çizimin içindekiler; Fallback aynı şeklin eski Word için kopyasıdır. */
     private fun shape(xml: XmlPullParser, line: Line) {
         xml.children { tag ->
             when (tag) {
