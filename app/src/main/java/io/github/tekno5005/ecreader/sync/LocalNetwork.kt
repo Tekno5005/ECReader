@@ -1,0 +1,144 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.sync
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.InterfaceAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Cihazın bağlı olduğu Wi-Fi ya da kendi açtığı erişim noktası. Doğrudan eşitleme yalnızca buradaki adreslerle
+ * konuşur: internet izni olsa da uygulama yerel ağın dışına bağlanmaz ve dışarıdan bağlantı kabul etmez.
+ */
+class LocalNetwork(context: Context) {
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+
+    /** [address] aynı alt ağda mı? */
+    operator fun contains(address: InetAddress): Boolean = addresses().any { it.sameSubnet(address) }
+
+    /** @throws IOException adres yerel ağda değil ya da bağlanılamadı */
+    fun connect(address: InetSocketAddress): Socket {
+        if (address.address !in this) throw IOException("Adres bu ağda değil")
+        val socket = Socket()
+        try {
+            // Wi-Fi'da internet yoksa Android bağlantıyı mobil ağdan kurmaya çalışır; Wi-Fi'ya bağlanır.
+            networkOf(address.address)?.bindSocket(socket)
+            socket.connect(address, CONNECT_MS)
+        } catch (e: IOException) {
+            socket.drop()
+            throw IOException("Cihaz yanıt vermedi", e)
+        }
+        return socket
+    }
+
+    /** Mobil ağ ve VPN dışındaki arayüzlerin adresleri. */
+    private fun addresses(): List<InterfaceAddress> {
+        val remote = networks { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) || it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
+            .mapNotNull { connectivity.getLinkProperties(it)?.interfaceName }
+        return NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback && !it.isPointToPoint && it.name !in remote }
+            .flatMap { it.interfaceAddresses }
+    }
+
+    /** Erişim noktasını bu cihaz açtıysa null: o ağ Android'in listesinde yoktur, bağlantı kendiliğinden oraya gider. */
+    private fun networkOf(address: InetAddress): Network? =
+        networks { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) }.firstOrNull { network ->
+            connectivity.getLinkProperties(network)?.linkAddresses.orEmpty().any { sameSubnet(it.address, it.prefixLength, address) }
+        }
+
+    @Suppress("DEPRECATION") // Yerine önerilen geri çağrı sürekli dinleme ister; burada bağlanırken bir kez bakılır.
+    private fun networks(match: (NetworkCapabilities) -> Boolean): List<Network> =
+        connectivity.allNetworks.filter { network -> connectivity.getNetworkCapabilities(network)?.let(match) == true }
+
+    private fun InterfaceAddress.sameSubnet(other: InetAddress) = sameSubnet(address, networkPrefixLength.toInt(), other)
+
+    private companion object {
+        const val CONNECT_MS = 5_000
+    }
+}
+
+private fun sameSubnet(own: InetAddress, prefix: Int, other: InetAddress): Boolean {
+    val a = own.address
+    val b = other.address
+    if (a.size != b.size) return false
+    return (0 until prefix).all { bit ->
+        val mask = 0x80 shr (bit % 8)
+        (a[bit / 8].toInt() and mask) == (b[bit / 8].toInt() and mask)
+    }
+}
+
+/** Soketi kapatır. Kapanırken çıkan hata yok sayılır: bağlantı zaten bırakılıyor. */
+fun Socket.drop() {
+    try {
+        close()
+    } catch (e: IOException) {
+        // Karşı taraf önce kapatmış.
+    }
+}
+
+/**
+ * [work] sürerken [ms] dolarsa ya da iş iptal edilirse soketi kapatır; engelleyen okuma başka türlü yarıda kesilemez.
+ * İş bitince soketi çağıran kapatır.
+ *
+ * @throws SocketTimeoutException süre doldu
+ */
+suspend fun <T> Socket.within(ms: Long, work: suspend () -> T): T = coroutineScope {
+    val finished = AtomicBoolean()
+    val expired = AtomicBoolean()
+    val guard = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            delay(ms)
+            expired.set(true)
+        } finally {
+            if (!finished.get()) drop()
+        }
+    }
+    try {
+        work()
+    } catch (e: IOException) {
+        ensureActive()
+        throw if (expired.get()) SocketTimeoutException("Süre doldu") else e
+    } finally {
+        finished.set(true)
+        guard.cancel()
+    }
+}
+
+/** Gelen bağlantıları [handle]'a verir, yerel ağ dışından geleni kapatır. İptal edilince dinlemeyi bırakır. */
+suspend fun ServerSocket.serve(network: LocalNetwork, handle: (Socket) -> Unit): Unit = coroutineScope {
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } finally {
+            close()
+        }
+    }
+    try {
+        while (true) {
+            val socket = accept()
+            if (socket.inetAddress in network) handle(socket) else socket.drop()
+        }
+    } catch (e: IOException) {
+        ensureActive()
+        throw e
+    }
+}

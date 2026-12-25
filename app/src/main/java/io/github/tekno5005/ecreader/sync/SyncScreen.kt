@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -39,7 +40,7 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Unit) {
+fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsRepository, onPair: () -> Unit, onBack: () -> Unit) {
     val folder by settings.syncFolder.collectAsStateWithLifecycle(initialValue = null)
     val lastSync by settings.lastSyncAt.collectAsStateWithLifecycle(initialValue = 0L)
     val status by sync.status.collectAsStateWithLifecycle()
@@ -61,15 +62,20 @@ fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Un
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "ECReader, seçtiğiniz bir klasöre küçük bir eşitleme dosyası yazar ve aynı klasördeki " +
-                    "diğer cihazların dosyalarını okur. Klasörü cihazlar arasında taşımak için ücretsiz bir " +
-                    "klasör eşitleme uygulaması kullanın (önerilen: Syncthing; Nextcloud veya FolderSync de olur).",
+                "Eşitlenenler: okuma konumları ve ilerleme, yer imleri ve notlar, Sözlüğüm, son açılan kitaplar. Kitap dosyaları " +
+                    "eşitlenmez; aynı kitap diğer cihazda da kütüphanede olmalıdır. " +
+                    "Bir kayıt iki cihazda değiştiyse en son değişiklik geçerli olur.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+
+            DirectSyncSection(direct, onPair)
+
+            HorizontalDivider()
+            Text("Klasörle", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Eşitlenenler: okuma konumları ve ilerleme, yer imleri ve notlar, Sözlüğüm, son açılan kitaplar. Kitap dosyaları " +
-                    "eşitlenmez; aynı kitap diğer cihazda da kütüphanede olmalıdır (kitapları da eşitlenen bir " +
-                    "klasöre koyabilirsiniz).",
+                "Cihazlar aynı anda açık olamıyorsa: ECReader, seçtiğiniz bir klasöre küçük bir eşitleme dosyası yazar ve aynı klasördeki " +
+                    "diğer cihazların dosyalarını okur. Klasörü cihazlar arasında taşımak için ücretsiz bir " +
+                    "klasör eşitleme uygulaması kullanın (önerilen: Syncthing; Nextcloud veya FolderSync de olur).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -113,11 +119,10 @@ fun SyncScreen(sync: SyncManager, settings: SettingsRepository, onBack: () -> Un
                 }
             }
             if (folder != null) {
-                TextButton(onClick = { sync.setFolder(null) }) { Text("Eşitlemeyi kapat") }
+                TextButton(onClick = { sync.setFolder(null) }) { Text("Klasörle eşitlemeyi kapat") }
             }
             Text(
-                "Eşitleme otomatik olarak uygulama açıldığında ve arka plana geçtiğinde yapılır. " +
-                    "Bir kayıt iki cihazda değiştiyse en son değişiklik geçerli olur.",
+                "Klasörle eşitleme uygulama açıldığında ve arka plana geçtiğinde kendiliğinden yapılır.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

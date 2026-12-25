@@ -36,6 +36,8 @@ import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.PluginsScreen
 import io.github.tekno5005.ecreader.plugins.SourceScreen
 import io.github.tekno5005.ecreader.stats.ReadingStatsScreen
+import io.github.tekno5005.ecreader.sync.Pairing
+import io.github.tekno5005.ecreader.sync.PairingScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -49,6 +51,7 @@ object Routes {
     const val STATS = "stats"
     const val PLUGINS = "plugins"
     const val SYNC = "sync"
+    const val PAIR = "pair"
     const val LICENSES = "licenses"
     const val SOURCE = "source/{pkg}"
     const val NOVEL = "source/{pkg}/novel/{url}"
@@ -136,7 +139,16 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
             ReadingStatsScreen(database = container.database, onBack = { close(Routes.STATS) })
         }
         composable(Routes.SYNC) {
-            SyncScreen(sync = container.sync, settings = container.settings, onBack = { close(Routes.SYNC) })
+            SyncScreen(
+                sync = container.sync,
+                direct = container.directSync,
+                settings = container.settings,
+                onPair = { open(Routes.PAIR) },
+                onBack = { close(Routes.SYNC) },
+            )
+        }
+        composable(Routes.PAIR) {
+            PairingScreen(pairing = remember { Pairing(container.directSync) }, onBack = { close(Routes.PAIR) })
         }
         composable(Routes.LICENSES) {
             LicensesScreen(onBack = { close(Routes.LICENSES) })

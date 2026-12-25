@@ -228,7 +228,7 @@ class PluginRepository(
     suspend fun details(pkg: String, urls: List<String>): List<NovelSummary> =
         PluginJson.summaries(call(pkg, PluginContract.METHOD_DETAILS, PluginJson.urls(urls).toString()))
 
-    /** Kapağı eklentiden alır ve önbellekte saklar; ECReader'ın internet izni yoktur. Kapak yoksa null. */
+    /** Kapağı eklentiden alır ve önbellekte saklar; ECReader internetten bir şey indirmez. Kapak yoksa null. */
     suspend fun cover(pkg: String, url: String): File? {
         val key = "$pkg|$url"
         val file = File(coverDir, sha256(key.toByteArray()) + ".jpg")

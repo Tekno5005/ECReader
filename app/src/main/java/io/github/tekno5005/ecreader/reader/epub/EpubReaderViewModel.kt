@@ -128,6 +128,7 @@ class EpubReaderViewModel(
             return fail("Kitap açılamadı. Klasör izni kaldırılmış olabilir.")
         }
 
+        blockWebViewInternet()
         val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
         this.pages = pages
         _state.value = EpubUiState.Ready(

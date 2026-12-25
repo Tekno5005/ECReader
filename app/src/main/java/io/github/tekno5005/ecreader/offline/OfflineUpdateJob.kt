@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Birkaç saatte bir çalışır: zamanı gelen kitaplarda yeni bölüm arar, yarım kalan indirmeyi sürdürür.
- * İnternet koşulu verilmez: Android bunun için ECReader'dan internet izni ister. Bağlantı yoksa eklenti
+ * İnternet koşulu verilmez: internete ECReader değil eklenti çıkar. Bağlantı yoksa eklenti
  * hata verir ve sonraki çalışmada yeniden denenir.
  */
 class OfflineUpdateJob : JobService() {
