@@ -4,6 +4,7 @@ on:
     branches: [birlikte-ac]
 permissions:
   contents: read
+concurrency: {group: emulator, cancel-in-progress: true}
 jobs:
   dene:
     strategy:
@@ -26,6 +27,7 @@ jobs:
           (yes || true) | $S/sdkmanager --licenses >/dev/null || true
           $S/sdkmanager --install "${{ matrix.img }}" emulator platform-tools >/dev/null
           export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
           echo no | $S/avdmanager create avd -n t -k "${{ matrix.img }}" -d pixel_5
           nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072 > /tmp/emu.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu.log; exit 1; }

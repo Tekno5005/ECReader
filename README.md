@@ -18,6 +18,8 @@ isteğe bağlı ayrı APK'lardır.
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
   Artımlı tarama, PDF ve EPUB kapakları, EPUB'dan başlık/yazar, ızgara/liste, arama, sıralama,
   "Okumaya devam et" satırı, aşağı çekerek yenileme.
+- **Birlikte aç ve Paylaş:** WhatsApp gibi uygulamalardan gelen PDF, EPUB, TXT, FB2 ve CBZ dosyasını açar (TXT yalnızca
+  "Birlikte aç" ile). Dosyanın kopyası uygulamanın kendi klasöründe, kütüphanede kalır; aynı kitap ikinci kez kopyalanmaz.
 - **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, okunacak, okundu, raflar, paylaşma, başlık/yazar düzenleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
   Favoriler, Okunacaklar, Okundu, raflar ve Kaldırılanlar kütüphanede filtredir.
@@ -71,6 +73,7 @@ Tek modül, paketlere bölünmüş:
 | Paket | İçerik |
 |---|---|
 | `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`), `LibraryRepository` |
+| `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT ve FB2 -> EPUB çevirici |
 | `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
