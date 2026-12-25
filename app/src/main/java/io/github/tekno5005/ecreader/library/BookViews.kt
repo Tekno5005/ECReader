@@ -71,7 +71,7 @@ fun BookCover(book: BookEntity, modifier: Modifier = Modifier, showFormat: Boole
 private const val STACK_STEP = 0.08f
 
 /** Arkadaki kapakların görünürlüğü, önden arkaya. */
-private val StackFade = listOf(0.7f, 0.45f, 0.25f)
+private val StackFade = listOf(0.75f, 0.55f, 0.35f)
 
 /** Rafın kapağı: ilk kitap önde, sonrakiler arkasında sağ üste kayar ve giderek soluklaşır. */
 @Composable

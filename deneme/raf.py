@@ -21,6 +21,9 @@ def box(n): return tuple(map(int,re.findall(r'\d+',n.get('bounds'))))
 def nodes(label,exact=False): return [n for n in dump().iter() if any((label==t if exact else label in t) for t in lab(n))]
 def tap(label,long=False,exact=False,last=False,quiet=False):
     f=nodes(label,exact)
+    for _ in range(3):
+        if f: break
+        time.sleep(2); f=nodes(label,exact)
     if not f:
         if not quiet: print('   !! bulunamadi:',label,texts()); fails.append('dokunma: '+label)
         return False
@@ -29,7 +32,7 @@ def tap(label,long=False,exact=False,last=False,quiet=False):
 def swipe(up=True): sh(f'input swipe {W//2} {int(H*(.75 if up else .35))} {W//2} {int(H*(.35 if up else .75))} 400'); time.sleep(1.2)
 def find(label,n=5):
     for _ in range(n): sh(f'input swipe {W//2} {int(H*.35)} {W//2} {int(H*.8)} 150')
-    time.sleep(1)
+    time.sleep(5)
     for _ in range(n):
         if nodes(label,True): return True
         swipe()
