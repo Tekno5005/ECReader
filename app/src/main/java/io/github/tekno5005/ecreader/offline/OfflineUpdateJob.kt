@@ -11,7 +11,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import io.github.tekno5005.ecreader.ECReaderApp
+import io.github.tekno5005.ecreader.AppContainer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,7 +29,7 @@ class OfflineUpdateJob : JobService() {
     private var running: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
-        val offline = (application as ECReaderApp).container.offline
+        val offline = AppContainer.of(this).offline
         running = scope.launch {
             try {
                 offline.background()

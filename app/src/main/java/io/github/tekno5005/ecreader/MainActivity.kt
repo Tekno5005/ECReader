@@ -64,7 +64,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(null)
         // Yeniden oluşturulan Activity aynı intent'i taşır; dokunuş yalnızca ilk açılışta geçerlidir.
         if (savedInstanceState == null) handle(intent)
-        val container = (application as ECReaderApp).container
+        val container = AppContainer.of(this)
 
         // Eşitleme: öne gelince diğer cihazların değişikliklerini al, arka plana geçince
         // (okuyucular konumu kaydettikten sonra) kendi durumunu yaz. Klasör seçilmediyse işlem yok.

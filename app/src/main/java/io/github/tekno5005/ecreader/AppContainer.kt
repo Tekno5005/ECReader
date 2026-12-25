@@ -29,10 +29,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 
 /**
- * Elle yazılmış basit bağımlılık kabı. Uygulama ömrü boyunca tek örnek.
+ * Elle yazılmış basit bağımlılık kabı. Uygulama ömrü boyunca tek örnek ([of]).
  */
-class AppContainer(context: Context) {
-    val appContext: Context = context.applicationContext
+class AppContainer private constructor(val appContext: Context) {
 
     /** Ekranlardan bağımsız arka plan işleri (kapak üretimi vb.). */
     val appScope = CoroutineScope(SupervisorJob())
@@ -84,5 +83,17 @@ class AppContainer(context: Context) {
         } catch (e: SecurityException) {
             // İzin zaten yok.
         }
+    }
+
+    companion object {
+        private var instance: AppContainer? = null
+
+        /**
+         * Uygulamanın kabı; ilk istekte kurulur. Application alt sınıfında durmaz: Android uygulamayı yedeklerken süreci
+         * düz Application ile başlatır ve o sırada açılan ekran da bu süreçte çalışır.
+         */
+        @Synchronized
+        fun of(context: Context): AppContainer =
+            instance ?: AppContainer(context.applicationContext).also { instance = it }
     }
 }

@@ -19,7 +19,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import io.github.tekno5005.ecreader.ECReaderApp
+import io.github.tekno5005.ecreader.AppContainer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +42,7 @@ class OfflineService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        offline = (application as ECReaderApp).container.offline
+        offline = AppContainer.of(this).offline
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Kitap indirme", NotificationManager.IMPORTANCE_LOW),
         )

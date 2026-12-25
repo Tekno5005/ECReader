@@ -22,7 +22,7 @@ import android.os.Bundle
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import io.github.tekno5005.ecreader.ECReaderApp
+import io.github.tekno5005.ecreader.AppContainer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +44,7 @@ class ReadAloudService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        readAloud = (application as ECReaderApp).container.readAloud
+        readAloud = AppContainer.of(this).readAloud
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Sesli okuma", NotificationManager.IMPORTANCE_LOW),
         )
