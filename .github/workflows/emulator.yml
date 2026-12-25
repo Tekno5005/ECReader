@@ -4,7 +4,7 @@ on:
     branches: [office-emulator]
 permissions:
   contents: read
-concurrency: {group: emulator, cancel-in-progress: true}
+concurrency: {group: office-emulator, cancel-in-progress: true}
 jobs:
   dene:
     strategy:
