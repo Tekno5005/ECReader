@@ -60,16 +60,21 @@ class SendProvider : ContentProvider() {
         "pipefail" to Item("yarim.pdf", "application/pdf") { asset("alice-ch1-2.pdf") + "\n%yarim\n".toByteArray() },
         "slow" to Item("yavas.pdf", "application/pdf") { asset("alice-ch1-2.pdf") + "\n%yavas\n".toByteArray() },
     )
+    private fun item(id: String) = items[id] ?: Item(id, when (id.substringAfterLast('.')) {
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        else -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }) { asset(id) }
     override fun onCreate() = true
-    override fun getType(uri: Uri) = items[uri.lastPathSegment]?.type
+    override fun getType(uri: Uri) = item(uri.lastPathSegment!!).type
     override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor {
-        val item = items.getValue(uri.lastPathSegment!!)
+        val item = item(uri.lastPathSegment!!)
         if (item.name == null) return MatrixCursor(emptyArray())
         return MatrixCursor(p ?: arrayOf(OpenableColumns.DISPLAY_NAME)).apply { newRow().add(OpenableColumns.DISPLAY_NAME, item.name) }
     }
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val id = uri.lastPathSegment!!
-        val bytes = items.getValue(id).bytes()
+        val bytes = item(id).bytes()
         if (id == "pipefail" || id == "slow") {
             val (r, w) = ParcelFileDescriptor.createReliablePipe()
             thread {
