@@ -33,9 +33,9 @@ def swipe(up=True): sh(f'input swipe {W//2} {int(H*(.75 if up else .35))} {W//2}
 def find(label,n=5):
     for _ in range(n): sh(f'input swipe {W//2} {int(H*.35)} {W//2} {int(H*.8)} 150')
     time.sleep(5)
-    for _ in range(n):
+    for _ in range(n+4):
         if nodes(label,True): return True
-        swipe()
+        swipe(); time.sleep(1)
     print('   !! listede yok:',label,texts()); fails.append('liste: '+label); return False
 def pull():
     for s in ('','-wal','-shm'):
@@ -155,9 +155,9 @@ if KISIM=='a':
     print(db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")); ok('gizleme ve sira kaydedildi',db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")==[(0.5,1)])
     sh('input keyevent 4'); time.sleep(2); t=texts(); ok('sirasi verilen one gecti',[x for x in t if x.startswith('Dünya')][:1]==['Dünya Tarihi 10'],t); shot('10-gizli-rafta')
     for _ in range(3):
-        if has('Klasör ekle'): break
+        if has('Sırala'): break
         sh('input keyevent 4'); time.sleep(2)
-    ok('raftan ana ekrana donuldu',has('Klasör ekle'),texts()); find('Okumaya devam et'); shot('11-gizli-ana-ekran')
+    ok('raftan ana ekrana donuldu',has('Sırala'),texts()); find('Okumaya devam et'); shot('11-gizli-ana-ekran')
     find('Tarih'); shot('11b-gizli-yigin')
 
 if KISIM=='b':
