@@ -274,7 +274,7 @@ internal class DocxParser(private val office: OfficeFile, private val title: Str
     private fun content(xml: XmlPullParser, tag: String, line: Line, format: TextFormat) {
         when (tag) {
             "t" -> line.text(xml.text(), format)
-            "tab" -> line.text("\u2003", format)
+            "tab" -> line.text(TAB, format)
             "br" -> if (xml.attribute("type") !in listOf("page", "column")) line.lineBreak()
             "cr" -> line.lineBreak()
             "noBreakHyphen" -> line.text("\u2011", format)
