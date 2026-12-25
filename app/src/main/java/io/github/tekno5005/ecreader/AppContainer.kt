@@ -13,6 +13,7 @@ import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.READ_WRITE
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
+import io.github.tekno5005.ecreader.incoming.IncomingFiles
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.offline.OfflineNetwork
 import io.github.tekno5005.ecreader.plugins.PluginRepository
@@ -54,6 +55,8 @@ class AppContainer(context: Context) {
             releaseFolder = ::releaseFolder,
         )
     }
+
+    val incoming: IncomingFiles by lazy { IncomingFiles(appContext, library) }
 
     val words: WordService by lazy {
         WordService(OfflineDictionary(appContext), database.vocabularyDao())
