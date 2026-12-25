@@ -34,6 +34,9 @@ internal data class TextFormat(
         )
 }
 
+/** Sekme; durakları bilinmediğinden sabit genişlikte bir boşluktur. */
+internal const val TAB = "\u2003"
+
 /** Bir paragrafın içi. Aynı biçimli komşu parçalar tek etikette birleşir. */
 internal class Line {
     private val html = StringBuilder()
@@ -81,6 +84,8 @@ internal class Line {
     }
 
     fun end() {
+        // İçindekiler satırında sayfa numarasından önceki sekmenin altı çizili kalmasın.
+        while (html.endsWith(TAB)) html.setLength(html.length - TAB.length)
         format(emptyList())
         html.append("</a>")
     }
