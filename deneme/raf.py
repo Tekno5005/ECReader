@@ -154,7 +154,7 @@ if KISIM=='a':
     tap('Raftaki sırası'); sh('input text 0,5'); time.sleep(1); sh('input keyevent 4'); time.sleep(1); tap('Kapağı gizle'); tap('Kaydet'); time.sleep(2)
     print(db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")); ok('gizleme ve sira kaydedildi',db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")==[(0.5,1)])
     sh('input keyevent 4'); time.sleep(2); t=texts(); ok('sirasi verilen one gecti',[x for x in t if x.startswith('Dünya')][:1]==['Dünya Tarihi 10'],t); shot('10-gizli-rafta')
-    sh('input keyevent 4'); time.sleep(2); swipe(False); swipe(False); swipe(False); shot('11-gizli-ana-ekran')
+    sh('input keyevent 4'); time.sleep(2); ok('raftan ana ekrana donuldu',has('Klasör ekle'),texts()); find('Okumaya devam et'); shot('11-gizli-ana-ekran')
     find('Tarih'); shot('11b-gizli-yigin')
 
 if KISIM=='b':
