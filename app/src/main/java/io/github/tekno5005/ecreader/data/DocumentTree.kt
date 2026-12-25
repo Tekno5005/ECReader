@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.OpenableColumns
 import java.io.IOException
 
 /*
@@ -86,6 +87,17 @@ fun ContentResolver.createInTree(tree: Uri, mimeType: String, name: String): Uri
  * @throws IOException dosya yok veya kart takılı değil
  */
 fun ContentResolver.openForReading(document: Uri): ParcelFileDescriptor = ask { openFileDescriptor(document, "r") }
+
+/**
+ * Dosyanın adı; sağlayıcı ad bildirmiyorsa boş.
+ *
+ * @throws SecurityException izin yok
+ * @throws IOException sağlayıcıya ulaşılamıyor
+ */
+fun ContentResolver.fileName(file: Uri): String = ask {
+    query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() else "" }
+}
 
 private inline fun <T : Any> ask(request: () -> T?): T {
     val answer = try {

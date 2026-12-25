@@ -40,7 +40,7 @@ class AppContainer(context: Context) {
 
     val database: AppDatabase by lazy { AppDatabase.create(appContext) }
 
-    val readium: ReadiumServices by lazy { ReadiumServices(appContext) }
+    val readium: ReadiumServices by lazy { ReadiumServices(appContext, settings.userFonts) }
 
     val converted: ConvertedBooks by lazy { ConvertedBooks(appContext) }
 

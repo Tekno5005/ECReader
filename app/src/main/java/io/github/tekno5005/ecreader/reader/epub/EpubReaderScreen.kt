@@ -61,11 +61,12 @@ import io.github.tekno5005.ecreader.reader.SelectionBar
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.settings.BuiltInFont
 import io.github.tekno5005.ecreader.settings.PageTurn
-import io.github.tekno5005.ecreader.settings.ReadingFont
 import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.settings.UserFonts
 import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
@@ -217,6 +218,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
             ready = ready,
             initial = locator,
             style = style,
+            userFonts = settings.userFonts,
             pageTheme = pageTheme,
             onSelection = { selectionRequests.tryEmit(it) },
             onReady = { vm.timing.finish("ilk sayfanın çizimi") },
@@ -229,6 +231,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
             ready = ready,
             initial = locator,
             preferences = preferences,
+            userFonts = settings.userFonts,
             onSelection = { selectionRequests.tryEmit(it) },
             onReady = { vm.timing.finish("ilk sayfanın çizimi") },
             onExternalLink = openExternal,
@@ -384,21 +387,23 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     )
 }
 
-/** Sayfalı ve "Dikey" görünüm: Readium'un kendi okuyucusu. */
+/** Sayfalı ve "Dikey" görünüm: Readium'un kendi okuyucusu. Yazı tipleri baştan bildirilir; yenisi eklenince kalınan yerden yeniden kurulur. */
 @OptIn(ExperimentalReadiumApi::class)
 @Composable
 private fun ReadiumContent(
     ready: EpubUiState.Ready,
     initial: Locator?,
     preferences: EpubPreferences,
+    userFonts: UserFonts,
     onSelection: (SelectionRequest) -> Unit,
     onReady: () -> Unit,
     onExternalLink: (String) -> Unit,
     onView: (EpubNavigatorFragment?) -> Unit,
 ) {
     val activity = LocalActivity.current as FragmentActivity
+    val fonts by userFonts.all.collectAsStateWithLifecycle()
     // Fabrika, AndroidFragment fragment'ı oluşturmadan (ilk kompozisyondan sonra) kurulmalı.
-    remember(ready.publication) {
+    remember(ready.publication, fonts) {
         activity.supportFragmentManager.fragmentFactory =
             EpubNavigatorFactory(
                 publication = ready.publication,
@@ -410,7 +415,7 @@ private fun ReadiumContent(
                     servedAssets = servedAssets + "fonts/.*"
                     selectionActionModeCallback = WordSelectionCallback(onSelection)
                     // Uygulamayla gelen yazı tipleri (SIL OFL 1.1).
-                    for (font in ReadingFont.entries) {
+                    for (font in BuiltInFont.entries) {
                         val regular = font.regular ?: continue
                         addFontFamilyDeclaration(FontFamily(font.css!!)) {
                             fun face(path: String, style: FontStyle) = addFontFace {
@@ -420,6 +425,14 @@ private fun ReadiumContent(
                             }
                             face(regular, FontStyle.NORMAL)
                             font.italic?.let { face(it, FontStyle.ITALIC) }
+                        }
+                    }
+                    for (font in fonts) {
+                        addFontFamilyDeclaration(FontFamily(font.css)) {
+                            addFontFace {
+                                addSource(userFontUrl(font))
+                                if (userFonts.hasWeights(font)) setFontWeight(200..900)
+                            }
                         }
                     }
                 },
@@ -432,16 +445,19 @@ private fun ReadiumContent(
             )
         Unit
     }
-    AndroidFragment(clazz = EpubNavigatorFragment::class.java, modifier = Modifier.fillMaxSize(), onUpdate = onView)
+    key(fonts) {
+        AndroidFragment(clazz = EpubNavigatorFragment::class.java, modifier = Modifier.fillMaxSize(), onUpdate = onView)
+    }
     DisposableEffect(Unit) { onDispose { onView(null) } }
 }
 
-/** "Dikey (devamlı)" görünümü. WebView süreci kapanırsa kalınan yerden yeniden kurulur. */
+/** "Dikey (devamlı)" görünümü. WebView süreci kapanırsa ya da yazı tipi eklenirse kalınan yerden yeniden kurulur. */
 @Composable
 private fun ContinuousContent(
     ready: EpubUiState.Ready,
     initial: Locator?,
     style: ReadingStyle,
+    userFonts: UserFonts,
     pageTheme: ThemeMode,
     onSelection: (SelectionRequest) -> Unit,
     onReady: () -> Unit,
@@ -458,7 +474,8 @@ private fun ContinuousContent(
     val start by rememberUpdatedState(initial)
     val tap by rememberUpdatedState(onTap)
     val external by rememberUpdatedState(onExternalLink)
-    key(restarts) {
+    val fonts by userFonts.all.collectAsStateWithLifecycle()
+    key(restarts, fonts) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
@@ -468,6 +485,7 @@ private fun ContinuousContent(
                     positions = loaded,
                     initial = start,
                     style = style,
+                    userFonts = userFonts,
                     pageTheme = pageTheme,
                     selectionCallback = WordSelectionCallback(onSelection),
                     events = object : ContinuousReader.Events {

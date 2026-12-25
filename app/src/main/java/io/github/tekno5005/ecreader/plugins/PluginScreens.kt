@@ -725,7 +725,7 @@ private fun PluginChapterScreen(
     val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
     val fontSize = style.fontSize
     val assets = LocalContext.current.assets
-    val family = remember(assets, style.font) { style.font.family(assets) }
+    val family = remember(assets, style.font) { style.font.family(assets, settings.userFonts) }
     val (bg, fg) = when (LocalPageTheme.current) {
         ThemeMode.NIGHT -> NightBackground to NightOnSurface
         ThemeMode.SEPIA -> SepiaBackground to SepiaOnSurface
