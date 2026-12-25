@@ -84,6 +84,7 @@ enum class BookFormat {
             ZipFile(file, Charsets.ISO_8859_1).use { zip ->
                 when {
                     zip.getEntry("META-INF/container.xml") != null -> EPUB
+                    zip.getEntry("[Content_Types].xml") != null -> detectOffice(zip)
                     zip.entries().asSequence().any { it.name.endsWith(".fb2", ignoreCase = true) } -> FB2
                     named == CBZ || mimeType == CBZ.mimeType || mimeType == "application/x-cbz" -> CBZ
                     else -> null
@@ -91,6 +92,17 @@ enum class BookFormat {
             }
         } catch (e: ZipException) {
             null
+        }
+
+        /** Word, Excel ve PowerPoint kendi parçalarını hep aynı klasöre koyar. */
+        private fun detectOffice(zip: ZipFile): BookFormat? {
+            val folders = zip.entries().asSequence().map { it.name.substringBefore('/') }.toSet()
+            return when {
+                "word" in folders -> DOCX
+                "xl" in folders -> XLSX
+                "ppt" in folders -> PPTX
+                else -> null
+            }
         }
     }
 }

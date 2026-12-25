@@ -47,7 +47,8 @@ class IncomingFiles(private val context: Context, private val library: LibraryRe
                 copyTo(copy, file)
                 val name = resolver.fileName(file)
                 val format = BookFormat.detectContent(copy, name, resolver.getType(file)) ?: throw IncomingFileException(
-                    "Bu dosya desteklenen bir kitap değil ya da bozuk. ECReader PDF, EPUB, TXT, FB2 ve CBZ açar.",
+                    "Bu dosya desteklenen bir kitap değil ya da bozuk. ECReader PDF, EPUB, TXT, FB2, CBZ, DOCX, XLSX ve PPTX " +
+                        "açar; parola korumalı belgeler ile eski .doc, .xls ve .ppt dosyaları açılmaz.",
                 )
                 library.addOpenedFile(copy, name, format)
             } finally {
