@@ -505,6 +505,6 @@ class LibraryRepository(
         name.substringBeforeLast('.').removeSuffix(".fb2").replace('_', ' ').trim().ifEmpty { name }
 
     private companion object {
-        val BOOK_EXTENSION = Regex("\\.(pdf|epub|txt|fb2|fb2\\.zip|cbz)$", RegexOption.IGNORE_CASE)
+        val BOOK_EXTENSION = Regex("\\.(pdf|epub|txt|fb2|fb2\\.zip|cbz|docx|xlsx|pptx)$", RegexOption.IGNORE_CASE)
     }
 }
