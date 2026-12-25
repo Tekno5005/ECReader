@@ -67,8 +67,8 @@ import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Ayar panelinin hangi okuyucu için açıldığı. PDF'te metin ayarları gösterilmez. */
-enum class ReaderKind { PDF, EPUB, PLUGIN }
+/** Ayar panelinin hangi okuyucu için açıldığı. PDF'te metin, Excel tablosunda sayfa çevirme ayarları gösterilmez. */
+enum class ReaderKind { PDF, EPUB, SHEET, PLUGIN }
 
 /**
  * Okuyucu ayarları tek panelde. Her ayarın adı üstte, altında hep aynı ‹ değer › kontrolü var:
@@ -108,7 +108,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
             OptionSetting("Vurgu rengi", AccentColor.entries, accent, { it.label }) {
                 scope.launch { settings.setAccent(it) }
             }
-            if (kind != ReaderKind.PLUGIN) {
+            if (kind == ReaderKind.PDF || kind == ReaderKind.EPUB) {
                 val turns = if (kind == ReaderKind.PDF) PageTurn.entries - PageTurn.CONTINUOUS else PageTurn.entries
                 OptionSetting(
                     "Sayfa çevirme", turns, pageTurn, { it.label },
@@ -142,7 +142,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                 SwitchSetting("Sayfa kenar boşluğu", style.margins) { on -> update { it.copy(margins = on) } }
             }
 
-            if (kind != ReaderKind.PLUGIN) {
+            if (kind == ReaderKind.PDF || kind == ReaderKind.EPUB) {
                 SwitchSetting(
                     "Yatay yönde iki sayfa",
                     twoPages,

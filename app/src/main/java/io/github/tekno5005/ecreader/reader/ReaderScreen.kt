@@ -65,7 +65,8 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                     )
                 }
             }
-            BookFormat.EPUB, BookFormat.TXT, BookFormat.FB2 -> EpubReaderScreen(
+            BookFormat.EPUB, BookFormat.TXT, BookFormat.FB2,
+            BookFormat.DOCX, BookFormat.XLSX, BookFormat.PPTX -> EpubReaderScreen(
                 vm = viewModel(key = "epub-$bookId", factory = EpubReaderViewModel.factory(bookId, container)),
                 bookId = bookId,
                 container = container,

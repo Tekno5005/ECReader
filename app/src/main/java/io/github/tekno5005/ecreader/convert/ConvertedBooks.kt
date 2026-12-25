@@ -20,10 +20,11 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /**
- * TXT ve FB2 kitapları cacheDir'de EPUB'a çevirir; okuyucu, notlar, yer imleri ve sesli okuma
+ * TXT, FB2 ve Office belgelerini cacheDir'de EPUB'a çevirir; okuyucu, notlar, yer imleri ve sesli okuma
  * böylece aynı kodla çalışır. Özgün dosyaya dokunulmaz, önbellek silinirse yeniden çevrilir.
  */
 class ConvertedBooks(context: Context) {
@@ -42,18 +43,15 @@ class ConvertedBooks(context: Context) {
         val prefix = hash(book.documentUri)
         val file = File(dir, "$prefix-${book.sizeBytes}-${book.lastModified}-v$VERSION.epub")
         if (!file.isFile) {
-            val draft = try {
-                convert(book)
-            } catch (e: OutOfMemoryError) {
-                throw ConvertException("Dosya çok büyük.")
-            }
             dir.mkdirs()
             val tmp = File.createTempFile("new", ".tmp", dir)
             try {
-                EpubWriter.write(draft, tmp.outputStream().buffered())
+                convert(book) { draft -> EpubWriter.write(draft, tmp.outputStream().buffered()) }
                 // Aynı kitabın eski hâlleri.
                 dir.listFiles { f -> f.name.startsWith("$prefix-") }?.forEach { it.delete() }
                 if (!tmp.renameTo(file)) throw IOException("Çevrilen dosya yazılamadı.")
+            } catch (e: OutOfMemoryError) {
+                throw ConvertException("Dosya çok büyük.")
             } finally {
                 tmp.delete()
             }
@@ -65,10 +63,31 @@ class ConvertedBooks(context: Context) {
     internal fun fb2Header(book: BookEntity): Fb2Parser.Header =
         openFb2(book) { Fb2Parser(it, book.title).header() }
 
-    private fun convert(book: BookEntity): DraftBook = when (book.format) {
-        BookFormat.TXT -> TxtParser.parse(open(book) { it.readLimited() }, book.title)
-        BookFormat.FB2 -> openFb2(book) { Fb2Parser(it, book.title).parse() }
-        else -> throw ConvertException("Bu biçim çevrilmez.")
+    /** @param write çevrilen kitabı yazar; Office belgesinin resimleri bu sırada, dosya açıkken okunur */
+    private fun convert(book: BookEntity, write: (DraftBook) -> Unit) = when (book.format) {
+        BookFormat.TXT -> write(TxtParser.parse(open(book) { it.readLimited() }, book.title))
+        BookFormat.FB2 -> write(openFb2(book) { Fb2Parser(it, book.title).parse() })
+        BookFormat.DOCX -> openOffice(book) { write(DocxParser(it, book.title).parse()) }
+        BookFormat.XLSX -> openOffice(book) { write(XlsxParser(it, book.title, Locale.getDefault()).parse()) }
+        BookFormat.PPTX -> openOffice(book) { write(PptxParser(it, book.title).parse()) }
+        BookFormat.PDF, BookFormat.EPUB, BookFormat.CBZ -> throw ConvertException("Bu biçim çevrilmez.")
+    }
+
+    /** Zip'in parçalarına sırasız erişmek gerekir; sağlayıcının akışı önce geçici dosyaya kopyalanır. */
+    private fun openOffice(book: BookEntity, block: (OfficeFile) -> Unit) {
+        val copy = File.createTempFile("office", ".tmp", dir)
+        try {
+            open(book) { input -> copy.outputStream().use { input.copyTo(it) } }
+            OfficeFile.open(copy, ::newParser, block)
+        } finally {
+            copy.delete()
+        }
+    }
+
+    /** DOCTYPE işlenmez: Android'in okuyucusu o zaman karakter adı tanımlatmaz, iç içe tanımlar da belleği doldurabilirdi. */
+    private fun newParser(): XmlPullParser = Xml.newPullParser().apply {
+        setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+        setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
     }
 
     private fun <T> openFb2(book: BookEntity, block: (XmlPullParser) -> T): T = open(book) { raw ->
@@ -87,10 +106,7 @@ class ConvertedBooks(context: Context) {
         } else {
             input
         }
-        val parser = Xml.newPullParser()
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-        // Android'in okuyucusu DOCTYPE işlerken karakter adı tanımlatmaz.
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+        val parser = newParser()
         try {
             parser.setInput(source, null) // kodlama XML bildiriminden
         } catch (e: XmlPullParserException) {

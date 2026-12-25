@@ -270,7 +270,7 @@ internal class Fb2Parser(private val xml: XmlPullParser, private val fallbackTit
             bytes.size > 11 && bytes[0] == 'R'.code.toByte() && bytes[8] == 'W'.code.toByte() -> "image/webp"
             else -> "image/jpeg"
         }
-        images += DraftImage(name, type, bytes)
+        images += DraftImage(name, type) { bytes }
     }
 
     private fun decode(text: String): ByteArray? = try {
