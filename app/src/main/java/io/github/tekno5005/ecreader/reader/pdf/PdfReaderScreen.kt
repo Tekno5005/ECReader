@@ -93,6 +93,7 @@ import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
 import io.github.tekno5005.ecreader.speech.stateFor
+import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.vocabulary.WordContext
@@ -170,6 +171,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     val panels = remember { ReaderPanelState() }
     SystemBarsVisibility(chromeVisible)
+    CountReadingTime(container.readingTimer)
 
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
     val speechSource = remember(doc) { PdfSpeech(doc, "pdf:$bookId", ready.title, vm::savePosition) }

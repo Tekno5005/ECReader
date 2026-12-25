@@ -43,6 +43,9 @@ isteğe bağlı ayrı APK'lardır.
 - **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
   vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
   eklenti bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
+- **Okuma istatistikleri** (⋮ menüsünde): okunan kitap, toplam süre, günlük ortalama, okuma serisi, son 7 günün dakikaları ve
+  son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Yalnızca bu
+  cihazda tutulur, eşitlenmez.
 - **Yer imleri ve notlar:** PDF ve EPUB için; EPUB notları metinde vurgulanır.
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
 - **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
@@ -79,7 +82,7 @@ Tek modül, paketlere bölünmüş:
 
 | Paket | İçerik |
 |---|---|
-| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`), `LibraryRepository` |
+| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `reading_days`), `LibraryRepository` |
 | `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
@@ -90,6 +93,7 @@ Tek modül, paketlere bölünmüş:
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
 | `vocabulary` | Kelime defteri ekranı ve servisi |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
+| `stats` | Okuma süresi sayacı ve istatistik ekranı |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
 | `sync` | Klasör tabanlı eşitleme |
 | `licenses` | Bileşenler ve lisans metinleri ekranı |
