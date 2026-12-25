@@ -158,8 +158,12 @@ internal class PptxParser(private val office: OfficeFile, private val title: Str
     }
 
     private fun table(xml: XmlPullParser, slide: Slide) {
-        slide.body.append("<table class=\"tb\">")
         xml.children { tag ->
+            if (tag == "tblGrid") {
+                var columns = 0
+                xml.children { columns++ }
+                slide.body.append(OfficeDrawing.tableStart(columns))
+            }
             if (tag == "tr") {
                 slide.body.append("<tr>")
                 xml.children { if (it == "tc") cell(xml, slide) }
