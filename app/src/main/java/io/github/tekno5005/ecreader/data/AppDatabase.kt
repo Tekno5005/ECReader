@@ -10,6 +10,7 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
@@ -18,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class,
         AnnotationEntity::class, BookMarksEntity::class, ShelfEntity::class, ShelfBookEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
@@ -29,6 +30,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 4, to = 5),
         // v6: books ve reading_positions tablolarına page ve pageCount eklendi.
         AutoMigration(from = 5, to = 6),
+        // v7: books tablosuna seri; book_marks tablosuna sıra, kapak gizleme ve raf kararı eklendi.
+        AutoMigration(from = 6, to = 7, spec = AppDatabase.SeriesMigration::class),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -36,6 +39,18 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun vocabularyDao(): VocabularyDao
     abstract fun annotationDao(): AnnotationDao
     abstract fun bookMarksDao(): BookMarksDao
+
+    /** Elle rafa konmuş kitaplar yerinde kalır; serileri bulunsun diye EPUB'lar bir kez yeniden okunur. */
+    class SeriesMigration : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "INSERT OR IGNORE INTO `book_marks` (`bookKey`, `favorite`, `toRead`, `finished`, `hidden`, `updatedAt`) " +
+                    "SELECT DISTINCT `bookKey`, 0, 0, 0, 0, 0 FROM `shelf_books`",
+            )
+            db.execSQL("UPDATE `book_marks` SET `shelfDecided` = 1 WHERE `bookKey` IN (SELECT `bookKey` FROM `shelf_books`)")
+            db.execSQL("UPDATE `books` SET `coverState` = 0 WHERE `format` = 'EPUB'")
+        }
+    }
 
     companion object {
         /**

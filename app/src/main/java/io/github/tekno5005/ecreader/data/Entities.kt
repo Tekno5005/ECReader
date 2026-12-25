@@ -48,6 +48,9 @@ data class BookEntity(
     val fileName: String,
     val title: String,
     val author: String? = null,
+    /** EPUB'daki seri adı ve kitabın serideki sırası. */
+    val series: String? = null,
+    val seriesIndex: Double? = null,
     val format: BookFormat,
     val sizeBytes: Long,
     val lastModified: Long,

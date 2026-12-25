@@ -97,9 +97,20 @@ interface LibraryDao {
     @Query("SELECT * FROM books WHERE coverState = 0 AND id > :after ORDER BY id LIMIT :limit")
     suspend fun pendingCovers(after: Long, limit: Int): List<BookEntity>
 
-    /** EPUB meta verisinden gelen başlık/yazar; null gelen alan değiştirilmez. */
-    @Query("UPDATE books SET title = COALESCE(:title, title), author = COALESCE(:author, author) WHERE id = :id")
-    suspend fun setMetadata(id: Long, title: String?, author: String?)
+    /** EPUB meta verisinden gelen bilgiler; başlık ve yazar null gelirse değiştirilmez. */
+    @Query(
+        "UPDATE books SET title = COALESCE(:title, title), author = COALESCE(:author, author), " +
+            "series = :series, seriesIndex = :seriesIndex WHERE id = :id",
+    )
+    suspend fun setMetadata(id: Long, title: String?, author: String?, series: String?, seriesIndex: Double?)
+
+    /** Serisi bilinen, kütüphaneden kaldırılmamış ve rafı henüz belli olmayan kitaplar. */
+    @Query(
+        "SELECT * FROM books WHERE series IS NOT NULL AND " +
+            "COALESCE(NULLIF(fingerprint, ''), 'uri:' || documentUri) NOT IN " +
+            "(SELECT bookKey FROM book_marks WHERE shelfDecided = 1 OR hidden = 1) ORDER BY id",
+    )
+    suspend fun booksAwaitingShelf(): List<BookEntity>
 
     @Query("UPDATE books SET coverPath = :path, coverState = :state WHERE id = :id")
     suspend fun setCover(id: Long, path: String?, state: Int)

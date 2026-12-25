@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -65,6 +68,30 @@ fun BookCover(book: BookEntity, modifier: Modifier = Modifier, showFormat: Boole
     }
 }
 
+private const val STACK_STEP = 0.08f
+
+/** Arkadaki kapakların görünürlüğü, önden arkaya. */
+private val StackFade = listOf(0.7f, 0.45f, 0.25f)
+
+/** Rafın kapağı: ilk kitap önde, sonrakiler arkasında sağ üste kayar ve giderek soluklaşır. */
+@Composable
+fun CoverStack(books: List<BookEntity>, modifier: Modifier = Modifier) {
+    val behind = minOf(books.size - 1, StackFade.size)
+    val cover = Modifier.fillMaxWidth(1f - STACK_STEP * behind)
+    Box(modifier.aspectRatio(2f / 3f)) {
+        for (i in behind downTo 1) {
+            val shift = 2f * i / behind
+            BookCover(
+                books[i],
+                // Zemin, soluk kapağın altından daha arkadakinin görünmesini önler.
+                cover.align(BiasAlignment(shift - 1f, 1f - shift)).background(MaterialTheme.colorScheme.background).alpha(StackFade[i - 1]),
+                showFormat = false,
+            )
+        }
+        BookCover(books[0], cover.align(Alignment.BottomStart), showFormat = false)
+    }
+}
+
 @Composable
 private fun FormatBadge(book: BookEntity, modifier: Modifier = Modifier) {
     Surface(
@@ -105,4 +132,29 @@ fun BookGridItem(book: BookEntity, onClick: () -> Unit, onLongClick: () -> Unit,
             modifier = Modifier.padding(top = 4.dp),
         )
     }
+}
+
+/** Kapak ızgarasında raf. */
+@Composable
+fun ShelfGridItem(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClickLabel = "Rafı aç", onClick = onClick)) {
+        CoverStack(shelf.books.map { it.book }, Modifier.fillMaxWidth())
+        Text(
+            shelf.title,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        BookCount(shelf)
+    }
+}
+
+@Composable
+fun BookCount(shelf: LibraryEntry.Shelf) {
+    Text(
+        "${shelf.books.size} kitap",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

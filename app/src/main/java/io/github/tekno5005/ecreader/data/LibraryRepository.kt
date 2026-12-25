@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 data class ScanReport(
@@ -62,6 +63,8 @@ class LibraryRepository(
                     book = book.withCustom(m),
                     originalTitle = book.title,
                     originalAuthor = book.author,
+                    originalSeriesIndex = book.seriesIndex,
+                    coverHidden = m?.coverHidden == true,
                     favorite = m?.favorite == true,
                     toRead = m?.toRead == true,
                     finished = m?.finished == true,
@@ -73,7 +76,7 @@ class LibraryRepository(
     val shelves: Flow<List<ShelfEntity>> = marksDao.observeShelves()
     val folders: Flow<List<FolderEntity>> = dao.observeFolders()
 
-    /** Kullanıcının verdiği başlık/yazar uygulanmış kitap. */
+    /** Kullanıcının kitap bilgisinde yaptığı değişiklikler uygulanmış kitap. */
     suspend fun book(id: Long): BookEntity? =
         dao.book(id)?.let { it.withCustom(marksDao.marks(it.knownKey())) }
 
@@ -85,17 +88,16 @@ class LibraryRepository(
     private fun keyOf(fingerprint: String?, documentUri: String): String =
         fingerprint?.takeIf { it.isNotEmpty() } ?: "uri:$documentUri"
 
-    private fun BookEntity.withCustom(m: BookMarksEntity?): BookEntity = when {
-        m == null || (m.customTitle == null && m.customAuthor == null) -> this
-        else -> copy(
-            title = m.customTitle ?: title,
-            author = if (m.customAuthor != null) m.customAuthor.ifEmpty { null } else author,
-        )
-    }
+    private fun BookEntity.withCustom(m: BookMarksEntity?): BookEntity = if (m == null) this else copy(
+        title = m.customTitle ?: title,
+        author = if (m.customAuthor != null) m.customAuthor.ifEmpty { null } else author,
+        seriesIndex = m.customSeriesIndex ?: seriesIndex,
+        coverPath = if (m.coverHidden) null else coverPath,
+    )
 
     // --- İşaretler ve raflar ---
 
-    /** Kitabın işaretlerini değiştirir (favori, okunacak, okundu, gizli, başlık/yazar). */
+    /** Kitabın işaretlerini değiştirir (favori, okunacak, okundu, gizli, kitap bilgisi). */
     suspend fun updateMarks(bookId: Long, change: (BookMarksEntity) -> BookMarksEntity) = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext
         val key = computeKey(book)
@@ -108,21 +110,54 @@ class LibraryRepository(
     suspend fun setOnShelf(bookId: Long, shelfId: Long, on: Boolean) = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext
         val key = computeKey(book)
-        if (on) marksDao.addToShelf(ShelfBookEntity(shelfId, key)) else marksDao.removeFromShelf(shelfId, key)
+        db.withTransaction { place(key, shelfId, on) }
     }
 
     /** Rafı oluşturur (aynı ad varsa onu kullanır) ve kitabı ekler. */
     suspend fun addToNewShelf(bookId: Long, name: String) = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext
         val key = computeKey(book)
+        db.withTransaction { place(key, shelfNamed(name), on = true) }
+    }
+
+    /**
+     * Rafın adını ve kitaplarını birlikte kaydeder.
+     *
+     * @param shelfId null = yeni raf
+     */
+    suspend fun saveShelf(shelfId: Long?, name: String, add: Set<Long>, remove: Set<Long>) = withContext(Dispatchers.IO) {
         db.withTransaction {
-            val shelfId = marksDao.shelfByName(name)?.id
-                ?: marksDao.insertShelf(ShelfEntity(name = name, createdAt = System.currentTimeMillis()))
-            marksDao.addToShelf(ShelfBookEntity(shelfId, key))
+            if (shelfId != null) marksDao.renameShelf(shelfId, name)
+            val id = shelfId ?: shelfNamed(name)
+            add.mapNotNull { dao.book(it) }.forEach { place(computeKey(it), id, on = true) }
+            remove.mapNotNull { dao.book(it) }.forEach { place(computeKey(it), id, on = false) }
         }
     }
 
     suspend fun deleteShelf(shelfId: Long) = marksDao.deleteShelf(shelfId)
+
+    /** Bu addaki raf; yoksa oluşturulur. */
+    private suspend fun shelfNamed(name: String): Long =
+        marksDao.shelfByName(name)?.id ?: marksDao.insertShelf(ShelfEntity(name = name, createdAt = System.currentTimeMillis()))
+
+    /** Kitabı rafa koyar ya da raftan çıkarır; bundan sonra serisi kitabın rafını değiştirmez. */
+    private suspend fun place(key: String, shelfId: Long, on: Boolean) {
+        if (on) marksDao.addToShelf(ShelfBookEntity(shelfId, key)) else marksDao.removeFromShelf(shelfId, key)
+        val marks = marksDao.marks(key) ?: BookMarksEntity(bookKey = key)
+        marksDao.upsertMarks(marks.copy(shelfDecided = true))
+    }
+
+    /** Aynı serinin en az iki kitabını seri adındaki rafa toplar; o adda raf varsa tek kitap da ona girer. */
+    private suspend fun groupSeries() = db.withTransaction {
+        dao.booksAwaitingShelf().groupBy { it.series.orEmpty().lowercase(Locale.ROOT) }.values.forEach { books ->
+            val name = books.first().series.orEmpty()
+            val keys = books.map { it.knownKey() }.distinct()
+            if (keys.size > 1 || marksDao.shelfByName(name) != null) {
+                val shelfId = shelfNamed(name)
+                keys.forEach { place(it, shelfId, on = true) }
+            }
+        }
+    }
 
     // --- Dosyayı silme ---
 
@@ -215,7 +250,8 @@ class LibraryRepository(
         }
         db.annotationDao().moveTo(from, to, notesChangedAt)
         marksDao.marks(from)?.let { old ->
-            if (marksDao.marks(to) == null) marksDao.upsertMarks(old.copy(bookKey = to))
+            val current = marksDao.marks(to) ?: old
+            marksDao.upsertMarks(current.copy(bookKey = to, shelfDecided = current.shelfDecided || old.shelfDecided))
             marksDao.deleteMarks(from)
         }
         marksDao.moveShelves(from, to)
@@ -371,7 +407,7 @@ class LibraryRepository(
         }
     }
 
-    /** Parmak izlerini, sonra kapakları sırayla üretir. Aynı anda tek çalışma; yeni istek sırasını bekler. */
+    /** Parmak izlerini, sonra kapakları sırayla üretir, ardından serileri toplar. Aynı anda tek çalışma; yeni istek sırasını bekler. */
     fun enrichInBackground() {
         appScope.launch(Dispatchers.IO) {
             enrichMutex.withLock {
@@ -379,6 +415,7 @@ class LibraryRepository(
                 computeFingerprints()
                 resetLostCovers()
                 generateCovers()
+                groupSeries()
             }
         }
     }
@@ -402,7 +439,7 @@ class LibraryRepository(
             .forEach { dao.setCover(it.id, path = null, state = CoverState.PENDING) }
     }
 
-    /** Kapak, başlık ve yazar. Dosya başına bir kez (değişirse yeniden). */
+    /** Kapak, başlık, yazar ve seri. Dosya başına bir kez (değişirse yeniden). */
     private suspend fun generateCovers() {
         var after = 0L
         while (true) {
@@ -414,7 +451,9 @@ class LibraryRepository(
                 val result = runCatching { metadata.extract(book) }.getOrNull()
                 val file = result?.cover
                 book.coverPath?.takeIf { it != file?.path }?.let { File(it).delete() }
-                if (result != null) dao.setMetadata(book.id, result.title, result.author)
+                if (result != null) {
+                    dao.setMetadata(book.id, result.title, result.author, result.series, result.seriesIndex)
+                }
                 dao.setCover(
                     id = book.id,
                     path = file?.path,

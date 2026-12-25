@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -60,6 +63,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.BookEntity
@@ -113,6 +117,24 @@ fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modif
                 }
             }
             CardButtons(item, actions)
+        }
+    }
+}
+
+/** Liste görünümünde raf. */
+@Composable
+fun ShelfCard(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Rafı aç", onClick = onClick).padding(12.dp)) {
+            CoverStack(shelf.books.map { it.book }, Modifier.width(72.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(shelf.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BookCount(shelf)
+            }
         }
     }
 }
@@ -178,7 +200,7 @@ private fun CardButtons(item: LibraryBook, actions: BookActions) {
         Toggle(item.shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, "Raflar", slot) { actions.shelves(item) }
         Action(Icons.Filled.Share, "Paylaş", slot) { actions.share(item) }
         Action(Icons.Filled.Delete, "Sil", slot) { actions.remove(item) }
-        Action(Icons.Filled.Edit, "Başlık ve yazarı düzenle", slot) { actions.edit(item) }
+        Action(Icons.Filled.Edit, "Kitap bilgisini düzenle", slot) { actions.edit(item) }
     }
 }
 
@@ -251,19 +273,34 @@ fun RemoveBookDialog(item: LibraryBook, onConfirm: (deleteFile: Boolean) -> Unit
 }
 
 @Composable
-fun EditBookDialog(item: LibraryBook, onSave: (title: String, author: String) -> Unit, onDismiss: () -> Unit) {
+fun EditBookDialog(
+    item: LibraryBook,
+    onSave: (title: String, author: String, seriesIndex: Double?, coverHidden: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var title by rememberSaveable(item.id) { mutableStateOf(item.book.title) }
     var author by rememberSaveable(item.id) { mutableStateOf(item.book.author.orEmpty()) }
+    var index by rememberSaveable(item.id) { mutableStateOf(formatIndex(item.book.seriesIndex)) }
+    var coverHidden by rememberSaveable(item.id) { mutableStateOf(item.coverHidden) }
+    val indexValid = index.isBlank() || parseIndex(index) != null
     ConfirmDialog(
         title = "Kitap bilgisi",
         confirm = "Kaydet",
-        enabled = title.isNotBlank(),
-        onConfirm = { onSave(title.trim(), author.trim()) },
+        enabled = title.isNotBlank() && indexValid,
+        onConfirm = { onSave(title.trim(), author.trim(), parseIndex(index), coverHidden) },
         onDismiss = onDismiss,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, maxLines = 3)
             OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true)
+            OutlinedTextField(
+                index, { index = it },
+                label = { Text("Raftaki sırası") },
+                singleLine = true,
+                isError = !indexValid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+            CheckRow("Kapağı gizle", coverHidden) { coverHidden = it }
             Text(
                 "Yalnızca kütüphanedeki görünüm değişir, dosyaya dokunulmaz.",
                 style = MaterialTheme.typography.bodySmall,
@@ -271,10 +308,16 @@ fun EditBookDialog(item: LibraryBook, onSave: (title: String, author: String) ->
             TextButton(onClick = {
                 title = item.originalTitle
                 author = item.originalAuthor.orEmpty()
+                index = formatIndex(item.originalSeriesIndex)
             }) { Text("Dosyadaki bilgiye dön") }
         }
     }
 }
+
+private fun parseIndex(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
+
+/** 1.0 -> "1", 2.5 -> "2,5" */
+private fun formatIndex(index: Double?): String = index?.toString().orEmpty().removeSuffix(".0").replace('.', ',')
 
 @Composable
 fun ShelvesDialog(
@@ -323,15 +366,21 @@ fun ShelvesDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
     )
     confirm?.let { shelf ->
-        ConfirmDialog(
-            title = "Raf silinsin mi?",
-            confirm = "Sil",
+        DeleteShelfDialog(
+            shelf = shelf,
             onConfirm = {
                 onDeleteShelf(shelf)
                 confirm = null
             },
             onDismiss = { confirm = null },
-        ) { Text("\u201c${shelf.name}\u201d rafı silinir. İçindeki kitaplar kütüphanede kalır.") }
+        )
+    }
+}
+
+@Composable
+fun DeleteShelfDialog(shelf: ShelfEntity, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(title = "Raf silinsin mi?", confirm = "Sil", onConfirm = onConfirm, onDismiss = onDismiss) {
+        Text("\u201c${shelf.name}\u201d rafı silinir. İçindeki kitaplar kütüphanede kalır.")
     }
 }
 
