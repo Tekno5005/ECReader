@@ -68,6 +68,7 @@ def size(w,h,d):
     else: sh('wm size reset'); sh('wm density reset'); W,H=1080,2340
     time.sleep(4)
 
+sh('settings put global hidden_api_policy 1')
 sh('settings put secure immersive_mode_confirmations confirmed')
 api=sh('getprop ro.build.version.sdk').strip(); print('API',api,sh('wm size').strip(),sh('wm density').strip())
 subprocess.run(['python3',os.path.dirname(os.path.abspath(__file__))+'/kitap.py','/tmp/ornek'],check=True)
