@@ -4,15 +4,15 @@ on:
     branches: [seri-klasorleri-deneme]
 permissions:
   contents: read
-concurrency: {group: emulator-seri, cancel-in-progress: true}
+concurrency: {group: emulator-seri-${{ github.run_id }}, cancel-in-progress: true}
 jobs:
   dene:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, kod: eski, betik: yedek.py}
-          - {api: 35, kod: yeni, betik: yedek.py}
+          - {api: 35, betik: raf.py}
+          - {api: 26, betik: raf.py}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.kod }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -21,10 +21,10 @@ jobs:
         with: {fetch-depth: 0}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with: {distribution: temurin, java-version: 17, cache: gradle}
-      - if: matrix.kod == 'eski'
-        run: git checkout 1780e0d -- app
-      - run: python3 deneme/isaretle.py
-      - run: ./gradlew --no-daemon -q :app:assembleDebug
+      - run: |
+          ./gradlew --no-daemon -q :app:assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk /tmp/yeni.apk
+          echo "SEMA $(gzip -9c app/schemas/*/7.json | base64 -w0)"
+          git clean -fdq app; git rm -rqf app; git checkout -q 1780e0d -- app; ./gradlew --no-daemon -q :app:assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk /tmp/eski.apk
       - name: emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -37,5 +37,5 @@ jobs:
           nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072 > /tmp/emu.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu.log; exit 1; }
           sleep 15; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          which convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick); python3 -c 'import PIL' || sudo apt-get install -y -qq python3-pil
           python3 deneme/${{ matrix.betik }}
