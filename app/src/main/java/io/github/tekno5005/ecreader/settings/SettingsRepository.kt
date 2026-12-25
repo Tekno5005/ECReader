@@ -68,6 +68,9 @@ class SettingsRepository(private val context: Context) {
     val volumeKeys: Flow<Boolean> = pref(KEY_VOLUME_KEYS, true)
     val autoOpenLast: Flow<Boolean> = pref(KEY_AUTO_OPEN, false)
     val orientation: Flow<ScreenOrientation> = enumPref(KEY_ORIENTATION, ScreenOrientation.SYSTEM)
+
+    /** Okurken ekran kendiliğinden kapanmaz. */
+    val keepScreenOn: Flow<Boolean> = pref(KEY_KEEP_SCREEN_ON, false)
     val speechSpeed: Flow<Double> = pref(KEY_SPEECH_SPEED, 1.0)
 
     /** Kitap indirme ve otomatik yeni bölüm denetimi mobil ağda çalışmaz. */
@@ -101,6 +104,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setVolumeKeys(on: Boolean) = put(KEY_VOLUME_KEYS, on)
     suspend fun setAutoOpenLast(on: Boolean) = put(KEY_AUTO_OPEN, on)
     suspend fun setOrientation(orientation: ScreenOrientation) = put(KEY_ORIENTATION, orientation.name)
+    suspend fun setKeepScreenOn(on: Boolean) = put(KEY_KEEP_SCREEN_ON, on)
     suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
     suspend fun setDownloadWifiOnly(on: Boolean) = put(KEY_WIFI_ONLY, on)
     suspend fun setLastSyncAt(at: Long) = put(KEY_LAST_SYNC, at)
@@ -178,5 +182,6 @@ class SettingsRepository(private val context: Context) {
         private val KEY_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         private val KEY_AUTO_OPEN = booleanPreferencesKey("auto_open_last")
         private val KEY_ORIENTATION = stringPreferencesKey("screen_orientation")
+        private val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
     }
 }

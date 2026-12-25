@@ -141,7 +141,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                     }
                 }
             }
-            LinkSetting("Okuma ekranı", hint = "Ekran yönü") { screen = true }
+            LinkSetting("Okuma ekranı", hint = "Ekran yönü, ekranın açık kalması") { screen = true }
 
             if (kind != ReaderKind.PDF) {
                 FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }
@@ -331,7 +331,7 @@ internal fun <T> OptionSetting(
 }
 
 @Composable
-private fun SwitchSetting(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+internal fun SwitchSetting(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     Setting(label, hint) {
         Stepper(
             label,

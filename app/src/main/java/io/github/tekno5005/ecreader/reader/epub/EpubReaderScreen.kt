@@ -60,6 +60,7 @@ import io.github.tekno5005.ecreader.reader.ReaderPanels
 import io.github.tekno5005.ecreader.reader.SelectionBar
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
+import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.settings.BuiltInFont
 import io.github.tekno5005.ecreader.settings.PageTurn
@@ -107,7 +108,7 @@ import kotlin.math.abs
 @Composable
 fun EpubReaderScreen(vm: EpubReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
+    Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
         when (val s = state) {
             EpubUiState.Loading -> OnPage { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
             is EpubUiState.Error -> ReaderMessage(s.message, onBack)

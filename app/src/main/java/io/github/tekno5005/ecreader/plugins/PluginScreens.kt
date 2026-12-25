@@ -117,6 +117,7 @@ import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.WordSheet
+import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.family
 import io.github.tekno5005.ecreader.reader.savedWordLine
 import io.github.tekno5005.ecreader.settings.ReadingStyle
@@ -810,6 +811,7 @@ private fun PluginChapterScreen(
     }
 
     Scaffold(
+        modifier = Modifier.keepScreenOnWhileReading(settings),
         topBar = {
             TopAppBar(
                 title = { Text(content?.title ?: novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },

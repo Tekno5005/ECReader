@@ -43,6 +43,7 @@ private const val LARGE_SCREEN_DP = 600
 fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismiss: () -> Unit, onBack: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val orientation by settings.orientation.collectAsStateWithLifecycle(initialValue = ScreenOrientation.SYSTEM)
+    val keepScreenOn by settings.keepScreenOn.collectAsStateWithLifecycle(initialValue = false)
     val largeScreen = LocalConfiguration.current.smallestScreenWidthDp >= LARGE_SCREEN_DP
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -63,6 +64,11 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
                     if (largeScreen) " Bu büyüklükte ekranda Android “Dikey” ve “Yatay”ı uygulamayabilir; “Şimdiki yönde kal” çalışır." else "",
                 first = true,
             ) { scope.launch { settings.setOrientation(it) } }
+            SwitchSetting(
+                "Okurken ekran açık kalsın",
+                keepScreenOn,
+                hint = "Açıkken telefon, kitap ekrandayken ekranı kendiliğinden kapatıp kilitlemez. Güç tuşu yine kapatır.",
+            ) { scope.launch { settings.setKeepScreenOn(it) } }
         }
     }
 }
