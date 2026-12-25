@@ -151,6 +151,7 @@ class UserFonts(private val context: Context) {
         try {
             suspendCancellableCoroutine { result ->
                 view.settings.javaScriptEnabled = true
+                view.settings.blockNetworkLoads = true
                 view.addJavascriptInterface(CheckResult(result), "Result")
                 view.webViewClient = CheckClient(file, result)
                 view.loadDataWithBaseURL(ORIGIN, CHECK_PAGE, "text/html", "utf-8", null)

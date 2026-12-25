@@ -82,6 +82,8 @@ dependencies {
     implementation(libs.readium.navigator)
     // Readium navigator AppCompat tabanlı view'lar kullanıyor; pencere teması da AppCompat.
     implementation(libs.androidx.appcompat)
+    // Readium'un zaten getirdiği sürüm; kitapların internete çıkması bununla kapatılır (reader/epub/BookNetwork.kt).
+    implementation(libs.androidx.webkit)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

@@ -69,8 +69,10 @@ isteğe bağlı ayrı APK'lardır.
 - **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).
-- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar ve son açılanlar, seçilen bir klasör
-  üzerinden eşitlenir (Syncthing, Nextcloud vb. ile; sunucu veya hesap gerekmez).
+- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar ve son açılanlar; sunucu veya hesap gerekmez.
+  - *Aynı Wi-Fi'da, doğrudan:* cihazlar iki ekrandaki altı haneli kod karşılaştırılarak bir kez eşleştirilir. Sonra ECReader
+    ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez.
+  - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür.
@@ -95,7 +97,7 @@ Tek modül, paketlere bölünmüş:
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `stats` | Okuma süresi sayacı ve istatistik ekranı |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
-| `sync` | Klasör tabanlı eşitleme |
+| `sync` | Klasörle ve aynı Wi-Fi'da doğrudan eşitleme, cihaz eşleştirme |
 | `licenses` | Bileşenler ve lisans metinleri ekranı |
 | `settings` | DataStore tercihleri |
 
@@ -106,7 +108,9 @@ Tek modül, paketlere bölünmüş:
 - `lncrawl-plugin`: lncrawl sunucusu eklentisi (ayrı APK)
 - `manga-plugin`: Mihon site eklentileriyle manga eklentisi (ayrı APK; bkz. [manga-plugin/README.md](manga-plugin/README.md))
 
-İnternet izni yalnızca `lncrawl-plugin` ve `manga-plugin` modüllerindedir.
+İnternete yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki cihazlarla eşitleme
+içindir (Android yerel ağı da bu izne bağlar): uygulama yerel ağın dışına bağlanmaz. Kitapların içindeki uzak adresler açılmaz
+ve betikler çalıştırılmaz.
 
 ## Derleme
 Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).

@@ -24,7 +24,6 @@ import org.readium.r2.shared.util.format.Format
 import org.readium.r2.shared.util.format.FormatSpecification
 import org.readium.r2.shared.util.format.Specification
 import org.readium.r2.shared.util.getOrElse
-import org.readium.r2.shared.util.http.DefaultHttpClient
 import org.readium.r2.shared.util.mediatype.MediaType
 import org.readium.r2.shared.util.resource.Resource
 import org.readium.r2.shared.util.toAbsoluteUrl
@@ -44,14 +43,13 @@ class OpenedEpub(val publication: Publication, val toc: List<Link>)
  */
 class ReadiumServices(context: Context, private val userFonts: UserFonts) {
     private val appContext = context.applicationContext
-    private val httpClient = DefaultHttpClient()
-    private val assetRetriever = AssetRetriever(appContext.contentResolver, httpClient)
+    private val assetRetriever = AssetRetriever(appContext.contentResolver, NoHttp)
     private val zipOpener = ZipArchiveOpener()
     private val positionsCache = PositionsCache(File(appContext.cacheDir, "positions"))
     private val opener = PublicationOpener(
         publicationParser = DefaultPublicationParser(
             appContext,
-            httpClient = httpClient,
+            httpClient = NoHttp,
             assetRetriever = assetRetriever,
             pdfFactory = null,
         ),

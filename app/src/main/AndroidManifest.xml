@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Sesli okuma: ekran kapalıyken sürmesi ve bildirimden yönetilmesi için. İnternet izni yoktur. -->
+    <!-- Sesli okuma: ekran kapalıyken sürmesi ve bildirimden yönetilmesi için. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Aynı Wi-Fi'daki cihazlarla doğrudan eşitleme. Android yerel ağı da internet iznine bağlar; uygulama yerel ağın
+         dışına bağlanmaz (bkz. sync/LocalNetwork.kt, reader/epub/BookNetwork.kt). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <!-- Android 11+ paket görünürlüğü: ECReader eklentileri ve metin okuma motorları. -->
     <queries>

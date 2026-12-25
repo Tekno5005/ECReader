@@ -94,6 +94,7 @@ class ContinuousReader(
             javaScriptEnabled = true
             allowFileAccess = false
             allowContentAccess = false
+            blockNetworkLoads = true
             setSupportZoom(false)
             textZoom = 100
         }

@@ -19,7 +19,9 @@ Yöntemler, manifest ve sınırlar [plugin-api/README.md](../plugin-api/README.m
 4. Derleyip kurun: `.\gradlew.bat :yeni-plugin:assembleDebug`. ECReader'da **⋮ → Eklentiler** ekranından etkinleştirin.
 
 Unutulmaması gerekenler:
-- İnternet izni yalnızca eklentide olur, `app` modülüne eklenmez.
+- İnternete yalnızca eklenti çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki cihazlarla eşitleme içindir;
+  ağ kodu yalnızca `sync` paketindedir ve `LocalNetwork` dışındaki adreslerle konuşmaz. `app`'e eklenen her WebView'da
+  `blockNetworkLoads` açılır (bkz. `reader/epub/BookNetwork.kt`).
 - `PluginContract.API_VERSION` artırılırsa eski eklentiler çalışmaz; sözleşmeye yeni alanı isteğe bağlı ekleyin.
 - Şifre, anahtar veya sunucu adresi koda yazılmaz (depo herkese açık); kullanıcı eklentinin ayar ekranına girer.
 - Kütüphanede kendi düğmesi olsun isteniyorsa `PluginRepository` içindeki `LNCRAWL` ve `MANGA` örneğine bakın.

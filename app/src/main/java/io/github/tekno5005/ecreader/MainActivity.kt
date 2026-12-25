@@ -22,6 +22,7 @@ import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
 import io.github.tekno5005.ecreader.offline.NewChapterNotice
 import io.github.tekno5005.ecreader.reader.SelectionMenu
 import io.github.tekno5005.ecreader.reader.VolumeKeys
+import io.github.tekno5005.ecreader.reader.epub.OfflinePages
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
@@ -71,20 +72,26 @@ class MainActivity : FragmentActivity() {
         // varsayılan fabrikayla geri yüklemeye çalışır ve uygulama çöker. Bu durumda
         // uygulama kütüphaneden açılır; okuma konumu zaten veritabanında.
         super.onCreate(null)
+        supportFragmentManager.registerFragmentLifecycleCallbacks(OfflinePages, true)
         // Yeniden oluşturulan Activity aynı intent'i taşır; dokunuş yalnızca ilk açılışta geçerlidir.
         if (savedInstanceState == null) handle(intent)
         val container = AppContainer.of(this)
 
         // Eşitleme: öne gelince diğer cihazların değişikliklerini al, arka plana geçince
-        // (okuyucular konumu kaydettikten sonra) kendi durumunu yaz. Klasör seçilmediyse işlem yok.
+        // (okuyucular konumu kaydettikten sonra) kendi durumunu yaz. Klasör seçilmediyse ve cihaz
+        // eşleştirilmediyse işlem yok.
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_START -> {
                         container.sync.syncInBackground()
+                        container.directSync.onForeground()
                         container.offline.onForeground()
                     }
-                    Lifecycle.Event.ON_STOP -> container.sync.syncInBackground(delayMs = 1500)
+                    Lifecycle.Event.ON_STOP -> {
+                        container.sync.syncInBackground(delayMs = 1500)
+                        container.directSync.onBackground()
+                    }
                     else -> Unit
                 }
             },
