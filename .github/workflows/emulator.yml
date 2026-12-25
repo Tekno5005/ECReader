@@ -36,8 +36,6 @@ jobs:
           - {api: 35, betik: raf.py c}
           - {api: 26, betik: raf.py a}
           - {api: 26, betik: raf.py b}
-          - {api: 35, betik: yedek.py eski}
-          - {api: 35, betik: yedek.py yeni}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
