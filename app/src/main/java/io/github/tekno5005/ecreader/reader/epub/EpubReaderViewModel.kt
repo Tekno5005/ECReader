@@ -14,6 +14,7 @@ import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.convert.ConvertException
 import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.reader.PositionSaver
@@ -39,6 +40,8 @@ sealed interface EpubUiState {
         val toc: List<Link>,
         val initialLocator: Locator?,
         val pages: EpubPages,
+        /** Excel tablosu: yana kayabilmesi için hep devamlı modda açılır. */
+        val sheet: Boolean,
     ) : EpubUiState
 }
 
@@ -127,7 +130,10 @@ class EpubReaderViewModel(
 
         val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
         this.pages = pages
-        _state.value = EpubUiState.Ready(title, opened.publication, opened.toc, saved?.locator?.let(::parseLocator), pages)
+        _state.value = EpubUiState.Ready(
+            title, opened.publication, opened.toc, saved?.locator?.let(::parseLocator), pages,
+            sheet = current.format == BookFormat.XLSX,
+        )
     }
 
     private fun fail(message: String) {

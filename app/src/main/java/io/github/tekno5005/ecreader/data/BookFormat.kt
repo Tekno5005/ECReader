@@ -10,7 +10,10 @@ enum class BookFormat {
     EPUB,
     TXT,
     FB2,
-    CBZ;
+    CBZ,
+    DOCX,
+    XLSX,
+    PPTX;
 
     /** Paylaşırken bildirilen tür. */
     val mimeType: String
@@ -20,6 +23,9 @@ enum class BookFormat {
             TXT -> "text/plain"
             FB2 -> "application/x-fictionbook+xml"
             CBZ -> "application/vnd.comicbook+zip"
+            DOCX -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            XLSX -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         }
 
     companion object {
@@ -27,11 +33,16 @@ enum class BookFormat {
         fun detect(fileName: String, mimeType: String?): BookFormat? {
             val name = fileName.lowercase()
             return when {
+                // Word, Excel ve PowerPoint'in açık belgenin yanına koyduğu kilit dosyası.
+                name.startsWith("~$") -> null
                 name.endsWith(".pdf") -> PDF
                 name.endsWith(".epub") -> EPUB
                 name.endsWith(".txt") -> TXT
                 name.endsWith(".fb2") || name.endsWith(".fb2.zip") -> FB2
                 name.endsWith(".cbz") -> CBZ
+                name.endsWith(".docx") -> DOCX
+                name.endsWith(".xlsx") -> XLSX
+                name.endsWith(".pptx") -> PPTX
                 mimeType == "application/pdf" -> PDF
                 mimeType == "application/epub+zip" -> EPUB
                 else -> null

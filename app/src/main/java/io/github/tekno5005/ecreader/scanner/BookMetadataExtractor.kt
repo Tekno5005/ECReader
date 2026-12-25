@@ -44,7 +44,7 @@ class BookMetadataExtractor(
                 document.close()
             }
         }
-        BookFormat.TXT -> null
+        BookFormat.TXT, BookFormat.DOCX, BookFormat.XLSX, BookFormat.PPTX -> null
     }
 
     private suspend fun epub(book: BookEntity): Result? {

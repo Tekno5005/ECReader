@@ -20,6 +20,8 @@ class DraftBook(
     val images: List<DraftImage> = emptyList(),
     /** İçindekiler, kitabın ilk sayfası olarak da görünür. */
     val contentsPage: Boolean = false,
+    /** Bütün kitapların stiline eklenir. */
+    val css: String = "",
 )
 
 /** [title] null ise bölüm içindekilerde görünmez (ör. ilk sayfa ya da uzun bölümün devamı). */
@@ -29,9 +31,16 @@ class DraftChapter(
     val body: StringBuilder = StringBuilder(),
     /** Bölümün dosya numarası; null ise sırası. */
     val file: Int? = null,
-)
+) {
+    /** Bölümün içinde, içindekilerde de görünen alt başlıklar. */
+    val headings = mutableListOf<DraftHeading>()
+}
 
-class DraftImage(val name: String, val mediaType: String, val bytes: ByteArray, val cover: Boolean = false)
+/** @property id başlığın bölüm dosyasındaki kimliği */
+class DraftHeading(val title: String, val depth: Int, val id: String)
+
+/** @property bytes yazılırken okunur; resmi bol belgede hepsi aynı anda belleğe alınmaz */
+class DraftImage(val name: String, val mediaType: String, val cover: Boolean = false, val bytes: () -> ByteArray)
 
 /** Dosyanın içeriği beklenen biçimde değil. */
 class ConvertException(message: String) : Exception(message)
@@ -82,7 +91,7 @@ internal object EpubWriter {
             zip.text("META-INF/container.xml", CONTAINER)
             zip.text("OEBPS/content.opf", opf(book))
             zip.text(CONTENTS, nav(book))
-            zip.text("OEBPS/style.css", CSS)
+            zip.text("OEBPS/style.css", CSS + book.css)
             val lang = book.language?.let { " lang=\"${escapeXml(it)}\" xml:lang=\"${escapeXml(it)}\"" }.orEmpty()
             book.chapters.forEachIndexed { i, chapter ->
                 zip.text(
@@ -95,7 +104,7 @@ internal object EpubWriter {
             }
             for (image in book.images) {
                 zip.putNextEntry(ZipEntry("OEBPS/${image.name}"))
-                zip.write(image.bytes)
+                zip.write(image.bytes())
                 zip.closeEntry()
             }
         }
@@ -139,10 +148,9 @@ internal object EpubWriter {
         append("<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head>")
         append("<body><nav epub:type=\"toc\"><h2>İçindekiler</h2>")
         var open = 0 // açık <ol> sayısı; her birinin son <li>'si de açıktır
-        book.chapters.forEachIndexed { i, chapter ->
-            val title = chapter.title?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+        fun entry(title: String, depth: Int, href: String) {
             // Düzey atlanamaz: üst başlığı olmayan alt bölüm bir düzey yukarı alınır.
-            val level = (chapter.depth + 1).coerceIn(1, open + 1)
+            val level = (depth + 1).coerceIn(1, open + 1)
             if (level > open) {
                 append("<ol>")
                 open++
@@ -153,7 +161,11 @@ internal object EpubWriter {
                     open--
                 }
             }
-            append("<li><a href=\"${name(book, i)}\">${escapeXml(title)}</a>")
+            append("<li><a href=\"$href\">${escapeXml(title)}</a>")
+        }
+        book.chapters.forEachIndexed { i, chapter ->
+            chapter.title?.takeIf { it.isNotBlank() }?.let { entry(it, chapter.depth, name(book, i)) }
+            chapter.headings.forEach { entry(it.title, it.depth, "${name(book, i)}#${it.id}") }
         }
         repeat(open) { append("</li></ol>") }
         append("</nav></body></html>")

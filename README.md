@@ -2,11 +2,15 @@
 
 # ECReader
 
-Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2 ve CBZ destekler.
+Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2, CBZ, Word (docx), Excel (xlsx) ve PowerPoint
+(pptx) açar.
 
 - **PDF:** Android'in yerleşik `PdfRenderer`'ı (ek kütüphane yok)
 - **EPUB:** [Readium Kotlin Toolkit](https://github.com/readium/kotlin-toolkit)
 - **TXT ve FB2:** açılırken önbellekte EPUB'a çevrilir; okuma ayarları, notlar ve yer imleri EPUB ile aynıdır
+- **Word, Excel ve PowerPoint (.docx, .xlsx, .pptx):** aynı yolla EPUB'a çevrilir, ek kütüphane yok. Metin, başlıklar,
+  listeler, tablolar, dipnotlar, formüller ve resimler okunur; sayfa/slayt düzeni, renkler ve grafikler taşınmaz. Excel'in
+  geniş tabloları yana kayar. Parola korumalı belgeler ve eski biçimler (.doc, .xls, .ppt) açılmaz
 - **CBZ (çizgi roman):** zip içindeki resimler, PDF okuyucusunun görünümüyle
 - **Arayüz:** Kotlin + Jetpack Compose (Material 3)
 
@@ -72,7 +76,7 @@ Tek modül, paketlere bölünmüş:
 |---|---|
 | `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`), `LibraryRepository` |
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
-| `convert` | TXT ve FB2 -> EPUB çevirici |
+| `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
 | `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
 | `library` | Kütüphane ekranı ve ViewModel'i |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |

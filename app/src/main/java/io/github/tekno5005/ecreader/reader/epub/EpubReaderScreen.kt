@@ -155,7 +155,9 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     val pageTheme = LocalPageTheme.current
     // Ayarlar okunmadan kitap açılmaz; yoksa varsayılanlarla açılıp hemen yeniden sayfalanır.
     val style = settings.readingStyle.collectAsStateWithLifecycle(initialValue = null).value ?: return
-    val pageTurn = settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val chosenTurn = settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    // Sayfalı görünümde yana kaydırmak sayfa çevirir; geniş tablonun kalanı görülemezdi.
+    val pageTurn = if (ready.sheet) PageTurn.CONTINUOUS else chosenTurn
     val twoPages = settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
@@ -376,7 +378,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         )
     }
     ReaderPanels(
-        panels, container, ReaderKind.EPUB, bookId, ready.title, marks,
+        panels, container, if (ready.sheet) ReaderKind.SHEET else ReaderKind.EPUB, bookId, ready.title, marks,
         onOpenMark = { mark -> parseLocator(mark.locator)?.let(::goTo) },
         pageCount = ready.pages.count,
     )
