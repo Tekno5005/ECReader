@@ -99,6 +99,10 @@ fun ContentResolver.fileName(file: Uri): String = ask {
         ?.use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() else "" }
 }
 
+/** Dosya adında kullanılamayan karakterler çıkarılmış ad (uzantısız). */
+fun safeFileName(title: String, maxLength: Int): String =
+    title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').take(maxLength).ifBlank { "Kitap" }
+
 private inline fun <T : Any> ask(request: () -> T?): T {
     val answer = try {
         request()

@@ -97,6 +97,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
+import io.github.tekno5005.ecreader.data.isOpenedFiles
 import io.github.tekno5005.ecreader.data.treeRoot
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.settings.AccentColor
@@ -587,8 +588,11 @@ private fun FoldersDialog(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            IconButton(onClick = { confirm = folder }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Kaldır")
+                            // Uygulamanın kendi klasörü kalır; içindeki kitaplar tek tek silinebilir.
+                            if (!folder.isOpenedFiles) {
+                                IconButton(onClick = { confirm = folder }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Kaldır")
+                                }
                             }
                         }
                         HorizontalDivider()
