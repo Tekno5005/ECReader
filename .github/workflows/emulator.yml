@@ -1,0 +1,35 @@
+name: Emulator denemesi (gecici)
+on:
+  push:
+    branches: [birlikte-ac]
+permissions:
+  contents: read
+jobs:
+  dene:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 26, img: "system-images;android-26;google_apis;x86_64"}
+          - {api: 35, img: "system-images;android-35;google_apis;x86_64"}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: {distribution: temurin, java-version: 17, cache: gradle}
+      - run: ./gradlew --no-daemon -q :app:assembleDebug :gonderen:assembleDebug
+      - name: emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          (yes || true) | $S/sdkmanager --licenses >/dev/null || true
+          $S/sdkmanager --install "${{ matrix.img }}" emulator platform-tools >/dev/null
+          export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+          echo no | $S/avdmanager create avd -n t -k "${{ matrix.img }}" -d pixel_5
+          nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072 > /tmp/emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu.log; exit 1; }
+          sleep 15; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+          adb install -r app/build/outputs/apk/debug/app-debug.apk; adb install -r gonderen/build/outputs/apk/debug/gonderen-debug.apk
+          which convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
+          python3 gonderen/surucu.py
