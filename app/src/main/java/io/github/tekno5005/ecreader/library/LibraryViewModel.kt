@@ -127,7 +127,7 @@ class LibraryViewModel(
             val home = q.isBlank() && active == LibraryFilter.All
             val entries = when {
                 home -> sorted(withShelves(visible, shelves), sort)
-                active is LibraryFilter.Shelf -> inFilter.filter { it.matches(q) }.sortedWith(SeriesOrder).map(LibraryEntry::Book)
+                active is LibraryFilter.Shelf -> inFilter.filter { it.matches(q) }.inShelfOrder().map(LibraryEntry::Book)
                 else -> sorted(inFilter.filter { it.matches(q) }.map(LibraryEntry::Book), sort)
             }
             val continueReading = if (home && showContinueReading) {
@@ -156,7 +156,7 @@ class LibraryViewModel(
 
     /** Rafta olmayan kitaplar ve boş olmayan raflar. */
     private fun withShelves(books: List<LibraryBook>, shelves: List<ShelfEntity>): List<LibraryEntry> {
-        val rows = shelves.map { shelf -> LibraryEntry.Shelf(shelf, books.filter { shelf.id in it.shelfIds }.sortedWith(SeriesOrder)) }
+        val rows = shelves.map { shelf -> LibraryEntry.Shelf(shelf, books.filter { shelf.id in it.shelfIds }.inShelfOrder()) }
         return rows.filter { it.books.isNotEmpty() } + books.filter { it.shelfIds.isEmpty() }.map(LibraryEntry::Book)
     }
 

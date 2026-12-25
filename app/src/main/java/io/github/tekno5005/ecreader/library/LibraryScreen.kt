@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -115,6 +116,7 @@ import io.github.tekno5005.ecreader.ui.components.AppMenuItem
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -187,6 +189,10 @@ fun LibraryScreen(
     BackHandler(enabled = searching) { setSearching(false) }
     // Raftan dönünce liste kaldığı yerdedir. Izgara ve liste ayrı kayar: görünüm değişince baştan başlar.
     val gridState = key(state.viewMode) { rememberLazyGridState() }
+    // Satır listenin en üstüne eklenir; başa dönülmezse ekranın üstünde kalır ve görünmez.
+    LaunchedEffect(gridState) {
+        snapshotFlow { state.showContinueReading }.drop(1).collect { gridState.scrollToItem(0) }
+    }
 
     val actions = remember(vm, context) {
         BookActions(

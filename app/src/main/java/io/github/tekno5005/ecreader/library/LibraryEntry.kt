@@ -36,9 +36,15 @@ private val Turkish = Locale.forLanguageTag("tr")
 /** "Dune 2", "Dune 10"dan önce gelir. */
 private val numericCollator = (Collator.getInstance(Turkish) as RuleBasedCollator).apply { numericCollation = true }
 
-/** Raftaki sıra: önce sırası bilinenler, sonra başlığa göre. */
-internal val SeriesOrder: Comparator<LibraryBook> =
-    compareBy<LibraryBook, Double?>(nullsLast()) { it.book.seriesIndex }.thenBy(numericCollator) { it.book.title }
+/**
+ * Raftaki sıra: önce sırası bilinenler, sonra başlığa göre. Rafta birden çok seri varsa dosyalardaki sıralar birbirine
+ * karışacağından yalnızca elle verilen sıra geçerlidir.
+ */
+internal fun List<LibraryBook>.inShelfOrder(): List<LibraryBook> {
+    val oneSeries = mapNotNull { it.book.series }.distinct().size <= 1
+    fun index(item: LibraryBook) = item.book.seriesIndex.takeIf { oneSeries || it != item.originalSeriesIndex }
+    return sortedWith(compareBy<LibraryBook, Double?>(nullsLast(), ::index).thenBy(numericCollator) { it.book.title })
+}
 
 /** Başlık, dosya adı veya yazar [query] içeriyor mu; büyük küçük harf ayrılmaz. */
 internal fun LibraryBook.matches(query: String): Boolean {
