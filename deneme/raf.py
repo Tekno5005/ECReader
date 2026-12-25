@@ -163,6 +163,7 @@ if KISIM=='b':
 
     print('\n# 8. yeni kitap, raf silme')
     stop(); put('/tmp/ornek/sonra/holmes-6.epub'); start(8); ok('yeni kitap serisine girdi',wait(lambda: 'holmes-6.epub' in shelf('Sherlock Holmes'),40),shelves())
+    find('Sherlock Holmes'); tap('Sherlock Holmes',exact=True); w=['Kızıl Dosya','Dörtlerin İmzası','Korku Vadisi','Holmes Anıları','Son Selam']; t=texts(); ok('yeni kitap seri sirasinda (ad buyuk kucuk harf farkli)',[x for x in t if x in w]==w,t); sh('input keyevent 4'); time.sleep(2)
     for r in ('Oz','Eskiler'):
         find(r)
         tap(r,exact=True); tap('Rafı sil'); shot('13-raf-sil') if r=='Oz' else None; tap('Sil',exact=True); time.sleep(2); ok(r+' silindi, kutuphaneye donuldu',r not in shelves() and has('Kütüphane'),texts())

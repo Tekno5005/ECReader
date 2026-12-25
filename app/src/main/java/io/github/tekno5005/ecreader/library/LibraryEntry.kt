@@ -41,7 +41,7 @@ private val numericCollator = (Collator.getInstance(Turkish) as RuleBasedCollato
  * karışacağından yalnızca elle verilen sıra geçerlidir.
  */
 internal fun List<LibraryBook>.inShelfOrder(): List<LibraryBook> {
-    val oneSeries = mapNotNull { it.book.series }.distinct().size <= 1
+    val oneSeries = mapNotNull { it.book.series?.lowercase(Locale.ROOT) }.distinct().size <= 1
     fun index(item: LibraryBook) = item.book.seriesIndex.takeIf { oneSeries || it != item.originalSeriesIndex }
     return sortedWith(compareBy<LibraryBook, Double?>(nullsLast(), ::index).thenBy(numericCollator) { it.book.title })
 }
