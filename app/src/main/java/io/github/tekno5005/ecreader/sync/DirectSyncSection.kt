@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.cardBorder
 import java.text.DateFormat
 import java.util.Date
 
@@ -82,7 +83,7 @@ fun DirectSyncSection(direct: DirectSync, onPair: () -> Unit) {
 
 @Composable
 private fun DeviceCard(device: PairedDevice, visible: Boolean, status: DirectStatus?, onRemove: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(device.name, style = MaterialTheme.typography.titleSmall)

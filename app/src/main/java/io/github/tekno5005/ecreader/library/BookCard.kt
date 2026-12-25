@@ -70,6 +70,8 @@ import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.cardBorder
+import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import java.util.Locale
 
 /** Kart düğmelerinin yaptığı işler. */
@@ -90,6 +92,7 @@ class BookActions(
 fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modifier) {
     val book = item.book
     Card(
+        border = cardBorder(),
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -125,6 +128,7 @@ fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modif
 @Composable
 fun ShelfCard(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
     Card(
+        border = cardBorder(),
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -331,6 +335,7 @@ fun ShelvesDialog(
     var name by rememberSaveable { mutableStateOf("") }
     var confirm by remember { mutableStateOf<ShelfEntity?>(null) }
     AlertDialog(
+        modifier = Modifier.dialogBorder(),
         onDismissRequest = onDismiss,
         title = { Text("Raflar") },
         text = {

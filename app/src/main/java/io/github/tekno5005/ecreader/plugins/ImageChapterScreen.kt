@@ -45,6 +45,7 @@ import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import io.github.tekno5005.ecreader.ui.theme.OnPage
 
 /** Resimli bölüm: çizgi roman okuyucusunun dikey görünümü, sayfalar arasında boşluk olmadan. */
 @Composable
@@ -147,7 +148,7 @@ fun ImageChapterScreen(
 }
 
 @Composable
-private fun Message(content: @Composable () -> Unit) {
+private fun Message(content: @Composable () -> Unit) = OnPage {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
     }

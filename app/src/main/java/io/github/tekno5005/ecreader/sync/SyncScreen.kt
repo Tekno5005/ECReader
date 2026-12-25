@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.cardBorder
 import java.text.DateFormat
 import java.util.Date
 
@@ -49,7 +50,7 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
         if (uri != null) sync.setFolder(uri)
     }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Cihazlar arası eşitleme") },
@@ -80,7 +81,7 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Card {
+            Card(border = cardBorder()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Eşitleme klasörü", style = MaterialTheme.typography.titleSmall)
                     Text(folder?.let(::folderLabel) ?: "Seçilmedi (eşitleme kapalı)")

@@ -96,6 +96,7 @@ import io.github.tekno5005.ecreader.speech.stateFor
 import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import kotlin.math.abs
 import kotlin.math.min
@@ -117,7 +118,7 @@ fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContaine
     // kullanıcı Gece/Sepya seçtiyse filtrelenir.
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
         when (val s = state) {
-            PdfUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            PdfUiState.Loading -> OnPage { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
             is PdfUiState.Error -> ReaderMessage(s.message, onBack)
             is PdfUiState.Ready -> PdfPages(s, vm, bookId, container, onBack)
         }

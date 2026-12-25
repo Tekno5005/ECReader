@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -30,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,6 +70,7 @@ internal val COMPONENTS = listOf(
     Component("Lora", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Lora.txt"),
     Component("Atkinson Hyperlegible Next", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-AtkinsonHyperlegibleNext.txt"),
     Component("Comfortaa", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Comfortaa.txt"),
+    Component("Pixelify Sans", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-PixelifySans.txt"),
     Component("Source Serif 4", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-SourceSerif4.txt"),
     Component(
         "OpenDyslexic",
@@ -87,7 +88,7 @@ fun LicensesScreen(onBack: () -> Unit) {
     val component = COMPONENTS.find { it.name == opened }
     val list = rememberLazyListState()
     BackHandler(enabled = component != null) { opened = null }
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(
                 title = { Text(component?.name ?: "Lisanslar", maxLines = 1) },

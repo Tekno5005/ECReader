@@ -78,6 +78,11 @@ isteğe bağlı ayrı APK'lardır.
   kitaplar orijinal renkleriyle görünür.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
   Vurgu rengi varsayılan olarak gridir, kütüphane menüsünden veya okuma ayarlarından değiştirilir.
+- **Tema kurma:** menülerin, kütüphanenin ve pencerelerin görünümü tek bir JSON dosyasıyla değişir: renkler, yazı tipi,
+  köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **⋮ → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay
+  zekânıza verip istediğiniz görünümü anlatın, hazırladığı dosyayı aynı ekrandan seçin. Tema kod içermez; hatalı ya da
+  yazıları okunmayan dosya kurulmaz, neyin yanlış olduğu söylenir. Kitap sayfaları değişmez. Biçim:
+  [tema-tarifi.txt](app/src/main/assets/themes/tema-tarifi.txt).
 
 ## Mimari
 Tek modül, paketlere bölünmüş:
@@ -100,6 +105,7 @@ Tek modül, paketlere bölünmüş:
 | `sync` | Klasörle ve aynı Wi-Fi'da doğrudan eşitleme, cihaz eşleştirme |
 | `licenses` | Bileşenler ve lisans metinleri ekranı |
 | `settings` | DataStore tercihleri |
+| `themes` | Kurulan temalar: dosya biçimi, denetimi, saklanması ve "Tema kur" ekranı (çizimi `ui/theme`) |
 
 ## Modüller
 - `app`: ECReader
@@ -143,7 +149,7 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
   **Public Suffix List** (OkHttp içinde, `manga-plugin`): MPL-2.0; kaynağı <https://publicsuffix.org/list/>.
 - **FreeDict English-Turkish 0.3** (sözlük verisi): GPL-2.0-or-later. Kaynak: <https://freedict.org/>;
   dönüştürme betiği `tools/freedict-to-tsv.pl`.
-- **Literata, Lora, Atkinson Hyperlegible Next, Comfortaa, Source Serif 4** yazı tipleri: SIL Open Font License 1.1.
+- **Literata, Lora, Atkinson Hyperlegible Next, Comfortaa, Pixelify Sans, Source Serif 4** yazı tipleri: SIL Open Font License 1.1.
   Telif bildirimleri `app/src/main/assets/fonts/OFL-*.txt` dosyalarında.
 - **AccessibleDfA** (© Orange), **iA Writer Duospace** (IBM Plex üzerine) yazı tipleri: SIL Open Font License 1.1.
 - **OpenDyslexic** yazı tipi (Abelardo Gonzalez): CC BY 3.0; özgün Bitstream Vera yazı tipleri kendi lisansıyla.

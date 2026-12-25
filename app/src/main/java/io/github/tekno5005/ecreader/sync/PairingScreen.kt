@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,7 +47,7 @@ fun PairingScreen(pairing: Pairing, onBack: () -> Unit) {
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(pairing, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { pairing.open() } }
 
-    Scaffold(
+    AppScaffold(
         topBar = { TopAppBar(title = { Text("Cihaz eşleştir") }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(

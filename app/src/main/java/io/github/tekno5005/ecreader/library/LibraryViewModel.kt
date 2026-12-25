@@ -22,7 +22,9 @@ import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.SettingsRepository
-import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.themes.BuiltInLook
+import io.github.tekno5005.ecreader.themes.Look
+import io.github.tekno5005.ecreader.themes.ThemeLook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -330,8 +332,13 @@ class LibraryViewModel(
         viewModelScope.launch { settings.setShowContinueReading(next) }
     }
 
-    fun setTheme(mode: ThemeMode) {
-        viewModelScope.launch { settings.setThemeMode(mode) }
+    fun setLook(look: Look) {
+        viewModelScope.launch {
+            when (look) {
+                is BuiltInLook -> settings.setBuiltInLook(look.mode)
+                is ThemeLook -> settings.setInstalledTheme(look.id)
+            }
+        }
     }
 
     fun setAccent(accent: AccentColor) {

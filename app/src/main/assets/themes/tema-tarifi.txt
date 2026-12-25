@@ -1,0 +1,242 @@
+ECREADER TEMA TARİFİ (biçim 1)
+
+Bu dosya bir yapay zekâ içindir. Kullanıcı bunu size verip ECReader adlı Android e-kitap okuyucusunun nasıl görünmesini
+istediğini anlatacak. Göreviniz, anlattığı görünümü aşağıdaki biçimde bir JSON tema dosyasına çevirmek.
+
+
+== NASIL YANITLAYACAKSINIZ ==
+
+- Tek bir .json dosyası hazırlayıp indirilebilir dosya olarak verin. Dosya veremiyorsanız JSON'un tamamını tek bir kod
+  bloğunda yazın ve kullanıcıya bunu .json uzantılı bir dosyaya kaydetmesini söyleyin.
+- Dosyada yalnızca JSON olsun: açıklama, yorum satırı veya ``` işareti olmasın.
+- Kullanıcı daha görünümü anlatmadıysa nasıl bir görünüm istediğini sorun. Anlattıysa soru sormadan yapın; söylemediği
+  ayrıntıları siz seçin.
+- İstenen bir şey bu biçimle yapılamıyorsa en yakınını yapın ve neyin yapılamadığını kullanıcıya bir cümleyle söyleyin.
+- Dosyadan sonra nasıl kuracağını söyleyin: ECReader'da Kütüphane > ⋮ > Tema kur > Dosyadan tema kur ile bu dosya seçilir.
+- Kullanıcı ECReader'ın verdiği bir hata listesini yapıştırırsa her satırı düzeltip dosyanın tamamını yeniden verin.
+
+
+== TEMA NEYİ DEĞİŞTİRİR ==
+
+Değişir: kütüphane, menüler, kartlar, paneller, pencereler, düğmeler ve bunların arkasındaki resim (sahne).
+Değişmez: kitap sayfaları, kitap kapakları, simgelerin çizimi, düğmelerin yeri ve yazıların boyutu.
+Yapılamaz: dışarıdan resim, bağlantı, ses, kod, yeni yazı tipi, dokununca çalışan animasyon; düşen, yükselen, yanıp sönen
+ya da kareleri değişen resim (resimler yalnızca yana kayar ve sallanır); belli bir yerden çıkan parçacık. Örneğin akan
+harfler yerine ince uzun parçacıklar, bacadan çıkan duman yerine hafifçe sallanan bir duman resmi kullanın.
+
+Ekran dik bir telefondur, yaklaşık 410 x 900 dp; tablette ve katlanan telefonda daha geniştir. dp, Android'in uzunluk
+birimidir. Ekranda üstte başlık çubuğu, altında filtre düğmeleri, sonra kitap kartları vardır; kartlar sahnenin üstünü
+örter. Sahnenin en çok görünen yeri ekranın alt üçte biridir; kütüphane doluysa sahne kartların arasından görünür.
+Sağ altta yaklaşık 150 x 56 dp'lik "Klasör ekle" düğmesi durur; önemli bir resmi oraya koymayın.
+
+
+== DOSYANIN ALANLARI ==
+
+Aşağıda "isteğe bağlı" denmeyen her alan zorunludur. Burada adı geçmeyen alan yazmayın, dosya kurulmaz.
+Bütün renkler "#RRGGBB" biçimindedir; saydamlık yoktur. Sayılar ondalıklı olabilir. Dosya en çok 64 KB olabilir.
+
+ecreaderTheme   Her zaman 1 (sayı).
+name            Temanın adı, en çok 40 karakter.
+colors          Dokuz renk:
+    background    Ekranın zemini. Sahne varsa altında kalır; o zaman sky renklerinden biriyle aynı yapın.
+    surface       Üst çubuk, kart, menü, panel ve pencerelerin zemini.
+    text          Asıl yazı.
+    mutedText     İkincil yazı ve simgeler.
+    accent        Bölüm başlıkları, yazılı düğmeler, seçili menü satırı, ilerleme çizgisi.
+    onAccent      accent renkli düğmenin üstündeki yazı.
+    selected      Seçili filtrenin ve "Klasör ekle" düğmesinin zemini; üstüne text renginde yazı gelir.
+    border        Kart, menü ve pencere çerçevesi.
+    danger        Silme düğmesi ve hata yazısı; genelde kırmızı tonu.
+font            "sans" (düz), "serif" (tırnaklı), "mono" (daktilo), "rounded" (yuvarlak hatlı), "pixel" (piksel).
+                Yalnızca bu beşi vardır.
+corners         Kart, menü, pencere ve düğme köşeleri:
+    style         "round" (yuvarlak), "cut" (çapraz kesik) veya "pixel" (basamaklı).
+    size          0-24 dp. 0 = keskin köşe (style önemsizleşir, "round" yazın). "pixel" için 6, 9 veya 12 iyi durur.
+borderWidth     Çerçeve kalınlığı, 0-4 dp. 0 = kartlar çerçevesiz (menülerde ince bir çizgi kalır).
+scene           İsteğe bağlı: ekranların arkasındaki resim. Sade bir tema için hiç yazmayın.
+
+
+== SAHNE ==
+
+"scene": { "pixel": ..., "sky": [...], "layers": [...] }
+
+pixel     0 = pürüzsüz çizim: dalgalar eğri, geçişler yumuşak, parçacıklar yuvarlak olur. 2-12 = dalgalar bu büyüklükte (dp)
+          karelerden oluşur, piksel art görünümü verir; 3-5 iyi durur.
+sky       Yukarıdan aşağı gökyüzü/zemin renkleri, 1-6 renk. Tek renk düz zemin, birden çoğu renk geçişidir.
+layers    0-12 katman. Listede önce yazılan arkada, sonra yazılan önde durur. Üç tür katman vardır:
+
+1) Dalga: ekranın alt kenarına kadar dolu, üstü dalgalı şekil. Deniz, tepe, kum tepesi, çimen, bulut denizi olur.
+{ "type": "waves", "color": "#1D5E9E", "level": 0.2, "height": 16, "length": 140, "speed": 20 }
+    level     Yüzeyin ortalama yüksekliği, alttan, ekranın oranı olarak 0-1. 0.2 = alttaki beşte bir.
+    height    Çukurdan tepeye yükseklik, 0-60 dp. 0 = dümdüz yüzey. Tepelerin yeri seçilemez.
+    length    İki tepe arası, 40-1200 dp. Uzun ve durağan dalga tepe gibi görünür.
+    speed     Yana hareket, -80 ile 80 dp/saniye. Eksi = sola, 0 = durur.
+
+2) Parçacık: yıldız, kar, yağmur, kabarcık, ateş böceği, yaprak, kıvılcım gibi küçük noktalar.
+Yalnızca daire, kare ya da dik çizgi olurlar ve bütün ekrana rastgele dağılırlar.
+{ "type": "particles", "color": "#FFFFFF", "count": 40, "size": 3, "motion": "twinkle" }
+    count     1-80 tane; tablette de aynı sayıdır.
+    size      Eni, 1-8 dp. pixel 0 ise yuvarlak, değilse karedir. scene.pixel'e yuvarlanmaz.
+    motion    "twinkle" (yerinde yanıp söner), "fall" (düşer), "rise" (yükselir).
+    speed     İsteğe bağlı, 0-300 dp/saniye, yoksa 20. Kar 15-40, yağmur 200-300. "twinkle" kullanmaz.
+    sway      İsteğe bağlı, yana salınma, 0-40 dp, yoksa 0. Kar ve yaprak için 10-30.
+    stretch   İsteğe bağlı, boyunun enine oranı, 1-12, yoksa 1; 1'den büyükse dik çizgidir. Yağmur için size 1 veya 2,
+              stretch 8-12.
+
+3) Piksel resim: harflerle çizilen küçük resim. Ay, bulut, gemi, ağaç, ev, dağ, kedi, kalp, çiçek gibi her şey olur.
+pixel 0 olsa da karelerden oluşur; pürüzsüz bir görünüm istenirse scale 1 veya 2 ile ince çizin, tepeleri dalgayla yapın.
+{ "type": "sprite", "pixels": [".aa.", "abba", ".aa."], "colors": { "a": "#7A4A3A", "b": "#5A5F96" },
+  "scale": 4, "at": [[0.3, 0.8]] }
+    pixels    Satır satır resim; her karakter bir karedir. En çok 64 satır, satırda en çok 64 karakter. Nokta boş karedir.
+              Kısa satırların sağı boş sayılır; satırları 60 karakterin altında tutmak güvenlidir.
+    colors    Kullanılan her harfin rengi, 1-16 tane.
+    scale     Bir karenin kenarı, 1-16 dp. Piksel art'ta scene.pixel ile aynı ya da onun katı olsun.
+              Resmin genişliği = satırdaki karakter x scale; ekranın yaklaşık 410 dp geniş olduğunu unutmayın.
+    at        Resmin nerelere konacağı, 1-12 yer. Her yer [x, y]: resmin ALT kenarının ORTASI, ekranın oranı olarak
+              (x 0 sol, 1 sağ; y 0 üst, 1 alt). Yere oturan bir şey için y 1 ya da dalganın yüzeyi olsun
+              (level 0.2 olan dalga için y 0.8); dalgayı resimden sonra yazarsanız resmin altı dalgaya gömülür.
+              Yerler ekrana oranlı, resimler dp'dir: başka ekranda ayrı resimlerin arası açılır. Birbirine değmesi gereken
+              şeyleri (çatıdaki kedi, bacadaki duman) tek resimde çizin.
+    repeat    İsteğe bağlı, true ise resim ekran boyunca yan yana dizilir: çimen, çit, şehir silüeti, sıradağ.
+              Sol ve sağ kenarı birbirine uymalıdır. y önemlidir, x yalnızca başlangıcı kaydırır.
+    drift     İsteğe bağlı, yana sürüklenme, -80 ile 80 dp/saniye, yoksa 0. Eksi = sola. Bir kenardan çıkan öbür kenardan
+              girer. Bulut 3-10, gemi 8-15, roket ya da kuş 20-40. Resmi gittiği yöne bakar çizin.
+    bob       İsteğe bağlı, sallanma: yerinden yukarı ve aşağı en çok bu kadar gider, 0-24 dp, yoksa 0. Gemi 3-6.
+
+
+== OKUNABİLİRLİK (en sık hata burada olur) ==
+
+ECReader yazıların okunabildiğini denetler, yetersiz temayı kurmaz. Ölçü WCAG 2 kontrast oranıdır (1-21):
+- text, mutedText, accent ve danger; hem background hem surface ile en az 4.5.
+- onAccent ile accent en az 4.5.
+- text ile selected en az 4.5; mutedText ve accent ile selected en az 3.
+- Yazılar sahnenin üstüne gelebilir. Bu yüzden sahnedeki her renk (sky, dalgalar, piksel resimlerin bütün renkleri)
+  text ile en az 4.5, mutedText ve accent ile en az 3.
+- Parçacıklar istediğiniz kadar parlak olabilir ama az yer kaplamalıdır: bu sınırların dışında kalan renkteki bütün
+  parçacıklar için count x size x size x stretch toplamı en çok 4000.
+
+Hesap yapabiliyorsanız her çifti hesaplayın:
+  her kanal için c = değer / 255; c 0.04045'ten küçükse c / 12.92, değilse ((c + 0.055) / 1.055) üssü 2.4
+  parlaklık L = 0.2126 x kırmızı + 0.7152 x yeşil + 0.0722 x mavi
+  kontrast = (parlak olanın L'si + 0.05) / (koyu olanın L'si + 0.05)
+
+Hesap yapamıyorsanız güvenli yol (hesaplayan bunun dışına çıkabilir):
+- Koyu tema: text beyaza yakın, mutedText açık (en az #B8B8B8 kadar), accent ve danger açık ve canlı. background ve surface
+  #404040 grisinden, selected ve sahne renkleri #606060 grisinden parlak olmasın. Bütün yazılar renkli
+  istenirse (turuncu, yeşil) o rengin açık tonlarını seçin, zeminleri ve sahneyi #404040 grisinden koyu tutun.
+  Sarı, turkuaz ve açık yeşil göründüğünden çok daha parlaktır.
+- Açık tema: text siyaha yakın, mutedText koyu (en çok #505050 kadar), accent ve danger koyu ve doygun. background ve surface
+  #D8D8D8 grisinden, selected ve sahne renkleri #B0B0B0 grisinden koyu olmasın.
+- Orta parlaklıkta zemin kullanmayın.
+
+Parlak şeyleri bu sınırla çizmek: koyu temada ay, kar ve ışıklı pencere soluk bir tonda olur; koyu turuncu ya da mor,
+siyaha yakın bir zeminde yine ışıklı görünür. mutedText ve accent ne kadar açıksa sahne o kadar parlak olabilir. Açık temada
+kırmızı yerine somon, koyu yeşil yerine açık yeşil kullanın.
+
+
+== İYİ GÖRÜNMESİ İÇİN ==
+
+- Az ve uyumlu renk seçin: zemin ve sahne aynı renk ailesinden, accent onlardan ayrılan tek renk. Kullanıcı tek renkli bir
+  görünüm istiyorsa accent o rengin daha açık ya da daha canlı tonu olsun.
+- surface, background'dan ayırt edilsin; kartlar sahnenin üstünde bir levha gibi durur.
+- Resimleri tanınır çizin: önce dış hat, sonra bir iki gölge rengi. 12-32 kare geniş resimler iyi sonuç verir.
+- Üst üste iki üç dalgayı farklı length ve ters yönlü speed ile koyun; öndeki dalga daha koyu ya da daha açık olsun.
+- Hareketi sakin tutun: kullanıcı bu ekranda kitap seçiyor.
+- Tanınmış bir karakteri, logoyu ya da markayı çizmeyin; aynı havada özgün bir şey çizin.
+
+
+== TAM ÖRNEK: "piksel art gibi, arkada dalgalı deniz, gece" ==
+
+{
+  "ecreaderTheme": 1,
+  "name": "Piksel Deniz",
+  "colors": {
+    "background": "#0E1238",
+    "surface": "#1B2154",
+    "text": "#F4F6FF",
+    "mutedText": "#B9C3EE",
+    "accent": "#FFD166",
+    "onAccent": "#1A1A2E",
+    "selected": "#3A3F8F",
+    "border": "#6C7BD0",
+    "danger": "#FF9B9B"
+  },
+  "font": "pixel",
+  "corners": { "style": "pixel", "size": 9 },
+  "borderWidth": 3,
+  "scene": {
+    "pixel": 4,
+    "sky": ["#0E1238", "#1C1F5E", "#3A2A72", "#5B3478"],
+    "layers": [
+      { "type": "particles", "color": "#FFFFFF", "count": 45, "size": 4, "motion": "twinkle" },
+      {
+        "type": "sprite",
+        "pixels": [
+          "....aaaa....",
+          "..aaaaaaaa..",
+          ".aabbaaaaaa.",
+          ".aabbaaaaaa.",
+          "aaaaaaaabbaa",
+          "aaaaaaaabbaa",
+          "aaaaaaaaaaaa",
+          "aaaabaaaaaaa",
+          ".aaaaaaaaaa.",
+          ".aaaaaabaaa.",
+          "..aaaaaaaa..",
+          "....aaaa...."
+        ],
+        "colors": { "a": "#66659E", "b": "#535189" },
+        "scale": 8,
+        "at": [[0.78, 0.62]]
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          "......aaaaa...........",
+          "...aaaaaaaaaaaa.......",
+          ".aaaaaaaaaaaaaaaaaa...",
+          "aaaaaaaaaaaaaaaaaaaaaa",
+          "..bbbbbbbbbbbbbbbbb..."
+        ],
+        "colors": { "a": "#4B4390", "b": "#3D367C" },
+        "scale": 4,
+        "at": [[0.2, 0.56], [0.65, 0.7]],
+        "drift": 5
+      },
+      { "type": "waves", "color": "#234A8C", "level": 0.24, "height": 20, "length": 180, "speed": 14 },
+      {
+        "type": "sprite",
+        "pixels": [
+          "........m........",
+          "......ssm........",
+          ".....sssms.......",
+          "....ssssmss......",
+          "...sssssmsss.....",
+          "..ssssssmssss....",
+          ".sssssssmsssss...",
+          "........m........",
+          "hhhhhhhhhhhhhhhhh",
+          ".hdhhdhhdhhdhhhh.",
+          "..hhhhhhhhhhhhh..",
+          "...ddddddddddd..."
+        ],
+        "colors": { "s": "#5C6196", "m": "#6E5A50", "h": "#7A4A3A", "d": "#5C352B" },
+        "scale": 4,
+        "at": [[0.3, 0.8]],
+        "drift": 10,
+        "bob": 6
+      },
+      { "type": "waves", "color": "#1D5E9E", "level": 0.18, "height": 16, "length": 140, "speed": -20 },
+      { "type": "waves", "color": "#17467F", "level": 0.11, "height": 12, "length": 110, "speed": 28 }
+    ]
+  }
+}
+
+== GÖNDERMEDEN ÖNCE DENETLEYİN ==
+
+1. JSON geçerli mi: tırnaklar çift, sondaki elemandan sonra virgül yok, yorum yok.
+2. Dokuz rengin hepsi var mı, her renk "#" ve altı hane mi?
+3. Yukarıda adı geçmeyen bir alan var mı? Varsa silin.
+4. pixels içindeki her harfin colors içinde rengi var mı? Boş kare nokta mı?
+5. Sayılar verilen sınırların içinde mi?
+6. Her sahne rengi text, mutedText ve accent ile okunur mu? En sık hata mutedText ve accent'te olur.
