@@ -48,8 +48,17 @@ class MainActivity : FragmentActivity() {
         IncomingFiles.fileOf(intent)?.let { incomingFile.value = it }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        VolumeKeys.dispatch(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!VolumeKeys.dispatch(event)) return super.dispatchKeyEvent(event)
+        // Tuş Activity'ye ulaşmadığından Android bunu kendisi çağırmaz.
+        onUserInteraction()
+        return true
+    }
+
+    /** Ekrana her dokunuşta ve her tuşta. */
+    override fun onUserInteraction() {
+        AppContainer.of(this).readingTimer.touch()
+    }
 
     /** Kitapta metin seçilince Android'in menüsü yerine uygulamanın çubuğu (bkz. [SelectionMenu]). */
     override fun onWindowStartingActionMode(callback: ActionMode.Callback, type: Int): ActionMode? =

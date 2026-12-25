@@ -71,6 +71,7 @@ import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
 import io.github.tekno5005.ecreader.speech.stateFor
+import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
@@ -183,6 +184,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     val selectionRequests = remember { MutableSharedFlow<SelectionRequest>(extraBufferCapacity = 4) }
 
     SystemBarsVisibility(chromeVisible)
+    CountReadingTime(container.readingTimer)
 
     val speechSource = remember(ready.publication) {
         EpubSpeech(ready.publication, "epub:$bookId", ready.title, vm::savePosition)

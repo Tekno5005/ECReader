@@ -41,6 +41,7 @@ import io.github.tekno5005.ecreader.reader.pdf.PageSlider
 import io.github.tekno5005.ecreader.reader.pdf.PdfNavigator
 import io.github.tekno5005.ecreader.reader.pdf.VerticalPages
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
@@ -65,6 +66,7 @@ fun ImageChapterScreen(
     val nav = remember(pages) { PdfNavigator(0, 0f) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     SystemBarsVisibility(chromeVisible)
+    if (pages != null) CountReadingTime(container.readingTimer)
     val volumeKeys by container.settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     VolumeKeyPaging(enabled = volumeKeys && pages != null) { forward ->
         chromeVisible = false

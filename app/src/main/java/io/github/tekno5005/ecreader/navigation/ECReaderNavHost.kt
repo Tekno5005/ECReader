@@ -35,6 +35,7 @@ import io.github.tekno5005.ecreader.plugins.NovelScreen
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.PluginsScreen
 import io.github.tekno5005.ecreader.plugins.SourceScreen
+import io.github.tekno5005.ecreader.stats.ReadingStatsScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -45,6 +46,7 @@ object Routes {
     const val LIBRARY = "library"
     const val READER = "reader/{bookId}"
     const val VOCABULARY = "vocabulary"
+    const val STATS = "stats"
     const val PLUGINS = "plugins"
     const val SYNC = "sync"
     const val LICENSES = "licenses"
@@ -109,6 +111,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 container = container,
                 onOpenBook = { id -> open(Routes.reader(id)) },
                 onOpenVocabulary = { open(Routes.VOCABULARY) },
+                onOpenStats = { open(Routes.STATS) },
                 onOpenPlugins = { open(Routes.PLUGINS) },
                 onOpenSync = { open(Routes.SYNC) },
                 onOpenLicenses = { open(Routes.LICENSES) },
@@ -128,6 +131,9 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         }
         composable(Routes.VOCABULARY) {
             VocabularyScreen(words = container.words, onBack = { close(Routes.VOCABULARY) })
+        }
+        composable(Routes.STATS) {
+            ReadingStatsScreen(database = container.database, onBack = { close(Routes.STATS) })
         }
         composable(Routes.SYNC) {
             SyncScreen(sync = container.sync, settings = container.settings, onBack = { close(Routes.SYNC) })

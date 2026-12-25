@@ -86,6 +86,9 @@ interface BookMarksDao {
     @Query("SELECT * FROM book_marks")
     fun observeMarks(): Flow<List<BookMarksEntity>>
 
+    @Query("SELECT COUNT(*) FROM book_marks WHERE finished = 1")
+    fun observeFinishedCount(): Flow<Int>
+
     @Query("SELECT * FROM book_marks WHERE bookKey = :key")
     suspend fun marks(key: String): BookMarksEntity?
 

@@ -22,6 +22,7 @@ import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.FolderScanner
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.speech.ReadAloud
+import io.github.tekno5005.ecreader.stats.ReadingTimer
 import io.github.tekno5005.ecreader.sync.SyncManager
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +69,8 @@ class AppContainer private constructor(val appContext: Context) {
     val offline: OfflineBooks by lazy { OfflineBooks(appContext, library, OfflineNetwork(appContext, settings), appScope) { plugins } }
 
     val readAloud: ReadAloud by lazy { ReadAloud(appContext, settings) }
+
+    val readingTimer: ReadingTimer by lazy { ReadingTimer(database.readingDaysDao(), appScope) }
 
     val sync: SyncManager by lazy { SyncManager(appContext, database, settings, appScope, ::releaseFolder) }
 

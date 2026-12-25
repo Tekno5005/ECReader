@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -123,6 +124,7 @@ fun LibraryScreen(
     container: AppContainer,
     onOpenBook: (Long) -> Unit,
     onOpenVocabulary: () -> Unit,
+    onOpenStats: () -> Unit,
     onOpenPlugins: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -241,6 +243,7 @@ fun LibraryScreen(
                 onDeleteShelf = { deleteShelf = it },
                 onFolders = { showFolders = true },
                 onVocabulary = onOpenVocabulary,
+                onStats = onOpenStats,
                 onPlugins = onOpenPlugins,
                 onSync = onOpenSync,
                 onLicenses = onOpenLicenses,
@@ -390,6 +393,7 @@ private fun LibraryTopBar(
     onDeleteShelf: (ShelfEntity) -> Unit,
     onFolders: () -> Unit,
     onVocabulary: () -> Unit,
+    onStats: () -> Unit,
     onPlugins: () -> Unit,
     onSync: () -> Unit,
     onLicenses: () -> Unit,
@@ -486,6 +490,7 @@ private fun LibraryTopBar(
                         Item("Yeni raf", Icons.Outlined.CollectionsBookmark) { onEditShelf(null) }
                         Item("Klasörler", Icons.Filled.Folder, onFolders)
                         Item("Sözlüğüm", Icons.AutoMirrored.Filled.MenuBook, onVocabulary)
+                        Item("Okuma istatistikleri", Icons.Filled.BarChart, onStats)
                         Item("Eklentiler", Icons.Filled.Extension, onPlugins)
                         Item("Eşitleme", Icons.Filled.Sync, onSync)
                         Item("Tema", Icons.Filled.Contrast) { themeMenu = true }
