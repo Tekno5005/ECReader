@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
+import android.net.Uri
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
@@ -20,10 +21,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import io.github.tekno5005.ecreader.settings.ReadingFont
+import io.github.tekno5005.ecreader.settings.BuiltInFont
 import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.settings.UserFonts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -58,6 +60,7 @@ class ContinuousReader(
     private val positions: List<List<Locator>>,
     private val initial: Locator?,
     private var style: ReadingStyle,
+    private val userFonts: UserFonts,
     private var pageTheme: ThemeMode,
     private val selectionCallback: ActionMode.Callback,
     private val events: Events,
@@ -243,12 +246,16 @@ class ContinuousReader(
             ""
         }
         val fonts = buildString {
-            for (font in ReadingFont.entries) {
+            for (font in BuiltInFont.entries) {
                 fun face(path: String, style: String) = append(
                     "@font-face{font-family:\"${font.css}\";font-style:$style;font-weight:200 900;src:url($ORIGIN/$path)}",
                 )
                 font.regular?.let { face(it, "normal") }
                 font.italic?.let { face(it, "italic") }
+            }
+            for (font in userFonts.all.value) {
+                val weight = if (userFonts.hasWeights(font)) "font-weight:200 900;" else ""
+                append("@font-face{font-family:\"${font.css}\";${weight}src:url($ORIGIN/user-fonts/${Uri.encode(font.name)})}")
             }
             append("@font-face{font-family:\"OpenDyslexic\";src:url($ORIGIN/open-dyslexic)}")
         }
@@ -303,6 +310,7 @@ class ContinuousReader(
                 path.startsWith("readium-fonts/") ->
                     asset("readium/readium-css/fonts/" + path.removePrefix("readium-fonts/"), "font/otf")
                 path.startsWith("fonts/") -> asset(path, "font/ttf")
+                path.startsWith("user-fonts/") -> userFont(Uri.decode(path.removePrefix("user-fonts/")))
                 else -> empty()
             }
         }
@@ -339,6 +347,11 @@ class ContinuousReader(
         response(type, assets.open(path).use { it.readBytes() })
     } catch (e: IOException) {
         empty()
+    }
+
+    private fun userFont(name: String): WebResourceResponse {
+        val font = userFonts.all.value.firstOrNull { it.name == name } ?: return empty()
+        return WebResourceResponse("font/ttf", null, 200, "OK", NO_CACHE, userFonts.file(font).inputStream())
     }
 
     private fun response(type: String, bytes: ByteArray): WebResourceResponse {

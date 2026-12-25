@@ -7,6 +7,8 @@ package io.github.tekno5005.ecreader.reader.epub
 
 import android.content.Context
 import android.net.Uri
+import io.github.tekno5005.ecreader.settings.UserFont
+import io.github.tekno5005.ecreader.settings.UserFonts
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.PositionsService
@@ -17,6 +19,7 @@ import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.asset.Asset
 import org.readium.r2.shared.util.asset.AssetRetriever
 import org.readium.r2.shared.util.data.Container
+import org.readium.r2.shared.util.file.FileResource
 import org.readium.r2.shared.util.format.Format
 import org.readium.r2.shared.util.format.FormatSpecification
 import org.readium.r2.shared.util.format.Specification
@@ -39,7 +42,7 @@ class OpenedEpub(val publication: Publication, val toc: List<Link>)
  * Readium'un açma bileşenleri; uygulama başına tek örnek. PDF'ler Readium ile
  * değil PdfRenderer ile açıldığı için pdfFactory verilmiyor.
  */
-class ReadiumServices(context: Context) {
+class ReadiumServices(context: Context, private val userFonts: UserFonts) {
     private val appContext = context.applicationContext
     private val httpClient = DefaultHttpClient()
     private val assetRetriever = AssetRetriever(appContext.contentResolver, httpClient)
@@ -81,6 +84,7 @@ class ReadiumServices(context: Context) {
                 // parçacığında karesel bir başlık haritası kurar. Başlıklar konumlara eklenir.
                 val links = manifest.tableOfContents
                 toc = links
+                container = WithUserFonts(container, userFonts)
                 val titles = titlesByFile(links)
                 manifest = manifest.copy(tableOfContents = emptyList())
                 servicesBuilder.positionsServiceFactory?.let { originalFactory ->
@@ -146,3 +150,19 @@ class ReadiumServices(context: Context) {
         val DRM_FILES = listOf(Url("META-INF/license.lcpl")!!, Url("META-INF/rights.xml")!!)
     }
 }
+
+/** Yazı tipi dosyasının Readium sayfalarındaki adresi. Bölümlerle aynı sunucu adı: WebView başka yerden yazı tipi almaz. */
+internal fun userFontUrl(font: UserFont): Url = Url("$USER_FONTS${Uri.encode(font.name)}")!!
+
+/** Kitabın dosyaları ve kullanıcının yazı tipleri; Readium uygulama dışındaki dosyaları yalnızca kitabın içinden sunar. */
+private class WithUserFonts(
+    private val book: Container<Resource>,
+    private val userFonts: UserFonts,
+) : Container<Resource> by book {
+    override fun get(url: Url): Resource? {
+        val name = url.toString().takeIf { it.startsWith(USER_FONTS) }?.removePrefix(USER_FONTS)?.let(Uri::decode) ?: return book[url]
+        return userFonts.all.value.firstOrNull { it.name == name }?.let { FileResource(userFonts.file(it)) }
+    }
+}
+
+private const val USER_FONTS = "https://readium_package/ecreader-user-fonts/"

@@ -69,6 +69,7 @@ internal val COMPONENTS = listOf(
     Component("Literata", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Literata.txt"),
     Component("Lora", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Lora.txt"),
     Component("Atkinson Hyperlegible Next", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-AtkinsonHyperlegibleNext.txt"),
+    Component("Comfortaa", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Comfortaa.txt"),
     Component("Source Serif 4", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-SourceSerif4.txt"),
     Component(
         "OpenDyslexic",

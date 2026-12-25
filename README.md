@@ -33,7 +33,7 @@ isteğe bağlı ayrı APK'lardır.
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
 - **Sayfa çevirme:** yatay, dikey ve EPUB'da bölümleri arka arkaya akıtan dikey (devamlı).
-- **Okuma ayarları:** 11 yazı tipi, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
+- **Okuma ayarları:** 12 yazı tipi ve telefondan eklenen TTF/OTF dosyaları, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
   hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
 - **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
   vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
@@ -129,7 +129,7 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
   **Public Suffix List** (OkHttp içinde, `manga-plugin`): MPL-2.0; kaynağı <https://publicsuffix.org/list/>.
 - **FreeDict English-Turkish 0.3** (sözlük verisi): GPL-2.0-or-later. Kaynak: <https://freedict.org/>;
   dönüştürme betiği `tools/freedict-to-tsv.pl`.
-- **Literata, Lora, Atkinson Hyperlegible Next, Source Serif 4** yazı tipleri: SIL Open Font License 1.1.
+- **Literata, Lora, Atkinson Hyperlegible Next, Comfortaa, Source Serif 4** yazı tipleri: SIL Open Font License 1.1.
   Telif bildirimleri `app/src/main/assets/fonts/OFL-*.txt` dosyalarında.
 - **AccessibleDfA** (© Orange), **iA Writer Duospace** (IBM Plex üzerine) yazı tipleri: SIL Open Font License 1.1.
 - **OpenDyslexic** yazı tipi (Abelardo Gonzalez): CC BY 3.0; özgün Bitstream Vera yazı tipleri kendi lisansıyla.

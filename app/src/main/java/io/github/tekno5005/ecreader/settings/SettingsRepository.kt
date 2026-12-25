@@ -18,6 +18,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -40,8 +41,13 @@ class SettingsRepository(private val context: Context) {
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
     val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.LIST)
 
-    /** Yeniden akan metnin görünümü. */
-    val readingStyle: Flow<ReadingStyle> = read(::styleOf)
+    /** Kullanıcının telefondan eklediği yazı tipleri. */
+    val userFonts = UserFonts(context)
+
+    /** Yeniden akan metnin görünümü. Seçili yazı tipi kaldırıldıysa ya da yedekten dönen ayarda dosyası yoksa varsayılanı geçerlidir. */
+    val readingStyle: Flow<ReadingStyle> = combine(read(::styleOf), userFonts.all) { style, fonts ->
+        if (style.font is UserFont && style.font !in fonts) style.copy(font = BuiltInFont.LITERATA) else style
+    }.distinctUntilChanged()
 
     val epubPageTurn: Flow<PageTurn> = enumPref(KEY_EPUB_TURN, PageTurn.HORIZONTAL)
     val pdfPageTurn: Flow<PageTurn> = enumPref(KEY_PDF_TURN, PageTurn.VERTICAL)
@@ -109,7 +115,7 @@ class SettingsRepository(private val context: Context) {
         } catch (e: JSONException) {
             null
         }
-        return saved ?: ReadingStyle(font = enumOr(prefs[KEY_FONT], ReadingFont.LITERATA), fontSize = prefs[KEY_FONT_SIZE] ?: 1.0)
+        return saved ?: ReadingStyle(font = enumOr(prefs[KEY_FONT], BuiltInFont.LITERATA), fontSize = prefs[KEY_FONT_SIZE] ?: 1.0)
     }
 
     private fun <T> read(value: (Preferences) -> T): Flow<T> = context.dataStore.data.map { value(it) }.distinctUntilChanged()

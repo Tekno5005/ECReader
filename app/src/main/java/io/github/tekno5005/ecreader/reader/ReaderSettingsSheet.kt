@@ -6,6 +6,8 @@
 package io.github.tekno5005.ecreader.reader
 
 import android.content.res.AssetManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,13 +60,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.settings.AccentColor
+import io.github.tekno5005.ecreader.settings.BuiltInFont
+import io.github.tekno5005.ecreader.settings.FontException
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.ReadingFont
 import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.settings.UserFont
+import io.github.tekno5005.ecreader.settings.UserFonts
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -121,11 +129,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
             }
 
             if (kind != ReaderKind.PDF) {
-                val assets = LocalContext.current.assets
-                val families = remember(assets) { ReadingFont.entries.associateWith { it.family(assets) } }
-                OptionSetting("Yazı tipi", ReadingFont.entries, style.font, { it.label }, family = { families[it] }) { f ->
-                    update { it.copy(font = f) }
-                }
+                FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }
                 NumberSetting(
                     "Yazı boyutu (%)", style.fontSize, ReadingStyle.MIN_SIZE..ReadingStyle.MAX_SIZE, 0.05, Percent,
                 ) { v -> update { it.copy(fontSize = v) } }
@@ -157,6 +161,65 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                 hint = "Uygulama açılınca en son okunan kitap kaldığı yerden açılır.",
             ) { scope.launch { settings.setAutoOpenLast(it) } }
         }
+    }
+}
+
+// ------------------------------------------------------------------ yazı tipi
+
+/** Uygulamayla gelen ve kullanıcının eklediği yazı tipleri tek listede; altında dosyadan ekleme ve ekleneni kaldırma. */
+@Composable
+private fun FontSetting(userFonts: UserFonts, selected: ReadingFont, onSelect: (ReadingFont) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val assets = LocalContext.current.assets
+    val added by userFonts.all.collectAsStateWithLifecycle()
+    val fonts: List<ReadingFont> = BuiltInFont.entries + added
+    val families = remember(assets, added) { fonts.associateWith { it.family(assets, userFonts) } }
+    var adding by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<UserFont?>(null) }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            adding = true
+            note = try {
+                val (font, missing) = userFonts.add(uri)
+                onSelect(font)
+                if (missing.isEmpty()) null else "Bu yazı tipinde şu harfler yok, başka yazı tipiyle gösterilir: $missing"
+            } catch (e: FontException) {
+                e.message
+            } finally {
+                adding = false
+            }
+        }
+    }
+
+    OptionSetting("Yazı tipi", fonts, selected, { it.label }, hint = note, family = { families[it] }, below = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Android çoğu yazı tipi dosyasının türünü bilmez; süzülürse seçilemezler. İçeriği UserFonts denetler.
+            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = !adding, onClick = { pickFile.launch(arrayOf("*/*")) }) {
+                Text(if (adding) "Ekleniyor…" else "Dosyadan ekle")
+            }
+            if (selected is UserFont) {
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { removing = selected }) { Text("Kaldır") }
+            }
+        }
+    }) {
+        note = null
+        onSelect(it)
+    }
+
+    removing?.let { font ->
+        ConfirmDialog(
+            title = "“${font.name}” kaldırılsın mı?",
+            confirm = "Kaldır",
+            onConfirm = {
+                removing = null
+                note = null
+                scope.launch { userFonts.remove(font) }
+            },
+            onDismiss = { removing = null },
+            danger = true,
+        ) { Text("Uygulamadaki kopyası silinir; seçtiğiniz özgün dosyaya dokunulmaz.") }
     }
 }
 
@@ -216,6 +279,7 @@ private fun <T> OptionSetting(
     hint: String? = null,
     first: Boolean = false,
     family: (T) -> FontFamily? = { null },
+    below: @Composable () -> Unit = {},
     onSelect: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -229,6 +293,7 @@ private fun <T> OptionSetting(
             ValueText(text(selected), onClick = { open = true }, family = family(selected))
             ChoiceMenu(open, { open = false }, items, selected, text, fontFamily = family, onSelect = onSelect)
         }
+        below()
     }
 }
 
@@ -313,9 +378,10 @@ private fun NumberSetting(
 
 /** Uygulamanın kendi çizdiği metinde kullanılacak aile; dosyası olmayanlarda sistemin en yakını. */
 @OptIn(ExperimentalTextApi::class)
-fun ReadingFont.family(assets: AssetManager): FontFamily = when {
-    regular != null -> FontFamily(Font(regular, assets))
-    this == ReadingFont.SANS -> FontFamily.SansSerif
-    this == ReadingFont.MONO || this == ReadingFont.DUOSPACE -> FontFamily.Monospace
+fun ReadingFont.family(assets: AssetManager, userFonts: UserFonts): FontFamily = when {
+    this is UserFont -> FontFamily(Font(userFonts.file(this)))
+    this is BuiltInFont && regular != null -> FontFamily(Font(regular, assets))
+    this == BuiltInFont.SANS -> FontFamily.SansSerif
+    this == BuiltInFont.MONO || this == BuiltInFont.DUOSPACE -> FontFamily.Monospace
     else -> FontFamily.Serif
 }
