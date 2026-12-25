@@ -124,6 +124,8 @@ import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
 import io.github.tekno5005.ecreader.speech.stateFor
+import io.github.tekno5005.ecreader.stats.CountReadingTime
+import io.github.tekno5005.ecreader.stats.ReadingTimer
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ChapterRow
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
@@ -677,6 +679,7 @@ fun ChapterScreen(
             settings = container.settings,
             words = container.words,
             readAloud = container.readAloud,
+            readingTimer = container.readingTimer,
             pkg = pkg,
             novelUrl = novelUrl,
             index = index,
@@ -693,6 +696,7 @@ private fun PluginChapterScreen(
     settings: SettingsRepository,
     words: WordService,
     readAloud: ReadAloud,
+    readingTimer: ReadingTimer,
     pkg: String,
     novelUrl: String,
     index: Int,
@@ -721,6 +725,8 @@ private fun PluginChapterScreen(
             error = e.message
         }
     }
+
+    if (content != null) CountReadingTime(readingTimer)
 
     val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
     val fontSize = style.fontSize
