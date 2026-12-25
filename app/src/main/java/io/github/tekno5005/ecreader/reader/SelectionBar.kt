@@ -14,7 +14,6 @@ import android.view.MenuItem
 import android.view.View
 import android.widget.PopupMenu
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -37,9 +36,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.ui.components.menuBorder
 
 /**
  * Metin seçilince Android'in kayan menüsü yerine uygulamanın kendi çubuğu çıkar.
@@ -145,9 +144,9 @@ fun SelectionBar(onBack: () -> Unit) {
     }
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
         Surface(
-            shape = RectangleShape,
+            shape = MaterialTheme.shapes.extraSmall,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = menuBorder(),
             modifier = Modifier.align(if (mode.atTop) Alignment.TopCenter else Alignment.BottomCenter),
         ) {
             Row(

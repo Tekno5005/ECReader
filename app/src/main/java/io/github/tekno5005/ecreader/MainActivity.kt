@@ -13,6 +13,7 @@ import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -25,6 +26,7 @@ import io.github.tekno5005.ecreader.reader.VolumeKeys
 import io.github.tekno5005.ecreader.reader.epub.OfflinePages
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.themes.AppTheme
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -38,6 +40,8 @@ class MainActivity : FragmentActivity() {
 
     /** "Birlikte aç" veya "Paylaş" ile gelen dosya; açılınca null olur. */
     private val incomingFile = MutableStateFlow<Uri?>(null)
+
+    private class Selected(val theme: AppTheme?)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -101,8 +105,12 @@ class MainActivity : FragmentActivity() {
             val themeMode by container.settings.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
-            ECReaderTheme(themeMode = themeMode, accent = accent) {
-                ECReaderNavHost(container = container, noticeBook = noticeBook, incomingFile = incomingFile)
+            // null = ayar henüz okunmadı; o anda çizilseydi kurulu temadan önce uygulamanın kendi görünümü parlardı.
+            val theme by produceState<Selected?>(null) { container.settings.installedTheme.collect { value = Selected(it?.theme) } }
+            theme?.let {
+                ECReaderTheme(themeMode = themeMode, accent = accent, theme = it.theme) {
+                    ECReaderNavHost(container = container, noticeBook = noticeBook, incomingFile = incomingFile)
+                }
             }
         }
     }

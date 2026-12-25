@@ -16,6 +16,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.tekno5005.ecreader.themes.InstalledTheme
+import io.github.tekno5005.ecreader.themes.ThemeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -38,6 +40,15 @@ class SettingsRepository(private val context: Context) {
 
     val themeMode: Flow<ThemeMode> = enumPref(KEY_THEME, ThemeMode.SYSTEM)
     val accent: Flow<AccentColor> = enumPref(KEY_ACCENT, AccentColor.GRAY)
+
+    /** Kullanıcının kurduğu temalar. */
+    val themes = ThemeStore(context)
+
+    /** Seçili kurulu tema; null = uygulamanın kendi görünümü. Menüleri değiştirir, kitap sayfalarını değil: onlar hep [themeMode] ile çizilir. */
+    val installedTheme: Flow<InstalledTheme?> = combine(read { it[KEY_INSTALLED_THEME] }, themes.all) { id, all ->
+        all.firstOrNull { it.id == id && it.theme != null }
+    }.distinctUntilChanged()
+
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
     /** Kütüphanenin üstündeki "Okumaya devam et" satırı. */
     val showContinueReading: Flow<Boolean> = pref(KEY_CONTINUE, true)
@@ -69,6 +80,16 @@ class SettingsRepository(private val context: Context) {
     val lastSyncAt: Flow<Long> = pref(KEY_LAST_SYNC, 0L)
 
     suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
+    suspend fun setInstalledTheme(id: String) = put(KEY_INSTALLED_THEME, id)
+
+    /** Kurulu temadan uygulamanın kendi görünümüne döner. */
+    suspend fun setBuiltInLook(mode: ThemeMode) {
+        context.dataStore.edit {
+            it[KEY_THEME] = mode.name
+            it.remove(KEY_INSTALLED_THEME)
+        }
+    }
+
     suspend fun setAccent(accent: AccentColor) = put(KEY_ACCENT, accent.name)
     suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
@@ -134,6 +155,7 @@ class SettingsRepository(private val context: Context) {
 
     companion object {
         private val KEY_THEME = stringPreferencesKey("theme_mode")
+        private val KEY_INSTALLED_THEME = stringPreferencesKey("installed_theme")
         private val KEY_ACCENT = stringPreferencesKey("accent_color")
         private val KEY_SORT = stringPreferencesKey("library_sort")
         private val KEY_VIEW = stringPreferencesKey("library_view")

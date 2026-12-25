@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -69,7 +70,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -111,10 +111,14 @@ import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.themes.BuiltInLook
+import io.github.tekno5005.ecreader.themes.Look
 import io.github.tekno5005.ecreader.ui.components.AppMenu
 import io.github.tekno5005.ecreader.ui.components.AppMenuItem
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import kotlinx.coroutines.launch
 
@@ -127,6 +131,7 @@ fun LibraryScreen(
     onOpenStats: () -> Unit,
     onOpenPlugins: () -> Unit,
     onOpenSync: () -> Unit,
+    onOpenThemes: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenNovels: () -> Unit,
     onOpenManga: () -> Unit,
@@ -135,6 +140,8 @@ fun LibraryScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val theme by container.settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
     val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
+    val themes by container.settings.themes.all.collectAsStateWithLifecycle()
+    val installedTheme by container.settings.installedTheme.collectAsStateWithLifecycle(initialValue = null)
     val snackbar = remember { SnackbarHostState() }
 
     // Ekran her öne geldiğinde yeniden bakılır: eklenti kurulmuş, kaldırılmış veya kapatılmış olabilir.
@@ -230,12 +237,13 @@ fun LibraryScreen(
         return
     }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             LibraryTopBar(
                 vm = vm,
                 state = state,
-                theme = theme,
+                looks = ThemeMode.entries.map(::BuiltInLook) + themes.mapNotNull { it.look },
+                look = installedTheme?.look ?: BuiltInLook(theme),
                 accent = accent,
                 searching = searching,
                 onSearchChange = ::setSearching,
@@ -246,6 +254,7 @@ fun LibraryScreen(
                 onStats = onOpenStats,
                 onPlugins = onOpenPlugins,
                 onSync = onOpenSync,
+                onThemes = onOpenThemes,
                 onLicenses = onOpenLicenses,
             )
         },
@@ -384,7 +393,8 @@ private class ShelfEditorTarget(val shelf: ShelfEntity?)
 private fun LibraryTopBar(
     vm: LibraryViewModel,
     state: LibraryUiState,
-    theme: ThemeMode,
+    looks: List<Look>,
+    look: Look,
     accent: AccentColor,
     searching: Boolean,
     onSearchChange: (Boolean) -> Unit,
@@ -396,6 +406,7 @@ private fun LibraryTopBar(
     onStats: () -> Unit,
     onPlugins: () -> Unit,
     onSync: () -> Unit,
+    onThemes: () -> Unit,
     onLicenses: () -> Unit,
 ) {
     var sortMenu by remember { mutableStateOf(false) }
@@ -494,7 +505,9 @@ private fun LibraryTopBar(
                         Item("Eklentiler", Icons.Filled.Extension, onPlugins)
                         Item("Eşitleme", Icons.Filled.Sync, onSync)
                         Item("Tema", Icons.Filled.Contrast) { themeMenu = true }
-                        Item("Vurgu rengi", Icons.Filled.Palette) { accentMenu = true }
+                        // Kurulu tema vurgu rengini kendisi belirler.
+                        if (look is BuiltInLook) Item("Vurgu rengi", Icons.Filled.Palette) { accentMenu = true }
+                        Item("Tema kur", Icons.Filled.Brush, onThemes)
                         Item(
                             if (state.showContinueReading) "Son okunanları gizle" else "Son okunanları göster",
                             Icons.Filled.History,
@@ -509,7 +522,7 @@ private fun LibraryTopBar(
                         iconTint = { Color(if (night) it.dark else it.light) },
                         onSelect = vm::setAccent,
                     )
-                    ChoiceMenu(themeMenu, { themeMenu = false }, ThemeMode.entries, theme, { it.label }, onSelect = vm::setTheme)
+                    ChoiceMenu(themeMenu, { themeMenu = false }, looks, look, { it.label }, onSelect = vm::setLook)
                 }
             }
         },
@@ -675,6 +688,7 @@ private fun FoldersDialog(
     var confirm by remember { mutableStateOf<FolderEntity?>(null) }
 
     AlertDialog(
+        modifier = Modifier.dialogBorder(),
         onDismissRequest = onDismiss,
         title = { Text("Klasörler") },
         text = {

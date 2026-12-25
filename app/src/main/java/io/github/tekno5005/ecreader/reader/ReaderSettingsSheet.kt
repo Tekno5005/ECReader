@@ -72,6 +72,7 @@ import io.github.tekno5005.ecreader.settings.UserFont
 import io.github.tekno5005.ecreader.settings.UserFonts
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.menuBorder
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -88,6 +89,7 @@ enum class ReaderKind { PDF, EPUB, SHEET, PLUGIN }
 fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val theme by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+    val installedTheme by settings.installedTheme.collectAsStateWithLifecycle(initialValue = null)
     val accent by settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
     val style by settings.readingStyle.collectAsStateWithLifecycle(initialValue = ReadingStyle())
     val turnFlow = if (kind == ReaderKind.PDF) settings.pdfPageTurn else settings.epubPageTurn
@@ -110,11 +112,16 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
         ) {
             OptionSetting(
                 "Renk düzeni", ThemeMode.entries, theme, { it.label },
-                hint = if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) "Sayfalar orijinal renkleriyle gösterilir." else null,
+                hint = listOfNotNull(
+                    if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) "Sayfalar orijinal renkleriyle gösterilir." else null,
+                    if (installedTheme != null) "Kurulu tema menüleri değiştirir, bu ayar yalnızca sayfayı." else null,
+                ).joinToString(" ").ifEmpty { null },
                 first = true,
             ) { scope.launch { settings.setThemeMode(it) } }
-            OptionSetting("Vurgu rengi", AccentColor.entries, accent, { it.label }) {
-                scope.launch { settings.setAccent(it) }
+            if (installedTheme == null) {
+                OptionSetting("Vurgu rengi", AccentColor.entries, accent, { it.label }) {
+                    scope.launch { settings.setAccent(it) }
+                }
             }
             if (kind == ReaderKind.PDF || kind == ReaderKind.EPUB) {
                 val turns = if (kind == ReaderKind.PDF) PageTurn.entries - PageTurn.CONTINUOUS else PageTurn.entries
@@ -244,7 +251,7 @@ private fun Setting(label: String, hint: String? = null, first: Boolean = false,
 @Composable
 internal fun Stepper(label: String, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, value: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp).border(1.dp, MaterialTheme.colorScheme.outline),
+        Modifier.fillMaxWidth().height(48.dp).border(menuBorder(), MaterialTheme.shapes.extraSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {

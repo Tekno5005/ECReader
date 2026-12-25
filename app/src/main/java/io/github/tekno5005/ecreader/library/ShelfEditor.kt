@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import java.text.Collator
 import java.util.Locale
 
@@ -75,7 +75,7 @@ fun ShelfEditor(
     }
 
     BackHandler(onBack = onClose)
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {

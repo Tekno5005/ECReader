@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -39,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -50,7 +50,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.VocabularyEntity
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.cardBorder
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -64,7 +66,7 @@ fun VocabularyScreen(words: WordService, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(
                 title = { Text(items?.let { "Sözlüğüm (${it.size})" } ?: "Sözlüğüm") },
@@ -112,7 +114,10 @@ fun VocabularyScreen(words: WordService, onBack: () -> Unit) {
 @Composable
 private fun WordCard(item: VocabularyEntity, expanded: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
     val senses = item.translation?.split(" | ").orEmpty()
-    Card(Modifier.fillMaxWidth().animateContentSize().clickable(onClick = onClick)) {
+    Card(
+        Modifier.fillMaxWidth().animateContentSize().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
+        border = cardBorder(),
+    ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

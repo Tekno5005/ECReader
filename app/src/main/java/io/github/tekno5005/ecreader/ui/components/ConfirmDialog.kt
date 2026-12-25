@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
 /** Onay ya da kısa form penceresi; [onConfirm] pencereyi kendisi kapatır. */
@@ -26,6 +27,7 @@ fun ConfirmDialog(
     content: @Composable () -> Unit,
 ) {
     AlertDialog(
+        modifier = Modifier.dialogBorder(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = content,

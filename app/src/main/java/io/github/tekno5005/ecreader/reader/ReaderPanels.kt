@@ -5,6 +5,7 @@
  */
 package io.github.tekno5005.ecreader.reader
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,8 @@ import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.MarkPlace
+import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import kotlinx.coroutines.launch
 
@@ -110,10 +113,15 @@ fun ReaderPanels(
 /** Kitap açılamadığında ekranın ortasındaki açıklama. */
 @Composable
 fun ReaderMessage(text: String, onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
-            TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
+    OnPage {
+        Box(
+            Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).padding(32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
+                TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
+            }
         }
     }
 }

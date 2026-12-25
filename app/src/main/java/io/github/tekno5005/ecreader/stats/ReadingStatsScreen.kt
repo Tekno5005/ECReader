@@ -35,7 +35,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -49,7 +48,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.AppDatabase
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.cardBorder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.DayOfWeek
@@ -87,12 +88,12 @@ private fun formatMinutes(minutes: Long): String = listOfNotNull(
 fun ReadingStatsScreen(database: AppDatabase, onBack: () -> Unit) {
     // Ekran her öne geldiğinde yeniden toplanır; gün değiştiyse "bugün" de yenilenir.
     val stats by remember(database) { observeStats(database) }.collectAsStateWithLifecycle(initialValue = null)
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(title = { Text("Okuma istatistikleri") }, navigationIcon = { BackButton(onBack) })
         },
     ) { padding ->
-        val loaded = stats ?: return@Scaffold
+        val loaded = stats ?: return@AppScaffold
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= WideScreen
             Column(
@@ -116,7 +117,11 @@ fun ReadingStatsScreen(database: AppDatabase, onBack: () -> Unit) {
 
 @Composable
 private fun StatsCard(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Card(
+        border = cardBorder(),
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
         Column(Modifier.padding(16.dp), content = content)
     }
 }
@@ -203,7 +208,7 @@ private fun RowScope.DayBar(day: LocalDate, minutes: Long?, longest: Long, today
         if (height > 0f) {
             Box(
                 Modifier.weight(height).padding(horizontal = 6.dp).widthIn(max = 48.dp).fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall),
+                    .background(MaterialTheme.colorScheme.primary),
             )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -281,15 +286,14 @@ private fun RowScope.MonthName(name: String) {
 /** @param minutes null = o gün kayıt yoktu: kare yerine nokta */
 @Composable
 private fun DayCell(minutes: Long?, modifier: Modifier) {
-    val shape = MaterialTheme.shapes.extraSmall
     val level = LevelMinutes.count { (minutes ?: 0) >= it }
     Box(modifier, contentAlignment = Alignment.Center) {
         when {
             minutes == null -> Box(Modifier.size(3.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            level == 0 -> Box(Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape))
+            level == 0 -> Box(Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant))
             else -> Box(
                 Modifier.fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = level.toFloat() / LevelMinutes.size), shape),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = level.toFloat() / LevelMinutes.size)),
             )
         }
     }

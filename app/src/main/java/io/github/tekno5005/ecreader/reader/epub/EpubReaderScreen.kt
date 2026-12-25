@@ -75,6 +75,7 @@ import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
+import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -107,7 +108,7 @@ fun EpubReaderScreen(vm: EpubReaderViewModel, bookId: Long, container: AppContai
     val state by vm.state.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current))) {
         when (val s = state) {
-            EpubUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            EpubUiState.Loading -> OnPage { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
             is EpubUiState.Error -> ReaderMessage(s.message, onBack)
             is EpubUiState.Ready -> EpubContent(s, vm, bookId, container, onBack)
         }

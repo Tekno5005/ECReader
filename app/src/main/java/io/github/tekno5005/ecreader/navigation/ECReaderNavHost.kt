@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +30,8 @@ import io.github.tekno5005.ecreader.incoming.IncomingFileException
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.licenses.LicensesScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
+import io.github.tekno5005.ecreader.themes.ThemesScreen
+import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
 import io.github.tekno5005.ecreader.plugins.ChapterScreen
 import io.github.tekno5005.ecreader.plugins.NovelScreen
@@ -52,6 +55,7 @@ object Routes {
     const val PLUGINS = "plugins"
     const val SYNC = "sync"
     const val PAIR = "pair"
+    const val THEMES = "themes"
     const val LICENSES = "licenses"
     const val SOURCE = "source/{pkg}"
     const val NOVEL = "source/{pkg}/novel/{url}"
@@ -117,6 +121,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onOpenStats = { open(Routes.STATS) },
                 onOpenPlugins = { open(Routes.PLUGINS) },
                 onOpenSync = { open(Routes.SYNC) },
+                onOpenThemes = { open(Routes.THEMES) },
                 onOpenLicenses = { open(Routes.LICENSES) },
                 onOpenNovels = { open(Routes.source(PluginRepository.LNCRAWL)) },
                 onOpenManga = { open(Routes.source(PluginRepository.MANGA)) },
@@ -149,6 +154,9 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         }
         composable(Routes.PAIR) {
             PairingScreen(pairing = remember { Pairing(container.directSync) }, onBack = { close(Routes.PAIR) })
+        }
+        composable(Routes.THEMES) {
+            ThemesScreen(settings = container.settings, onBack = { close(Routes.THEMES) })
         }
         composable(Routes.LICENSES) {
             LicensesScreen(onBack = { close(Routes.LICENSES) })
@@ -222,6 +230,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
     }
     incomingError?.let { message ->
         AlertDialog(
+            modifier = Modifier.dialogBorder(),
             onDismissRequest = { incomingError = null },
             title = { Text("Dosya açılamadı") },
             text = { Text(message) },

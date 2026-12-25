@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -126,14 +128,18 @@ import io.github.tekno5005.ecreader.speech.SpeechTint
 import io.github.tekno5005.ecreader.speech.stateFor
 import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.stats.ReadingTimer
+import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ChapterRow
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.cardBorder
 import io.github.tekno5005.ecreader.ui.components.findChapters
+import io.github.tekno5005.ecreader.ui.theme.LocalPageColors
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.NightBackground
 import io.github.tekno5005.ecreader.ui.theme.NightOnSurface
+import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.ui.theme.SepiaBackground
 import io.github.tekno5005.ecreader.ui.theme.SepiaOnSurface
 import io.github.tekno5005.ecreader.vocabulary.WordContext
@@ -167,7 +173,7 @@ fun PluginsScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshKey++ }
     LaunchedEffect(refreshKey) { plugins = repo.discover() }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Eklentiler") },
@@ -204,8 +210,10 @@ fun PluginsScreen(
                 items(list, key = { it.packageName }) { plugin ->
                     val enabled = plugin.trustKey in trusted
                     Card(
-                        Modifier
+                        border = cardBorder(),
+                        modifier = Modifier
                             .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable(enabled = enabled && plugin.compatible) { onOpen(plugin.packageName) },
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,7 +271,7 @@ fun PluginsScreen(
 
 @Composable
 private fun DownloadCard(state: OfflineState, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick), border = cardBorder()) {
         Column(Modifier.padding(16.dp)) {
             Text(state.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
@@ -354,7 +362,7 @@ fun SourceScreen(
         if (link && info?.supportsLinks == true) onOpenNovel(text) else search.search(text)
     }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(
                 title = { Text(info?.name ?: "Kaynak", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -514,7 +522,7 @@ private fun FilterSheet(options: List<FilterOption>, initial: Set<String>, onDon
 @Composable
 private fun ResultRow(repo: PluginRepository, pkg: String, item: NovelItem, withCover: Boolean, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick), border = cardBorder()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (withCover) ResultCover(repo, pkg, item.coverUrl, Modifier.width(80.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -590,7 +598,7 @@ fun NovelScreen(
         ChapterSheet("Bölümler", titles, last, onOpen = onOpenChapter, onDismiss = { showChapters = false })
     }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             TopAppBar(
                 title = { Text(novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -735,7 +743,7 @@ private fun PluginChapterScreen(
     val (bg, fg) = when (LocalPageTheme.current) {
         ThemeMode.NIGHT -> NightBackground to NightOnSurface
         ThemeMode.SEPIA -> SepiaBackground to SepiaOnSurface
-        else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
+        else -> LocalPageColors.current.background to LocalPageColors.current.onBackground
     }
     val count = novel?.chapters?.size ?: 0
     val scope = rememberCoroutineScope()
@@ -844,7 +852,7 @@ private fun PluginChapterScreen(
         },
     ) { padding ->
         val c = content
-        Box(Modifier.fillMaxSize().padding(padding).background(bg)) {
+        Page(Modifier.padding(padding).background(bg)) {
             when {
                 error != null -> Column(
                     Modifier.align(Alignment.Center).padding(32.dp),
@@ -932,6 +940,11 @@ private fun Modifier.pointerInputLongPress(key: Any, onLongPress: (Offset) -> Un
 @Composable
 private fun Centered(padding: PaddingValues, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun Page(modifier: Modifier, content: @Composable BoxScope.() -> Unit) = OnPage {
+    Box(modifier.fillMaxSize(), content = content)
 }
 
 /** Bekleme göstergesi; iş birkaç saniyeyi geçerse nedenini de yazar. */

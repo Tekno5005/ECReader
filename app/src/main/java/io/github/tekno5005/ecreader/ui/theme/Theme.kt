@@ -6,11 +6,16 @@
 package io.github.tekno5005.ecreader.ui.theme
 
 import android.app.Activity
+import android.content.res.AssetManager
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -19,11 +24,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.themes.AppTheme
+import io.github.tekno5005.ecreader.themes.ThemeColors
+import io.github.tekno5005.ecreader.themes.ThemeCorners
+import io.github.tekno5005.ecreader.themes.ThemeFont
 
 /**
  * Material'ın bütün renk rollerini temanın birkaç rengine bağlar. Tanımsız bırakılan her rol
@@ -35,12 +54,12 @@ private fun ColorScheme.withPalette(
     onAccent: Color,
     background: Color,
     surface: Color,
+    selected: Color = accent.copy(alpha = 0.18f).compositeOver(surface),
     text: Color,
     muted: Color,
     line: Color,
     lineSoft: Color,
 ): ColorScheme {
-    val selected = accent.copy(alpha = 0.18f).compositeOver(surface)
     return copy(
         primary = accent,
         onPrimary = onAccent,
@@ -111,14 +130,75 @@ private fun sepiaColors(accent: AccentColor) = lightColorScheme().withPalette(
     lineSoft = Color(0xFFDDCDB0),
 )
 
+private fun themeColors(c: ThemeColors) = (if (c.text.isLight()) darkColorScheme() else lightColorScheme()).withPalette(
+    accent = c.accent,
+    onAccent = c.onAccent,
+    background = c.background,
+    surface = c.surface,
+    selected = c.selected,
+    text = c.text,
+    muted = c.mutedText,
+    line = c.border,
+    lineSoft = lerp(c.surface, c.border, 0.5f),
+).copy(
+    error = c.danger,
+    // Kartların zemini; hazır görünümde seçim rengindedir.
+    surfaceContainerHighest = c.surface,
+)
+
+private fun Color.isLight() = luminance() > 0.5f
+
+private fun shapes(corner: CornerBasedShape) = Shapes(
+    extraSmall = corner,
+    small = corner,
+    medium = corner,
+    large = corner,
+    extraLarge = corner,
+)
+
 /** Keskin köşeler: menü, panel, pencere, kart, çip ve metin kutuları. */
-private val Square = RoundedCornerShape(0.dp)
-private val SharpShapes = Shapes(
-    extraSmall = Square,
-    small = Square,
-    medium = Square,
-    large = Square,
-    extraLarge = Square,
+private val SharpShapes = shapes(RoundedCornerShape(0.dp))
+
+private fun shapesOf(theme: AppTheme): Shapes {
+    val size = CornerSize(theme.cornerSize.dp)
+    return shapes(
+        when (theme.corners) {
+            ThemeCorners.ROUND -> RoundedCornerShape(size)
+            ThemeCorners.CUT -> CutCornerShape(size)
+            ThemeCorners.PIXEL -> PixelCornerShape(size)
+        },
+    )
+}
+
+/** Dosyası olan yazı tipleri değişkendir; her kalınlık dosyanın kendi ekseninden gelir. */
+@OptIn(ExperimentalTextApi::class)
+private fun ThemeFont.family(assets: AssetManager): FontFamily = when (this) {
+    ThemeFont.SANS -> FontFamily.SansSerif
+    ThemeFont.SERIF -> FontFamily.Serif
+    ThemeFont.MONO -> FontFamily.Monospace
+    ThemeFont.ROUNDED, ThemeFont.PIXEL -> FontFamily(
+        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map {
+            Font(file!!, assets, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+        },
+    )
+}
+
+private fun Typography.with(family: FontFamily) = copy(
+    displayLarge = displayLarge.copy(fontFamily = family),
+    displayMedium = displayMedium.copy(fontFamily = family),
+    displaySmall = displaySmall.copy(fontFamily = family),
+    headlineLarge = headlineLarge.copy(fontFamily = family),
+    headlineMedium = headlineMedium.copy(fontFamily = family),
+    headlineSmall = headlineSmall.copy(fontFamily = family),
+    titleLarge = titleLarge.copy(fontFamily = family),
+    titleMedium = titleMedium.copy(fontFamily = family),
+    titleSmall = titleSmall.copy(fontFamily = family),
+    bodyLarge = bodyLarge.copy(fontFamily = family),
+    bodyMedium = bodyMedium.copy(fontFamily = family),
+    bodySmall = bodySmall.copy(fontFamily = family),
+    labelLarge = labelLarge.copy(fontFamily = family),
+    labelMedium = labelMedium.copy(fontFamily = family),
+    labelSmall = labelSmall.copy(fontFamily = family),
 )
 
 /**
@@ -134,6 +214,16 @@ val LocalUiTheme = staticCompositionLocalOf { ThemeMode.LIGHT }
  */
 val LocalPageTheme = staticCompositionLocalOf { ThemeMode.LIGHT }
 
+/** Kurulu tema; null = uygulamanın kendi görünümü. */
+val LocalAppTheme = staticCompositionLocalOf<AppTheme?> { null }
+
+/** Uygulamanın kendi renkleri. Kurulu tema kitap sayfasına ve çevresine karışmaz; orada bunlar geçerlidir (bkz. [OnPage]). */
+val LocalPageColors = staticCompositionLocalOf { lightColors(AccentColor.GRAY) }
+
+/** Kitap sayfasının yerinde duran yazı ve düğmeler, ör. "Kitap açılamadı". */
+@Composable
+fun OnPage(content: @Composable () -> Unit) = MaterialTheme(colorScheme = LocalPageColors.current, content = content)
+
 /** Ayar değerinden sayfa temasını çıkarır (bkz. [LocalPageTheme]). */
 fun pageThemeFor(themeMode: ThemeMode): ThemeMode = when (themeMode) {
     ThemeMode.NIGHT, ThemeMode.SEPIA -> themeMode
@@ -141,34 +231,43 @@ fun pageThemeFor(themeMode: ThemeMode): ThemeMode = when (themeMode) {
 }
 
 @Composable
-fun ECReaderTheme(themeMode: ThemeMode, accent: AccentColor, content: @Composable () -> Unit) {
+fun ECReaderTheme(themeMode: ThemeMode, accent: AccentColor, theme: AppTheme?, content: @Composable () -> Unit) {
     val resolved = when (themeMode) {
         ThemeMode.SYSTEM -> if (isSystemInDarkTheme()) ThemeMode.NIGHT else ThemeMode.LIGHT
         else -> themeMode
     }
-    val colors: ColorScheme = remember(resolved, accent) {
+    val pageColors: ColorScheme = remember(resolved, accent) {
         when (resolved) {
             ThemeMode.NIGHT -> nightColors(accent)
             ThemeMode.SEPIA -> sepiaColors(accent)
             else -> lightColors(accent)
         }
     }
+    val colors = remember(pageColors, theme) { theme?.let { themeColors(it.colors) } ?: pageColors }
+    val shapes = remember(theme) { theme?.let(::shapesOf) ?: SharpShapes }
+    val assets = LocalContext.current.assets
+    val typography = remember(assets, theme) { theme?.let { Typography().with(it.font.family(assets)) } ?: Typography() }
+    val darkIcons = if (theme != null) !theme.colors.text.isLight() else resolved != ThemeMode.NIGHT
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = resolved != ThemeMode.NIGHT
-                isAppearanceLightNavigationBars = resolved != ThemeMode.NIGHT
+                isAppearanceLightStatusBars = darkIcons
+                isAppearanceLightNavigationBars = darkIcons
             }
+            // Ekranlar arasında geçerken altta pencerenin rengi görünür.
+            window.setBackgroundDrawable(colors.background.toArgb().toDrawable())
         }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUiTheme provides resolved,
         LocalPageTheme provides pageThemeFor(themeMode),
+        LocalAppTheme provides theme,
+        LocalPageColors provides pageColors,
     ) {
-        MaterialTheme(colorScheme = colors, shapes = SharpShapes, content = content)
+        MaterialTheme(colorScheme = colors, shapes = shapes, typography = typography, content = content)
     }
 }
