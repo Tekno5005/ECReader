@@ -1,5 +1,5 @@
 import subprocess, time, re, sys, sqlite3, os, base64, glob, xml.etree.ElementTree as ET
-P='io.github.tekno5005.ecreader'; fails=[]; W,H=1080,2340
+P='io.github.tekno5005.ecreader'; fails=[]; W,H=1080,2340; KISIM=sys.argv[1]
 def adb(*a, bin=False):
     r=subprocess.run(['adb',*a],capture_output=True,timeout=180)
     return r.stdout if bin else (r.stdout+r.stderr).decode(errors='replace')
@@ -107,76 +107,82 @@ ok('Oz (EPUB3 bilgisi)',s.get('Oz')==['oz-1.epub','oz-2.epub'],s); ok('tek kitap
 ok('eski raf oldugu gibi',s.get('Eskiler')==['dracula.epub','holmes-3.epub'] and s.get('Boş raf')==[],s)
 print(db('select fileName,series,seriesIndex from books'))
 
-print('\n# 3. ekranlar')
-print(texts()); shot('01-liste')
-if has('Izgara görünümü'): tap('Izgara görünümü')
-t=texts(); print(t); shot('02-izgara')
-ok('raflar ana listede',all(any(x in y for y in t) for x in ('Sherlock Holmes','Eskiler')) and has('4 kitap'),t); ok('icindekiler ayrica listede degil',not any('Kızıl Dosya' in x or 'Drac' in x for x in t),t)
-ok('baslikta tum kitaplar sayiliyor',any('Tüm kitaplar (14)' in x for x in t),t)
-if not nodes('Sherlock Holmes'): swipe()
-tap('Sherlock Holmes'); t=texts(); print(t); shot('03-raf-izgara')
-order=[x for x in t if x in ('Kızıl Dosya','Dörtlerin İmzası','Korku Vadisi','Holmes Anıları')]
-ok('raf acildi, seri sirasinda',order==['Kızıl Dosya','Dörtlerin İmzası','Korku Vadisi','Holmes Anıları'],t)
-ok('rafta telefon klasoru dugmesi yok','Klasör ekle' not in t,t)
-tap('Liste görünümü'); shot('04-raf-liste'); tap('Izgara görünümü')
-sh('input keyevent 4'); time.sleep(2); ok('geri tusu kutuphaneye doner',has('Kütüphane') and has('Sherlock'),texts())
+if KISIM=='a':
+    print('\n# 3. ekranlar')
+    print(texts()); shot('01-liste')
+    if has('Izgara görünümü'): tap('Izgara görünümü')
+    t=texts(); print(t); shot('02-izgara')
+    ok('raflar ana listede',all(any(x in y for y in t) for x in ('Sherlock Holmes','Eskiler')) and has('4 kitap'),t); ok('icindekiler ayrica listede degil',not any('Kızıl Dosya' in x or 'Drac' in x for x in t),t)
+    ok('baslikta tum kitaplar sayiliyor',any('Tüm kitaplar (14)' in x for x in t),t)
+    if not nodes('Sherlock Holmes'): swipe()
+    tap('Sherlock Holmes'); t=texts(); print(t); shot('03-raf-izgara')
+    order=[x for x in t if x in ('Kızıl Dosya','Dörtlerin İmzası','Korku Vadisi','Holmes Anıları')]
+    ok('raf acildi, seri sirasinda',order==['Kızıl Dosya','Dörtlerin İmzası','Korku Vadisi','Holmes Anıları'],t)
+    ok('rafta telefon klasoru dugmesi yok','Klasör ekle' not in t,t)
+    tap('Liste görünümü'); shot('04-raf-liste'); tap('Izgara görünümü')
+    sh('input keyevent 4'); time.sleep(2); ok('geri tusu kutuphaneye doner',has('Kütüphane') and has('Sherlock'),texts())
 
-print('\n# 4. elle cikarma kalici')
-tap('Sherlock Holmes'); tap('Rafı düzenle'); print(texts()); shot('05-raf-duzenle'); tap('Korku Vadisi'); tap('Kaydet'); time.sleep(2)
-ok('elle cikti','holmes-4.epub' not in shelf('Sherlock Holmes'),shelves())
-stop(); edit(lambda c: c.execute("update books set coverState=0")); start(8); wait(lambda: pending()==0,60); time.sleep(3)
-ok('yeniden okununca geri donmedi','holmes-4.epub' not in shelf('Sherlock Holmes') and 'holmes-3.epub' not in shelf('Sherlock Holmes'),shelves())
+    print('\n# 4. elle cikarma kalici')
+    tap('Sherlock Holmes'); tap('Rafı düzenle'); print(texts()); shot('05-raf-duzenle'); tap('Korku Vadisi'); tap('Kaydet'); time.sleep(2)
+    ok('elle cikti','holmes-4.epub' not in shelf('Sherlock Holmes'),shelves())
+    stop(); edit(lambda c: c.execute("update books set coverState=0")); start(8); wait(lambda: pending()==0,60); time.sleep(3)
+    ok('yeniden okununca geri donmedi','holmes-4.epub' not in shelf('Sherlock Holmes') and 'holmes-3.epub' not in shelf('Sherlock Holmes'),shelves())
 
-print('\n# 5. toplu ekleme')
-tap('Diğer'); print(texts()); shot('06-menu'); tap('Yeni raf'); tap('Raf adı'); sh('input text Tarih'); time.sleep(1); sh('input keyevent 4'); time.sleep(1)
-tap('Kitap ara'); sh('input text tarihi'); time.sleep(1.5); sh('input keyevent 4'); time.sleep(1)
-for b in ('Dünya Tarihi 1','Dünya Tarihi 2','Dünya Tarihi 10'): tap(b,exact=True)
-shot('07-yeni-raf'); ok('3 kitap secildi',has('3 kitap seçildi'),texts()); tap('Kaydet'); time.sleep(2)
-ok('uc kitap birden rafta',shelf('Tarih')==['dunya 1.epub','dunya 10.epub','dunya 2.epub'],shelves())
-tap('Diğer'); tap('Yeni raf'); tap('Raf adı'); sh('input text oz'); time.sleep(1); ok('ayni ad kabul edilmez',has('Bu adda bir raf var'),texts()); sh('input keyevent 4'); time.sleep(1); tap('Vazgeç')
-for _ in range(3):
-    if nodes('Tarih',True): break
-    swipe()
-tap('Tarih',exact=True); t=texts(); ok('sayili basliklar dogru sirada',[x for x in t if x.startswith('Dünya')]==['Dünya Tarihi 1','Dünya Tarihi 2','Dünya Tarihi 10'],t); shot('08-tarih-raf')
-
-print('\n# 6. kapak gizleme ve sira')
-tap('Dünya Tarihi 10',exact=True); time.sleep(5); sh('input keyevent 4'); time.sleep(3)
-ok('kitaptan rafa donulur',has('Dünya Tarihi 2'),texts())
-tap('Dünya Tarihi 10',long=True,exact=True); print(texts()); tap('Kitap bilgisini düzenle'); print(texts()); shot('09-kitap-bilgisi')
-tap('Raftaki sırası'); sh('input text 0,5'); time.sleep(1); sh('input keyevent 4'); time.sleep(1); tap('Kapağı gizle'); tap('Kaydet'); time.sleep(2)
-print(db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")); ok('gizleme ve sira kaydedildi',db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")==[(0.5,1)])
-sh('input keyevent 4'); time.sleep(2); t=texts(); ok('sirasi verilen one gecti',[x for x in t if x.startswith('Dünya')][:1]==['Dünya Tarihi 10'],t); shot('10-gizli-rafta')
-sh('input keyevent 4'); time.sleep(2); swipe(False); swipe(False); swipe(False); shot('11-gizli-ana-ekran')
-if not nodes('Tarih',True): swipe(); shot('11b-gizli-yigin')
-
-print('\n# 7. son okunanlar')
-swipe(False); swipe(False); ok('satir var',has('Okumaya devam et'),texts()); tap('Diğer'); tap('Son okunanları gizle'); time.sleep(1); ok('satir gitti',not has('Okumaya devam et'),texts()); shot('12-satir-kapali')
-stop(); start(5); ok('yeniden acinca da kapali',not has('Okumaya devam et') and has('Kütüphane'),texts()); tap('Diğer'); tap('Son okunanları göster'); time.sleep(1); ok('satir geri geldi',has('Okumaya devam et'),texts())
-
-print('\n# 8. yeni kitap, raf silme')
-stop(); put('/tmp/ornek/sonra/holmes-6.epub'); start(8); ok('yeni kitap serisine girdi',wait(lambda: 'holmes-6.epub' in shelf('Sherlock Holmes'),40),shelves())
-for r in ('Oz','Eskiler'):
-    for _ in range(4):
-        if nodes(r,True): break
+    print('\n# 5. toplu ekleme')
+    tap('Diğer'); print(texts()); shot('06-menu'); tap('Yeni raf'); tap('Raf adı'); sh('input text Tarih'); time.sleep(1); sh('input keyevent 4'); time.sleep(1)
+    tap('Kitap ara'); sh('input text tarihi'); time.sleep(1.5); sh('input keyevent 4'); time.sleep(1)
+    for b in ('Dünya Tarihi 1','Dünya Tarihi 2','Dünya Tarihi 10'): tap(b,exact=True)
+    shot('07-yeni-raf'); ok('3 kitap secildi',has('3 kitap seçildi'),texts()); tap('Kaydet'); time.sleep(2)
+    ok('uc kitap birden rafta',shelf('Tarih')==['dunya 1.epub','dunya 10.epub','dunya 2.epub'],shelves())
+    tap('Diğer'); tap('Yeni raf'); tap('Raf adı'); sh('input text oz'); time.sleep(1); ok('ayni ad kabul edilmez',has('Bu adda bir raf var'),texts()); sh('input keyevent 4'); time.sleep(1); tap('Vazgeç')
+    for _ in range(3):
+        if nodes('Tarih',True): break
         swipe()
-    tap(r,exact=True); tap('Rafı sil'); shot('13-raf-sil') if r=='Oz' else None; tap('Sil',exact=True); time.sleep(2); ok(r+' silindi, kutuphaneye donuldu',r not in shelves() and has('Kütüphane'),texts())
-stop(); edit(lambda c: c.execute("update books set coverState=0")); start(8); wait(lambda: pending()==0,60); time.sleep(3); s=shelves(); print(s)
-ok('silinen raf geri gelmedi','Oz' not in s and 'Eskiler' not in s and 'holmes-3.epub' not in s['Sherlock Holmes'],s); ok('kitaplar duruyor',db('select count(*) from books')[0][0]==16)
-tap('Diğer'); tap('Yeni raf'); 
+    tap('Tarih',exact=True); t=texts(); ok('sayili basliklar dogru sirada',[x for x in t if x.startswith('Dünya')]==['Dünya Tarihi 1','Dünya Tarihi 2','Dünya Tarihi 10'],t); shot('08-tarih-raf')
 
-print('\n# 9. raflar penceresinden iki raf')
-tap('Vazgeç')
-tap('Ara',exact=True); sh('input text dracula'); time.sleep(2); sh('input keyevent 4'); time.sleep(1); tap('Drac',long=True,last=True); tap('Raflar'); tap('Tarih'); ok('pencere acik kaldi',has('Yeni raf'),texts()); tap('Sherlock Holmes'); tap('Tamam'); print(shelves()); ok('iki rafta birden','dracula.epub' in shelf('Tarih') and 'dracula.epub' in shelf('Sherlock Holmes'),shelves())
-stop(); start(5)
+    print('\n# 6. kapak gizleme ve sira')
+    tap('Dünya Tarihi 10',exact=True); time.sleep(5); sh('input keyevent 4'); time.sleep(3)
+    ok('kitaptan rafa donulur',has('Dünya Tarihi 2'),texts())
+    tap('Dünya Tarihi 10',long=True,exact=True); print(texts()); tap('Kitap bilgisini düzenle'); print(texts()); shot('09-kitap-bilgisi')
+    tap('Raftaki sırası'); sh('input text 0,5'); time.sleep(1); sh('input keyevent 4'); time.sleep(1); tap('Kapağı gizle'); tap('Kaydet'); time.sleep(2)
+    print(db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")); ok('gizleme ve sira kaydedildi',db(f"select customSeriesIndex,coverHidden from book_marks where bookKey='{K['dunya 10.epub']}'")==[(0.5,1)])
+    sh('input keyevent 4'); time.sleep(2); t=texts(); ok('sirasi verilen one gecti',[x for x in t if x.startswith('Dünya')][:1]==['Dünya Tarihi 10'],t); shot('10-gizli-rafta')
+    sh('input keyevent 4'); time.sleep(2); swipe(False); swipe(False); swipe(False); shot('11-gizli-ana-ekran')
+    if not nodes('Tarih',True): swipe(); shot('11b-gizli-yigin')
 
-print('\n# 10. temalar ve ekranlar')
-for tema in ('Gece','Sepya','Açık'):
-    tap('Diğer'); tap('Tema'); tap(tema,exact=True); shot('20-tema-'+tema)
-size(1812,2176,420); start(3); shot('21-fold-izgara'); tap('Sherlock Holmes'); shot('22-fold-raf'); tap('Rafı düzenle'); shot('23-fold-duzenle'); tap('Vazgeç'); tap('Kütüphaneye dön'); tap('Liste görünümü'); shot('24-fold-liste')
-size(1600,2560,320); start(3); shot('25-tablet-liste'); tap('Izgara görünümü'); shot('26-tablet-izgara')
-size(0,0,0)
+if KISIM=='b':
+    if has('Izgara görünümü'): tap('Izgara görünümü')
+    stop(); edit(lambda c: (c.execute("insert into shelves(name,createdAt) values('Tarih',1)"),c.execute("insert into shelf_books select (select id from shelves where name='Tarih'),fingerprint from books where fileName='dunya 1.epub'"))); start(5)
+    print('\n# 7. son okunanlar')
+    swipe(False); swipe(False); ok('satir var',has('Okumaya devam et'),texts()); tap('Diğer'); tap('Son okunanları gizle'); time.sleep(1); ok('satir gitti',not has('Okumaya devam et'),texts()); shot('12-satir-kapali')
+    stop(); start(5); ok('yeniden acinca da kapali',not has('Okumaya devam et') and has('Kütüphane'),texts()); tap('Diğer'); tap('Son okunanları göster'); time.sleep(1); ok('satir geri geldi',has('Okumaya devam et'),texts())
 
-print('\n# 11. temiz kurulum')
-sh(f'pm clear {P}'); start(6); ok('bos kutuphane acilir',has('Henüz klasör eklenmedi'),texts())
+    print('\n# 8. yeni kitap, raf silme')
+    stop(); put('/tmp/ornek/sonra/holmes-6.epub'); start(8); ok('yeni kitap serisine girdi',wait(lambda: 'holmes-6.epub' in shelf('Sherlock Holmes'),40),shelves())
+    for r in ('Oz','Eskiler'):
+        for _ in range(4):
+            if nodes(r,True): break
+            swipe()
+        tap(r,exact=True); tap('Rafı sil'); shot('13-raf-sil') if r=='Oz' else None; tap('Sil',exact=True); time.sleep(2); ok(r+' silindi, kutuphaneye donuldu',r not in shelves() and has('Kütüphane'),texts())
+    stop(); edit(lambda c: c.execute("update books set coverState=0")); start(8); wait(lambda: pending()==0,60); time.sleep(3); s=shelves(); print(s)
+    ok('silinen raf geri gelmedi','Oz' not in s and 'Eskiler' not in s and 'holmes-3.epub' not in s['Sherlock Holmes'],s); ok('kitaplar duruyor',db('select count(*) from books')[0][0]==16)
+    tap('Diğer'); tap('Yeni raf'); 
+
+    print('\n# 9. raflar penceresinden iki raf')
+    tap('Vazgeç')
+    tap('Ara',exact=True); sh('input text dracula'); time.sleep(2); sh('input keyevent 4'); time.sleep(1); tap('Drac',long=True,last=True); tap('Raflar'); tap('Tarih'); ok('pencere acik kaldi',has('Yeni raf'),texts()); tap('Sherlock Holmes'); tap('Tamam'); print(shelves()); ok('iki rafta birden','dracula.epub' in shelf('Tarih') and 'dracula.epub' in shelf('Sherlock Holmes'),shelves())
+    stop(); start(5)
+
+    print('\n# 11. temiz kurulum')
+    sh(f'pm clear {P}'); start(6); ok('bos kutuphane acilir',has('Henüz klasör eklenmedi'),texts())
+if KISIM=='c':
+    if has('Izgara görünümü'): tap('Izgara görünümü')
+    print('\n# 10. temalar ve ekranlar')
+    for tema in ('Gece','Sepya','Açık'):
+        tap('Diğer'); tap('Tema'); tap(tema,exact=True); shot('20-tema-'+tema)
+    size(1812,2176,420); start(3); shot('21-fold-izgara'); tap('Sherlock Holmes'); shot('22-fold-raf'); tap('Rafı düzenle'); shot('23-fold-duzenle'); tap('Vazgeç'); tap('Kütüphaneye dön'); tap('Liste görünümü'); shot('24-fold-liste')
+    size(1600,2560,320); start(3); shot('25-tablet-liste'); tap('Izgara görünümü'); shot('26-tablet-izgara')
+    size(0,0,0)
+
 c=sh('logcat -d -b crash'); ok('cokme yok','Process: '+P not in c,c[-3000:])
 print('\nSONUC API',api,'KALAN:',fails); sys.exit(bool(fails))
