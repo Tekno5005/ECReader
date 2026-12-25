@@ -164,7 +164,7 @@ internal class DocxParser(private val office: OfficeFile, private val title: Str
                 }
             }
         }
-        out.append("<table class=\"tb\">")
+        out.append(OfficeDrawing.tableStart(rows.flatten().maxOfOrNull { it.column + it.span } ?: 0))
         for (row in kept) {
             out.append("<tr>")
             for (cell in row) {

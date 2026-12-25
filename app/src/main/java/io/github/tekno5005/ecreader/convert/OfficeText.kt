@@ -160,9 +160,10 @@ internal fun bullet(sign: String): String {
 internal const val OFFICE_CSS = ".doc{text-align:left}h4.doc{margin:1.2em 0 .5em}.caps{text-transform:uppercase}" +
     ".none{font-style:italic;opacity:.7}.li{text-indent:-1.5em}.no{display:inline-block;min-width:1.5em;text-indent:0}" +
     // Metin tablosu sayfaya sığdırılır: sayfalı görünümde taşan sütun görünmezdi.
-    ".tb{border-collapse:collapse;width:100%;margin:1em 0;font-size:.85em}" +
+    ".tb{border-collapse:collapse;width:100%;margin:1em 0}" +
     ".tb td,.sh td{border:1px solid;padding:.25em .35em;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}" +
-    ".tb p{margin:0 0 .3em}" +
+    // ReadiumCSS paragrafı 1rem yapar (!important); hücrede tablonun boyutu geçerlidir.
+    "html:root table.tb p{margin:0 0 .3em;font-size:inherit!important}" +
     // Excel sayfası sığdırılmaz, yana kayar; sütun genişlikleri sayfanın her parçasında aynıdır.
     ".shw{overflow-x:auto;margin:0}table.sh{border-collapse:collapse;table-layout:fixed;max-width:none;font-size:.8em}" +
     ".sh td{text-align:left;line-height:1.3}.sh td.nu{text-align:right}" +

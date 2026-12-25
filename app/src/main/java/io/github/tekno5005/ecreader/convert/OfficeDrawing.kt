@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.convert
 
 import org.xmlpull.v1.XmlPullParser
+import java.util.Locale
 
 /** Üç belge türünde ortak çizim dili (DrawingML): resimler, metin kutuları, SmartArt. */
 internal class OfficeDrawing(private val office: OfficeFile) {
@@ -167,6 +168,14 @@ internal class OfficeDrawing(private val office: OfficeFile) {
         }
 
         private const val MAX_INDENT = 6.0
+
+        /** Sayfaya sığdırılan tablo; çok sütunluda yazı küçülür, yoksa sözcükler harf harf bölünürdü. */
+        fun tableStart(columns: Int): String {
+            val size = (0.85 * READABLE_COLUMNS / columns.coerceAtLeast(READABLE_COLUMNS)).coerceAtLeast(0.5)
+            return "<table class=\"tb\" style=\"font-size:${"%.2f".format(Locale.ROOT, size)}em\">"
+        }
+
+        private const val READABLE_COLUMNS = 5
 
         private fun autoNumber(value: Int, type: String): String {
             val number = listNumber(value, type)
