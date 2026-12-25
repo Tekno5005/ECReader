@@ -1,0 +1,57 @@
+name: Emulator denemesi (gecici)
+on:
+  push:
+    branches: [sozluk-alt-cizgi-deneme]
+permissions:
+  contents: read
+jobs:
+  derle:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: {distribution: temurin, java-version: 17, cache: gradle}
+      - run: |
+          python3 - <<'P'
+          f='app/src/main/java/io/github/tekno5005/ecreader/MainActivity.kt'; s=open(f).read(); a='        enableEdgeToEdge()\n'; assert s.count(a)==1
+          open(f,'w').write(s.replace(a,a+'        android.webkit.WebView.setWebContentsDebuggingEnabled(true)\n'))
+          P
+          ./gradlew --no-daemon -q :app:assembleDebug :sample-plugin:assembleDebug
+          mkdir cikti; mv app/build/outputs/apk/debug/app-debug.apk cikti/yeni.apk; mv sample-plugin/build/outputs/apk/debug/*.apk cikti/ornek.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: {name: apk, path: cikti, retention-days: 1}
+  dene:
+    needs: derle
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 35, betik: a.py}
+          - {api: 35, betik: b.py}
+          - {api: 35, betik: c.py}
+          - {api: 35, betik: d.py}
+          - {api: 26, betik: a.py}
+          - {api: 26, betik: b.py}
+          - {api: 26, betik: c.py}
+    name: ${{ matrix.betik }} api${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@v5
+        with: {name: apk, path: /tmp}
+      - name: emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          (yes || true) | $S/sdkmanager --licenses >/dev/null || true
+          $S/sdkmanager --install "system-images;android-${{ matrix.api }};google_apis;x86_64" emulator platform-tools >/dev/null
+          export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          echo no | $S/avdmanager create avd -n t -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_5
+          nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072 > /tmp/emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu.log; exit 1; }
+          sleep 15; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+          (which convert) || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install websocket-client
+          /tmp/v/bin/python -u deneme/${{ matrix.betik }}
