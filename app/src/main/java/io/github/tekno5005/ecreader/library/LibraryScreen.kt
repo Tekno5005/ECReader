@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Square
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.AlertDialog
@@ -107,6 +108,7 @@ import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.data.isOpenedFiles
 import io.github.tekno5005.ecreader.data.treeRoot
 import io.github.tekno5005.ecreader.plugins.PluginRepository
+import io.github.tekno5005.ecreader.reader.ReadingScreenSheet
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
@@ -157,6 +159,7 @@ fun LibraryScreen(
 
     var searching by rememberSaveable { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
+    var showScreen by remember { mutableStateOf(false) }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.addFolder(uri)
@@ -255,6 +258,7 @@ fun LibraryScreen(
                 onPlugins = onOpenPlugins,
                 onSync = onOpenSync,
                 onThemes = onOpenThemes,
+                onScreen = { showScreen = true },
                 onLicenses = onOpenLicenses,
             )
         },
@@ -372,6 +376,10 @@ fun LibraryScreen(
         }
     }
 
+    if (showScreen) {
+        ReadingScreenSheet(settings = container.settings, kind = null, onDismiss = { showScreen = false })
+    }
+
     if (showFolders) {
         FoldersDialog(
             folders = state.folders,
@@ -407,6 +415,7 @@ private fun LibraryTopBar(
     onPlugins: () -> Unit,
     onSync: () -> Unit,
     onThemes: () -> Unit,
+    onScreen: () -> Unit,
     onLicenses: () -> Unit,
 ) {
     var sortMenu by remember { mutableStateOf(false) }
@@ -513,6 +522,7 @@ private fun LibraryTopBar(
                             Icons.Filled.History,
                             vm::toggleContinueReading,
                         )
+                        Item("Okuma ekranı", Icons.Filled.TouchApp, onScreen)
                         Item("Lisanslar", Icons.Filled.Info, onLicenses)
                     }
                     val night = LocalUiTheme.current == ThemeMode.NIGHT

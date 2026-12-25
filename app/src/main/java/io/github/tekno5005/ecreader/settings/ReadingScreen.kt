@@ -1,0 +1,19 @@
+/*
+ * ECReader - açık kaynak e-kitap okuyucu
+ * Copyright (C) 2026 ECReader katkıcıları
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.tekno5005.ecreader.settings
+
+import android.content.pm.ActivityInfo
+
+/**
+ * Uygulamanın ekran yönü. Android 16, büyük ekranda (en dar kenarı 600 dp ve üstü) dikey ve yatay isteğini
+ * uygulamaz; [CURRENT] orada da geçerlidir.
+ */
+enum class ScreenOrientation(val label: String, val request: Int) {
+    SYSTEM("Sistemi izle", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED),
+    PORTRAIT("Dikey", ActivityInfo.SCREEN_ORIENTATION_PORTRAIT),
+    LANDSCAPE("Yatay", ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE),
+    CURRENT("Şimdiki yönde kal", ActivityInfo.SCREEN_ORIENTATION_LOCKED),
+}

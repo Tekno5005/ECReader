@@ -12,6 +12,7 @@ import android.view.ActionMode
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.fragment.app.FragmentActivity
@@ -105,6 +106,8 @@ class MainActivity : FragmentActivity() {
             val themeMode by container.settings.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
+            val orientation by container.settings.orientation.collectAsStateWithLifecycle(initialValue = null)
+            LaunchedEffect(orientation) { orientation?.let { requestedOrientation = it.request } }
             // null = ayar henüz okunmadı; o anda çizilseydi kurulu temadan önce uygulamanın kendi görünümü parlardı.
             val theme by produceState<Selected?>(null) { container.settings.installedTheme.collect { value = Selected(it?.theme) } }
             theme?.let {

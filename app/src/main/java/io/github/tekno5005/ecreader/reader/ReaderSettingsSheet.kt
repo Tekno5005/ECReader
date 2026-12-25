@@ -98,8 +98,15 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val autoOpen by settings.autoOpenLast.collectAsStateWithLifecycle(initialValue = false)
 
+    var screen by remember { mutableStateOf(false) }
+
     fun update(change: (ReadingStyle) -> ReadingStyle) {
         scope.launch { settings.updateReadingStyle(change) }
+    }
+
+    if (screen) {
+        ReadingScreenSheet(settings, kind, onDismiss, onBack = { screen = false })
+        return
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -134,6 +141,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                     }
                 }
             }
+            LinkSetting("Okuma ekranı", hint = "Ekran yönü") { screen = true }
 
             if (kind != ReaderKind.PDF) {
                 FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }
@@ -277,8 +285,26 @@ private fun ValueText(text: String, onClick: () -> Unit, family: FontFamily? = n
     }
 }
 
+/** Başka bir ayar sayfasını açan satır. */
 @Composable
-private fun <T> OptionSetting(
+private fun LinkSetting(label: String, hint: String, onClick: () -> Unit) {
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+internal fun <T> OptionSetting(
     label: String,
     items: List<T>,
     selected: T,
