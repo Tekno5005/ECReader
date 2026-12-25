@@ -6,15 +6,26 @@
 package io.github.tekno5005.ecreader.navigation
 
 import android.net.Uri
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.incoming.IncomingFileException
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.licenses.LicensesScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
@@ -26,6 +37,7 @@ import io.github.tekno5005.ecreader.plugins.PluginsScreen
 import io.github.tekno5005.ecreader.plugins.SourceScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
@@ -46,7 +58,7 @@ object Routes {
 }
 
 @Composable
-fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String?>) {
+fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String?>, incomingFile: MutableStateFlow<Uri?>) {
     val nav = rememberNavController()
     // Kapanan ekran, geçiş bitene kadar dokunulabilir durur. Hızlı ikinci dokunuş aynı ekranı bir daha açmasın;
     // geri düğmesinde de alttaki ekranı kapatmasın (kütüphane de kapanınca boş ekran kalırdı).
@@ -55,10 +67,10 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         nav.popBackStack(route, inclusive = true)
     }
     // Açılışta son kitap: Activity her oluşturulduğunda bir kez; geri tuşu kütüphaneye döner.
-    // Bildirimle açıldıysa onun yerine bildirimin kitabı gösterilir.
-    val fromNotice = remember { noticeBook.value != null }
+    // Bildirimle veya başka uygulamadan bir dosyayla açıldıysa onun yerine o kitap gösterilir.
+    val bookGiven = remember { noticeBook.value != null || incomingFile.value != null }
     LaunchedEffect(Unit) {
-        if (fromNotice || !container.settings.autoOpenLast.first()) return@LaunchedEffect
+        if (bookGiven || !container.settings.autoOpenLast.first()) return@LaunchedEffect
         val last = container.library.lastOpenedBookId() ?: return@LaunchedEffect
         if (nav.currentDestination?.route == Routes.LIBRARY) open(Routes.reader(last))
     }
@@ -70,6 +82,25 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 nav.navigate(Routes.novel(book.pkg, book.url)) { popUpTo(Routes.LIBRARY) }
             }
             noticeBook.compareAndSet(id, null)
+        }
+    }
+    var incomingError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        // Yeni dosya gelince veya bekleme penceresi kapatılınca süren kopyalama bırakılır.
+        incomingFile.collectLatest { file ->
+            if (file == null) return@collectLatest
+            incomingError = null
+            try {
+                val id = container.incoming.receive(file)
+                val shown = nav.currentBackStackEntry
+                // Kitap zaten ekrandaysa olduğu gibi kalır.
+                if (shown?.destination?.route != Routes.READER || shown.arguments?.getLong("bookId") != id) {
+                    nav.navigate(Routes.reader(id)) { popUpTo(Routes.LIBRARY) }
+                }
+            } catch (e: IncomingFileException) {
+                incomingError = e.message
+            }
+            incomingFile.compareAndSet(file, null)
         }
     }
     NavHost(navController = nav, startDestination = Routes.LIBRARY) {
@@ -163,5 +194,20 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onBack = { close(Routes.CHAPTER) },
             )
         }
+    }
+
+    val receiving by incomingFile.collectAsStateWithLifecycle()
+    if (receiving != null) {
+        Dialog(onDismissRequest = { incomingFile.value = null }, DialogProperties(dismissOnClickOutside = false)) {
+            CircularProgressIndicator()
+        }
+    }
+    incomingError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { incomingError = null },
+            title = { Text("Dosya açılamadı") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { incomingError = null }) { Text("Tamam") } },
+        )
     }
 }

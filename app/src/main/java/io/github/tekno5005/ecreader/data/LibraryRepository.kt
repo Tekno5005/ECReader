@@ -45,6 +45,7 @@ class LibraryRepository(
     private val releaseFolder: suspend (treeUri: String) -> Unit,
 ) {
     private val resolver = context.contentResolver
+    private val openedDir = openedFilesDir(context)
     private val dao = db.libraryDao()
     private val marksDao = db.bookMarksDao()
     private val scanMutex = Mutex()
@@ -136,7 +137,7 @@ class LibraryRepository(
     suspend fun deleteFile(bookId: Long): DeleteFileResult = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext DeleteFileResult.FAILED
         val folder = dao.folder(book.folderId) ?: return@withContext DeleteFileResult.FAILED
-        val writable = resolver.persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder.treeUri }
+        val writable = folder.isOpenedFiles || resolver.persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder.treeUri }
         if (!writable) return@withContext DeleteFileResult.NEEDS_PERMISSION
         val file = Uri.parse(book.documentUri)
         val deleted = try {
@@ -220,6 +221,56 @@ class LibraryRepository(
         marksDao.deleteShelves(from)
     }
 
+    // --- Başka uygulamadan açılan dosya ---
+
+    /**
+     * [file]'ı taşıyarak kütüphaneye ekler ve açılmış sayar. Aynı içerik kütüphanede varsa ikinci kopya oluşmaz, o kitap
+     * döner; kütüphaneden kaldırılmışsa geri gelir.
+     *
+     * @return kitabın numarası
+     * @throws IOException kaydedilemedi
+     */
+    suspend fun addOpenedFile(file: File, name: String, format: BookFormat): Long = withContext(Dispatchers.IO) {
+        val key = Fingerprint.of(resolver, Uri.fromFile(file), file.length()) ?: throw IOException("Dosya okunamadı.")
+        val id = dao.booksWithFingerprint(key).firstOrNull(::canOpen)?.id ?: insertOpenedFile(file, name, format, key)
+        if (marksDao.marks(key)?.hidden == true) updateMarks(id) { it.copy(hidden = false) }
+        dao.markOpened(id, System.currentTimeMillis())
+        enrichInBackground()
+        id
+    }
+
+    private suspend fun insertOpenedFile(file: File, name: String, format: BookFormat, key: String): Long {
+        val now = System.currentTimeMillis()
+        val tree = OPENED_FILES.toString()
+        dao.insertFolder(FolderEntity(treeUri = tree, displayName = "Açılan dosyalar", addedAt = now))
+        val folder = dao.folderByUri(tree) ?: throw IOException("Klasör kaydı oluşturulamadı.")
+
+        // 80 karakter, UTF-8'de ek ve uzantıyla birlikte 255 baytlık sınırı aşmaz.
+        val base = safeFileName(name.replace(BOOK_EXTENSION, ""), maxLength = 80)
+        val target = generateSequence(1) { it + 1 }
+            .map { File(openedDir, if (it == 1) "$base.${format.extension}" else "$base ($it).${format.extension}") }
+            .first { !it.exists() }
+        if (!file.renameTo(target)) throw IOException("Dosya kaydedilemedi.")
+
+        val documentUri = DocumentsContract.buildDocumentUriUsingTree(OPENED_FILES, target.name).toString()
+        dao.insertBooks(
+            listOf(
+                BookEntity(
+                    folderId = folder.id,
+                    documentUri = documentUri,
+                    fileName = target.name,
+                    title = titleFromFileName(target.name),
+                    format = format,
+                    sizeBytes = target.length(),
+                    lastModified = target.lastModified(),
+                    fingerprint = key,
+                    addedAt = now,
+                ),
+            ),
+        )
+        return dao.bookId(documentUri)
+    }
+
     /** @return yeni eklendiyse true, zaten varsa false. SecurityException fırlatabilir. */
     suspend fun addFolder(treeUri: Uri): Boolean = withContext(Dispatchers.IO) {
         resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -274,8 +325,9 @@ class LibraryRepository(
     }
 
     private suspend fun syncFolder(folder: FolderEntity): Pair<Int, Int> {
-        val scan = scanner.scan(Uri.parse(folder.treeUri))
+        // Kayıtlar listeden önce okunur: tarama sürerken eklenen dosya ([addOpenedFile]) silinmiş sanılmasın.
         val existing = dao.snapshots(folder.id).associateBy { it.documentUri }
+        val scan = scanner.scan(Uri.parse(folder.treeUri))
         val now = System.currentTimeMillis()
 
         val toInsert = mutableListOf<BookEntity>()
@@ -451,4 +503,8 @@ class LibraryRepository(
 
     private fun titleFromFileName(name: String): String =
         name.substringBeforeLast('.').removeSuffix(".fb2").replace('_', ' ').trim().ifEmpty { name }
+
+    private companion object {
+        val BOOK_EXTENSION = Regex("\\.(pdf|epub|txt|fb2|fb2\\.zip|cbz)$", RegexOption.IGNORE_CASE)
+    }
 }

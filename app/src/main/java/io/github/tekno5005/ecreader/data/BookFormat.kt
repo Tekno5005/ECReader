@@ -5,12 +5,18 @@
  */
 package io.github.tekno5005.ecreader.data
 
+import java.io.File
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
+
 enum class BookFormat {
     PDF,
     EPUB,
     TXT,
     FB2,
     CBZ;
+
+    val extension: String get() = name.lowercase()
 
     /** Paylaşırken bildirilen tür. */
     val mimeType: String
@@ -36,6 +42,44 @@ enum class BookFormat {
                 mimeType == "application/epub+zip" -> EPUB
                 else -> null
             }
+        }
+
+        private const val HEAD_BYTES = 4096
+        private const val PDF_HEADER_BYTES = 1024
+
+        /**
+         * Başka uygulamadan gelen dosyanın biçimi. Adı ve türü eksik ya da yanlış olabildiğinden içeriğe bakılır; içeriği
+         * ayırt edilemeyen TXT ile CBZ'de ada ve türe.
+         *
+         * @return null: kitap değil ya da bozuk
+         */
+        fun detectContent(file: File, fileName: String, mimeType: String?): BookFormat? {
+            val bytes = ByteArray(HEAD_BYTES)
+            val count = file.inputStream().use { it.read(bytes) }
+            if (count <= 0) return null
+            val head = String(bytes, 0, count, Charsets.ISO_8859_1)
+            val named = detect(fileName, mimeType)
+            return when {
+                "%PDF-" in head.take(PDF_HEADER_BYTES) -> PDF
+                head.startsWith("PK\u0003\u0004") -> detectZip(file, named, mimeType)
+                "<FictionBook" in head || named == FB2 -> FB2
+                named == TXT || mimeType == TXT.mimeType -> TXT
+                else -> null
+            }
+        }
+
+        private fun detectZip(file: File, named: BookFormat?, mimeType: String?): BookFormat? = try {
+            // Adlar UTF-8 olmayabilir; burada yalnızca uzantılara bakılır.
+            ZipFile(file, Charsets.ISO_8859_1).use { zip ->
+                when {
+                    zip.getEntry("META-INF/container.xml") != null -> EPUB
+                    zip.entries().asSequence().any { it.name.endsWith(".fb2", ignoreCase = true) } -> FB2
+                    named == CBZ || mimeType == CBZ.mimeType || mimeType == "application/x-cbz" -> CBZ
+                    else -> null
+                }
+            }
+        } catch (e: ZipException) {
+            null
         }
     }
 }
