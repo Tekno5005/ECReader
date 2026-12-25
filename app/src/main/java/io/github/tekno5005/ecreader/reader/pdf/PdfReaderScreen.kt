@@ -88,6 +88,7 @@ import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.pageColorFilter
 import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.reader.savedWordLine
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
@@ -97,6 +98,7 @@ import io.github.tekno5005.ecreader.stats.CountReadingTime
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.ui.theme.OnPage
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import kotlin.math.abs
 import kotlin.math.min
@@ -167,6 +169,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedWords by remember(container) { container.words.observeSaved() }.collectAsStateWithLifecycle(initialValue = SavedWords.NONE)
 
     val nav = remember(doc) { PdfNavigator(ready.initialPage, ready.initialFraction) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
@@ -231,6 +234,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
                 doc = doc,
                 nav = nav,
                 mark = mark,
+                savedWords = savedWords,
                 onSave = vm::savePosition,
                 onTap = { chromeVisible = !chromeVisible },
                 onScrollStart = { chromeVisible = false },
@@ -241,6 +245,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
                 doc = doc,
                 nav = nav,
                 mark = mark,
+                savedWords = savedWords,
                 twoPages = twoPages,
                 onSave = vm::savePosition,
                 onTap = { chromeVisible = !chromeVisible },
@@ -284,6 +289,7 @@ internal fun VerticalPages(
     doc: PagedDocument,
     nav: PdfNavigator,
     mark: SpokenMark?,
+    savedWords: SavedWords,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
     onTap: () -> Unit,
     onScrollStart: () -> Unit,
@@ -480,6 +486,7 @@ internal fun VerticalPages(
                             widthPx = pageWidthPx,
                             aspect = aspects[index],
                             marks = mark?.on(index).orEmpty(),
+                            savedWords = savedWords,
                         )
                     }
                 }
@@ -498,6 +505,7 @@ private fun PagedPages(
     doc: PagedDocument,
     nav: PdfNavigator,
     mark: SpokenMark?,
+    savedWords: SavedWords,
     twoPages: Boolean,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
     onTap: () -> Unit,
@@ -684,6 +692,7 @@ private fun PagedPages(
                                     widthPx = (pw * if (current) renderZoom else 1f).roundToInt(),
                                     aspect = aspects[i],
                                     marks = mark?.on(i).orEmpty(),
+                                    savedWords = savedWords,
                                 )
                             }
                         }
@@ -701,6 +710,7 @@ private fun PdfPage(
     widthPx: Int,
     aspect: Float,
     marks: List<RectF>,
+    savedWords: SavedWords,
 ) {
     val theme = LocalPageTheme.current
     // Anahtar yalnızca sayfa: yakınlaştırınca yeni render gelene kadar eskisi görünür.
@@ -708,6 +718,10 @@ private fun PdfPage(
     LaunchedEffect(index, widthPx) {
         doc.render(index, widthPx)?.let { image = it.asImageBitmap() }
     }
+    // Sayfa göründükten sonra aranır; sayfa çevirmeyi bekletmez.
+    val shown = image != null
+    var wordBounds by remember(index) { mutableStateOf<List<RectF>>(emptyList()) }
+    LaunchedEffect(index, savedWords, shown) { if (shown) wordBounds = doc.savedWordBounds(index, savedWords) }
     Box(
         Modifier
             .fillMaxWidth()
@@ -723,8 +737,11 @@ private fun PdfPage(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (marks.isNotEmpty()) {
+        if (marks.isNotEmpty() || wordBounds.isNotEmpty()) {
             Canvas(Modifier.fillMaxSize()) {
+                for (box in wordBounds) {
+                    savedWordLine(box.left * size.width, box.right * size.width, box.bottom * size.height + 2.dp.toPx())
+                }
                 for (box in marks) {
                     drawRect(
                         SpeechTint.copy(alpha = 0.4f),

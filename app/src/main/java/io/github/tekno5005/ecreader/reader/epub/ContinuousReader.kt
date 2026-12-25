@@ -26,6 +26,7 @@ import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.settings.UserFonts
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -82,6 +83,10 @@ class ContinuousReader(
     private var notes: List<Locator> = emptyList()
     private var started = false
 
+    /** WebView kendi iş parçacığından okur. */
+    @Volatile
+    private var savedWords = SavedWords.NONE
+
     private val _locator = MutableStateFlow<Locator?>(null)
     val currentLocator: StateFlow<Locator?> = _locator
 
@@ -121,6 +126,11 @@ class ContinuousReader(
     fun setNotes(locators: List<Locator>) {
         notes = locators
         run("ECR.setNotes(${notesJson()})")
+    }
+
+    fun setSavedWords(words: SavedWords) {
+        savedWords = words
+        run("ECR.savedWordsChanged()")
     }
 
     /** Sesli okunan cümleyi vurgular ve görünür tutar; null vurguyu kaldırır. */
@@ -288,6 +298,10 @@ class ContinuousReader(
         @JavascriptInterface
         fun onExternalLink(url: String) = ui { events.onExternalLink(url) }
 
+        /** [text] içinde altı çizilecek yerler (bkz. words.js). */
+        @JavascriptInterface
+        fun savedWordsIn(text: String): String = placesJson(savedWords.find(text))
+
         private fun ui(block: () -> Unit) {
             post { block() }
         }
@@ -307,6 +321,7 @@ class ContinuousReader(
                 path.startsWith("book/") -> book(path.removePrefix("book/"))
                 path == "app/reader.html" -> asset("continuous/reader.html", "text/html")
                 path == "app/reader.js" -> asset("continuous/reader.js", "text/javascript")
+                path == "app/words.js" -> asset("words.js", "text/javascript")
                 path == "open-dyslexic" -> asset("readium/fonts/OpenDyslexic-Regular.otf", "font/otf")
                 path.startsWith("readium-fonts/") ->
                     asset("readium/readium-css/fonts/" + path.removePrefix("readium-fonts/"), "font/otf")

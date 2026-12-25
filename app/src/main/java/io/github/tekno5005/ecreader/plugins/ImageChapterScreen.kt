@@ -46,6 +46,7 @@ import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.ui.theme.OnPage
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 
 /** Resimli bölüm: çizgi roman okuyucusunun dikey görünümü, sayfalar arasında boşluk olmadan. */
 @Composable
@@ -89,6 +90,7 @@ fun ImageChapterScreen(
                 doc = state.document,
                 nav = nav,
                 mark = null,
+                savedWords = SavedWords.NONE,
                 onSave = { _, _, _ -> },
                 onTap = { chromeVisible = !chromeVisible },
                 onScrollStart = { chromeVisible = false },

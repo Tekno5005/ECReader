@@ -10,7 +10,11 @@ import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 /** Okurken seçilen kelime ve geçtiği yer. */
@@ -29,6 +33,13 @@ class WordService(
     suspend fun lookup(word: String): DictionaryEntry? = dictionary.lookup(word)
 
     fun observeAll(): Flow<List<VocabularyEntity>> = dao.observeAll()
+
+    /** Kitaplarda altı çizilecek kelimeler. */
+    fun observeSaved(): Flow<SavedWords> = dao.observeAll()
+        .map { items -> items.map { it.word }.distinct() }
+        .distinctUntilChanged()
+        .map(::SavedWords)
+        .flowOn(Dispatchers.Default)
 
     /** @return eklendiyse true; aynı kelime aynı cümleyle zaten varsa false. */
     suspend fun add(ctx: WordContext, bookId: Long?, bookTitle: String?): Boolean {

@@ -13,6 +13,7 @@ import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import kotlin.math.roundToInt
 
 data class PdfWord(val word: String, val sentence: String)
@@ -36,6 +37,11 @@ internal object PdfText {
             .flatMap { it.bounds }
             .map { RectF(it.left / w, it.top / h, it.right / w, it.bottom / h) }
     }
+
+    /** [words]'ün sayfada geçtiği yerlerin kutuları (0..1). */
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun savedWordBounds(page: PdfRenderer.Page, words: SavedWords): List<RectF> =
+        words.find(pageText(page)).flatMap { bounds(page, it) }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     fun wordAt(page: PdfRenderer.Page, fx: Float, fy: Float): PdfWord? {

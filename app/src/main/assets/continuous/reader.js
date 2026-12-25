@@ -134,6 +134,8 @@ var ECR = (function () {
     fit(item);
     highlight(item);
     highlightSpeech(item);
+    // Bölüm ekrana geldikten sonra, boş zamanda.
+    requestIdleCallback(function () { if (items.indexOf(item) >= 0) underlineWords(item); });
     item.observer = new ResizeObserver(function () {
       if (items.indexOf(item) >= 0 && fit(item)) { restore(); ensure(); }
     });
@@ -300,6 +302,12 @@ var ECR = (function () {
     win.CSS.highlights.set('ecr-note', marks);
   }
 
+  /** Sözlükteki kelimelerin altını çizer (bkz. words.js). */
+  function underlineWords(item) {
+    var text = ecrWords.text(item.doc);
+    if (text !== null) ecrWords.draw(item.doc, JSON.parse(EcrNative.savedWordsIn(text)));
+  }
+
   /** Okunan cümlenin aralığı; bu bölümde değilse null. */
   function highlightSpeech(item) {
     var range = speech && speech.i === item.i ? findText(item, speech.text, speech.progression) : null;
@@ -439,6 +447,9 @@ var ECR = (function () {
     setNotes: function (next) {
       notes = next;
       items.forEach(highlight);
+    },
+    savedWordsChanged: function () {
+      items.forEach(underlineWords);
     },
     page: function (forward) {
       goal = false;

@@ -14,6 +14,7 @@ import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.reader.epub.EpubOpenException
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -123,6 +124,9 @@ abstract class PagedDocument(val pageCount: Int, defaultAspect: Float, private v
 
     /** [pageText] içindeki aralığın sayfadaki kutuları (0..1). */
     open suspend fun textBounds(index: Int, range: IntRange): List<RectF> = emptyList()
+
+    /** [words]'ün sayfada geçtiği yerlerin kutuları (0..1). */
+    open suspend fun savedWordBounds(index: Int, words: SavedWords): List<RectF> = emptyList()
 
     suspend fun close() = withContext(NonCancellable) {
         withContext(dispatcher) {

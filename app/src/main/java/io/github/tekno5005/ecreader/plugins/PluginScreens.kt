@@ -74,6 +74,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -117,6 +118,7 @@ import io.github.tekno5005.ecreader.reader.ReaderSettingsSheet
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.WordSheet
 import io.github.tekno5005.ecreader.reader.family
+import io.github.tekno5005.ecreader.reader.savedWordLine
 import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
@@ -142,6 +144,7 @@ import io.github.tekno5005.ecreader.ui.theme.NightOnSurface
 import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.ui.theme.SepiaBackground
 import io.github.tekno5005.ecreader.ui.theme.SepiaOnSurface
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.delay
@@ -715,6 +718,7 @@ private fun PluginChapterScreen(
     var content by remember { mutableStateOf<ChapterContent?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var wordContext by remember { mutableStateOf<WordContext?>(null) }
+    val savedWords by remember(words) { words.observeSaved() }.collectAsStateWithLifecycle(initialValue = SavedWords.NONE)
     val listState = rememberLazyListState()
     val scroll = remember { ChapterScroll(listState, repo.positions) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -876,6 +880,7 @@ private fun PluginChapterScreen(
                     itemsIndexed(c.paragraphs) { i, paragraph ->
                         // Uzun basılan kelime, metin yerleşiminden bulunur ve sözlük paneli açılır.
                         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                        val saved = remember(paragraph, savedWords) { savedWords.find(paragraph) }
                         val reading = spoken?.takeIf { it.paragraph == i && it.range.last < paragraph.length }?.range
                         Text(
                             buildAnnotatedString {
@@ -900,7 +905,9 @@ private fun PluginChapterScreen(
                                 layout = it
                                 scroll.onLayout(i, it)
                             },
-                            modifier = Modifier.pointerInputLongPress(paragraph) { pos ->
+                            modifier = Modifier.drawBehind {
+                                layout?.let { l -> saved.forEach { savedWordLine(l, it) } }
+                            }.pointerInputLongPress(paragraph) { pos ->
                                 val l = layout ?: return@pointerInputLongPress
                                 val range: TextRange = l.getWordBoundary(l.getOffsetForPosition(pos))
                                 val word = TextTools.cleanWord(paragraph.substring(range.start, range.end))

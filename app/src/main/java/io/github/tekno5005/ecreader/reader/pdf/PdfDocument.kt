@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import io.github.tekno5005.ecreader.data.openForReading
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import kotlin.math.max
@@ -54,6 +55,9 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) :
 
     override suspend fun textBounds(index: Int, range: IntRange): List<RectF> =
         withText(index) { PdfText.bounds(it, range) }.orEmpty()
+
+    override suspend fun savedWordBounds(index: Int, words: SavedWords): List<RectF> =
+        if (words.isEmpty) emptyList() else withText(index) { PdfText.savedWordBounds(it, words) }.orEmpty()
 
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM, lambda = 1)
     private suspend fun <T> withText(index: Int, read: (PdfRenderer.Page) -> T?): T? =

@@ -76,6 +76,7 @@ import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.ui.theme.OnPage
+import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -167,10 +168,14 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     val preferences = remember(pageTheme, style, pageTurn, twoPages) { epubPreferences(pageTheme, style, pageTurn, twoPages) }
     val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
 
+    val savedWords by remember(container) { container.words.observeSaved() }.collectAsStateWithLifecycle(initialValue = SavedWords.NONE)
+
     val continuous = pageTurn == PageTurn.CONTINUOUS
     // Aynı anda yalnızca biri vardır: devamlı modda flow, diğerlerinde Readium'un navigator'ı.
     var navigator by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var flow by remember { mutableStateOf<ContinuousReader?>(null) }
+    // Readium'un yüklediği bölüm sayısı; ekrandakinin iki yanındakiler de önceden yüklenir.
+    var loadedPages by remember { mutableIntStateOf(0) }
     fun goTo(target: Locator) {
         flow?.go(target) ?: navigator?.go(target)
     }
@@ -236,7 +241,10 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
             preferences = preferences,
             userFonts = settings.userFonts,
             onSelection = { selectionRequests.tryEmit(it) },
-            onReady = { vm.timing.finish("ilk sayfanın çizimi") },
+            onReady = {
+                vm.timing.finish("ilk sayfanın çizimi")
+                loadedPages++
+            },
             onExternalLink = openExternal,
             onView = {
                 if (navigator == null) vm.timing.mark("okuyucu kurulumu")
@@ -288,6 +296,10 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     LaunchedEffect(navigator, notes) {
         navigator?.applyDecorations(notes.map { (id, at) -> highlight(id, at, NOTE_TINT) }, "notes")
     }
+
+    // Sözlükteki kelimelerin altı çizilir.
+    LaunchedEffect(flow, savedWords) { flow?.setSavedWords(savedWords) }
+    LaunchedEffect(navigator, savedWords, loadedPages) { if (loadedPages > 0) navigator?.view?.underlineWords(savedWords) }
 
     // Sesli okunan cümle vurgulanır ve görünür tutulur.
     LaunchedEffect(flow, spoken) { flow?.setSpeech(spoken?.locator) }
