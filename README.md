@@ -21,12 +21,15 @@ isteğe bağlı ayrı APK'lardır.
 ## Özellikler (v0.1)
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
   Artımlı tarama, PDF ve EPUB kapakları, EPUB'dan başlık/yazar, ızgara/liste, arama, sıralama,
-  "Okumaya devam et" satırı, aşağı çekerek yenileme.
+  "Okumaya devam et" satırı (⋮ menüsünden gizlenebilir), aşağı çekerek yenileme.
+- **Raflar:** aynı serinin kitapları kütüphanede tek kart olur; ilk kitabın kapağı önde, diğerleri arkasında soluklaşarak
+  durur. Dokununca raf açılır. EPUB dosyalarında yazan seri kendiliğinden rafa toplanır (en az iki kitapsa); **⋮ → Yeni raf** ile
+  birçok kitap birden elle seçilir. Elle yapılan seçim geçerlidir: raftan çıkarılan kitap kendiliğinden geri dönmez.
 - **Birlikte aç ve Paylaş:** WhatsApp gibi uygulamalardan gelen, desteklenen her biçimdeki dosyayı açar (TXT yalnızca
   "Birlikte aç" ile). Dosyanın kopyası uygulamanın kendi klasöründe, kütüphanede kalır; aynı kitap ikinci kez kopyalanmaz.
-- **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, okunacak, okundu, raflar, paylaşma, başlık/yazar düzenleme,
+- **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, okunacak, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, kapağı gizleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
-  Favoriler, Okunacaklar, Okundu, raflar ve Kaldırılanlar kütüphanede filtredir.
+  Favoriler, Okunacaklar, Okundu ve Kaldırılanlar kütüphanede filtredir.
 - **PDF okuyucu:** dikey kaydırma veya yatay sayfa çevirme (yatay ekranda iki sayfa), iki parmakla ve çift dokunmayla yakınlaştırma,
   sayfa kaydırıcısı, tam ekran.
 - **EPUB okuyucu:** sayfalı veya kaydırmalı görünüm, kenara dokunarak sayfa çevirme, içindekiler.

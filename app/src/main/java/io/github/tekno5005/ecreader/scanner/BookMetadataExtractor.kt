@@ -18,7 +18,7 @@ import org.readium.r2.shared.publication.services.cover
 import java.io.File
 import kotlin.math.roundToInt
 
-/** Kitaplardan başlık, yazar ve kapak çıkarır. Kapaklar filesDir/covers altında JPEG olarak durur. */
+/** Kitaplardan başlık, yazar, seri ve kapak çıkarır. Kapaklar filesDir/covers altında JPEG olarak durur. */
 class BookMetadataExtractor(
     private val context: Context,
     private val readium: ReadiumServices,
@@ -26,7 +26,13 @@ class BookMetadataExtractor(
 ) {
     private val dir = File(context.filesDir, "covers")
 
-    data class Result(val title: String?, val author: String?, val cover: File?)
+    data class Result(
+        val title: String?,
+        val author: String?,
+        val cover: File?,
+        val series: String? = null,
+        val seriesIndex: Double? = null,
+    )
 
     suspend fun extract(book: BookEntity): Result? = when (book.format) {
         BookFormat.EPUB -> epub(book)
@@ -61,7 +67,8 @@ class BookMetadataExtractor(
                 .takeIf { it.isNotEmpty() }
                 ?.joinToString(", ")
             val cover = runCatching { publication.cover() }.getOrNull()?.let { saveCover(book, it) }
-            return Result(title, author, cover)
+            val series = publication.metadata.belongsToSeries.firstOrNull { it.name.isNotBlank() }
+            return Result(title, author, cover, series?.name?.trim(), series?.position)
         } finally {
             publication.close()
         }

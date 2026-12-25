@@ -26,8 +26,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -43,14 +45,17 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Square
 import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
@@ -97,6 +102,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
+import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.data.isOpenedFiles
 import io.github.tekno5005.ecreader.data.treeRoot
 import io.github.tekno5005.ecreader.plugins.PluginRepository
@@ -158,6 +164,9 @@ fun LibraryScreen(
     var shelvesFor by remember { mutableStateOf<Long?>(null) }
     var removeFor by remember { mutableStateOf<LibraryBook?>(null) }
     var editFor by remember { mutableStateOf<LibraryBook?>(null) }
+    var shelfEditor by remember { mutableStateOf<ShelfEditorTarget?>(null) }
+    var deleteShelf by remember { mutableStateOf<ShelfEntity?>(null) }
+    val openShelf = state.openShelf
 
     LaunchedEffect(Unit) {
         vm.messages.collect { message ->
@@ -174,7 +183,10 @@ fun LibraryScreen(
         searching = on
         if (!on) vm.setQuery("")
     }
+    BackHandler(enabled = openShelf != null) { vm.setFilter(LibraryFilter.All) }
     BackHandler(enabled = searching) { setSearching(false) }
+    // Raftan dönünce liste kaldığı yerdedir. Izgara ve liste ayrı kayar: görünüm değişince baştan başlar.
+    val gridState = key(state.viewMode) { rememberLazyGridState() }
 
     val actions = remember(vm, context) {
         BookActions(
@@ -194,6 +206,20 @@ fun LibraryScreen(
         )
     }
 
+    shelfEditor?.let { target ->
+        ShelfEditor(
+            shelf = target.shelf,
+            shelves = state.shelves,
+            books = state.allBooks,
+            onSave = { name, add, remove ->
+                vm.saveShelf(target.shelf, name, add, remove)
+                shelfEditor = null
+            },
+            onClose = { shelfEditor = null },
+        )
+        return
+    }
+
     Scaffold(
         topBar = {
             LibraryTopBar(
@@ -203,6 +229,8 @@ fun LibraryScreen(
                 accent = accent,
                 searching = searching,
                 onSearchChange = ::setSearching,
+                onEditShelf = { shelfEditor = ShelfEditorTarget(it) },
+                onDeleteShelf = { deleteShelf = it },
                 onFolders = { showFolders = true },
                 onVocabulary = onOpenVocabulary,
                 onPlugins = onOpenPlugins,
@@ -211,7 +239,7 @@ fun LibraryScreen(
             )
         },
         floatingActionButton = {
-            if (!searching) {
+            if (!searching && openShelf == null) {
                 ExtendedFloatingActionButton(
                     onClick = { pickFolder.launch(null) },
                     icon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
@@ -222,7 +250,7 @@ fun LibraryScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if ((novelsEnabled || mangaEnabled) && !searching) {
+            if ((novelsEnabled || mangaEnabled) && !searching && openShelf == null) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -231,7 +259,7 @@ fun LibraryScreen(
                     if (mangaEnabled) SourceButton("Manga", Icons.Filled.AutoStories, onOpenManga)
                 }
             }
-            if (state.folders.isNotEmpty()) FilterRow(state, vm::setFilter)
+            if (state.folders.isNotEmpty() && openShelf == null) FilterRow(state, vm::setFilter)
             PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
                 onRefresh = { vm.refresh() },
@@ -244,26 +272,32 @@ fun LibraryScreen(
                         action = "Klasör seç",
                         onAction = { pickFolder.launch(null) },
                     )
-                    state.books.isEmpty() && state.query.isNotBlank() -> EmptyMessage("\"${state.query}\" için sonuç yok.")
-                    state.books.isEmpty() && state.filter != LibraryFilter.All -> EmptyMessage(state.filter.emptyText())
-                    state.books.isEmpty() -> EmptyMessage(
+                    state.entries.isEmpty() && state.query.isNotBlank() -> EmptyMessage("\"${state.query}\" için sonuç yok.")
+                    state.entries.isEmpty() && state.filter != LibraryFilter.All -> EmptyMessage(state.filter.emptyText())
+                    state.entries.isEmpty() -> EmptyMessage(
                         "Eklenen klasörlerde kitap bulunamadı.\nYenilemek için aşağı çekin.",
                     )
-                    // Izgara ve liste ayrı kayar: görünüm değişince baştan başlar.
-                    else -> key(state.viewMode) { Books(state, actions, onLongPress = { sheetFor = it.id }) }
+                    else -> Books(
+                        state = state,
+                        gridState = if (openShelf == null) gridState else key(state.viewMode, openShelf.id) { rememberLazyGridState() },
+                        actions = actions,
+                        onLongPress = { sheetFor = it.id },
+                        onOpenShelf = { vm.setFilter(LibraryFilter.Shelf(it.id)) },
+                    )
                 }
             }
         }
     }
 
     // Kitap işlem sırasında listeden çıkarsa (ör. filtre) panel de kapanır.
-    val current = state.books + state.continueReading
+    val current = state.entries.filterIsInstance<LibraryEntry.Book>().map { it.item } + state.continueReading
     sheetFor?.let { id -> current.firstOrNull { it.id == id } }?.let { item ->
         ModalBottomSheet(onDismissRequest = { sheetFor = null }) {
             BookCard(item, actions, Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
         }
     }
-    shelvesFor?.let { id -> current.firstOrNull { it.id == id } }?.let { item ->
+    // Rafa konan kitap ana listeden çıkar; pencere açık kalır ki başka raf da seçilebilsin.
+    shelvesFor?.let { id -> state.allBooks.firstOrNull { it.id == id } }?.let { item ->
         ShelvesDialog(
             item = item,
             shelves = state.shelves,
@@ -287,11 +321,21 @@ fun LibraryScreen(
     editFor?.let { item ->
         EditBookDialog(
             item = item,
-            onSave = { title, author ->
-                vm.editInfo(item, title, author)
+            onSave = { title, author, seriesIndex, coverHidden ->
+                vm.editInfo(item, title, author, seriesIndex, coverHidden)
                 editFor = null
             },
             onDismiss = { editFor = null },
+        )
+    }
+    deleteShelf?.let { shelf ->
+        DeleteShelfDialog(
+            shelf = shelf,
+            onConfirm = {
+                vm.deleteShelf(shelf)
+                deleteShelf = null
+            },
+            onDismiss = { deleteShelf = null },
         )
     }
     writeRequest?.let { request ->
@@ -321,6 +365,9 @@ fun LibraryScreen(
     }
 }
 
+/** Raf düzenleme ekranı; [shelf] null ise yeni raf. */
+private class ShelfEditorTarget(val shelf: ShelfEntity?)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryTopBar(
@@ -330,6 +377,9 @@ private fun LibraryTopBar(
     accent: AccentColor,
     searching: Boolean,
     onSearchChange: (Boolean) -> Unit,
+    /** null = yeni raf */
+    onEditShelf: (ShelfEntity?) -> Unit,
+    onDeleteShelf: (ShelfEntity) -> Unit,
     onFolders: () -> Unit,
     onVocabulary: () -> Unit,
     onPlugins: () -> Unit,
@@ -340,12 +390,17 @@ private fun LibraryTopBar(
     var moreMenu by remember { mutableStateOf(false) }
     var themeMenu by remember { mutableStateOf(false) }
     var accentMenu by remember { mutableStateOf(false) }
+    val shelf = state.openShelf
 
     TopAppBar(
         navigationIcon = {
             if (searching) {
                 IconButton(onClick = { onSearchChange(false) }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Aramayı kapat")
+                }
+            } else if (shelf != null) {
+                IconButton(onClick = { vm.setFilter(LibraryFilter.All) }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kütüphaneye dön")
                 }
             }
         },
@@ -376,7 +431,7 @@ private fun LibraryTopBar(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                Text("Kütüphane")
+                Text(shelf?.name ?: "Kütüphane", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         actions = {
@@ -390,6 +445,15 @@ private fun LibraryTopBar(
                     } else {
                         Icon(Icons.Filled.GridView, contentDescription = "Izgara görünümü")
                     }
+                }
+                if (shelf != null) {
+                    IconButton(onClick = { onEditShelf(shelf) }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Rafı düzenle")
+                    }
+                    IconButton(onClick = { onDeleteShelf(shelf) }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Rafı sil")
+                    }
+                    return@TopAppBar
                 }
                 Box {
                     IconButton(onClick = { sortMenu = true }) {
@@ -411,12 +475,18 @@ private fun LibraryTopBar(
                                 action()
                             },
                         )
+                        Item("Yeni raf", Icons.Outlined.CollectionsBookmark) { onEditShelf(null) }
                         Item("Klasörler", Icons.Filled.Folder, onFolders)
                         Item("Sözlüğüm", Icons.AutoMirrored.Filled.MenuBook, onVocabulary)
                         Item("Eklentiler", Icons.Filled.Extension, onPlugins)
                         Item("Eşitleme", Icons.Filled.Sync, onSync)
                         Item("Tema", Icons.Filled.Contrast) { themeMenu = true }
                         Item("Vurgu rengi", Icons.Filled.Palette) { accentMenu = true }
+                        Item(
+                            if (state.showContinueReading) "Son okunanları gizle" else "Son okunanları göster",
+                            Icons.Filled.History,
+                            vm::toggleContinueReading,
+                        )
                         Item("Lisanslar", Icons.Filled.Info, onLicenses)
                     }
                     val night = LocalUiTheme.current == ThemeMode.NIGHT
@@ -453,7 +523,6 @@ private fun FilterRow(state: LibraryUiState, onFilter: (LibraryFilter) -> Unit) 
         add(LibraryFilter.Favorites to "Favoriler")
         add(LibraryFilter.ToRead to "Okunacaklar")
         add(LibraryFilter.Finished to "Okundu")
-        state.shelves.forEach { add(LibraryFilter.Shelf(it.id) to it.name) }
         if (state.hiddenCount > 0 || state.filter == LibraryFilter.Hidden) {
             add(LibraryFilter.Hidden to "Kaldırılanlar (${state.hiddenCount})")
         }
@@ -484,12 +553,19 @@ private fun LibraryFilter.emptyText() = when (this) {
 
 /** Kapaklar (ızgara) ya da kartlar (liste); kartlar geniş ekranda (açık katlanabilir, tablet) iki sütundur. */
 @Composable
-private fun Books(state: LibraryUiState, actions: BookActions, onLongPress: (LibraryBook) -> Unit) {
+private fun Books(
+    state: LibraryUiState,
+    gridState: LazyGridState,
+    actions: BookActions,
+    onLongPress: (LibraryBook) -> Unit,
+    onOpenShelf: (ShelfEntity) -> Unit,
+) {
     val grid = state.viewMode == LibraryViewMode.GRID
     // Kartlar kenara daha yakın durur; başlıklar iki görünümde de aynı hizadadır.
     val side = if (grid) 16.dp else 12.dp
     val inset = 16.dp - side
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = if (grid) 108.dp else 320.dp),
         contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -501,18 +577,33 @@ private fun Books(state: LibraryUiState, actions: BookActions, onLongPress: (Lib
                 ContinueReadingRow(state.continueReading, actions, onLongPress, horizontalPadding = inset)
             }
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                SectionTitle("Tüm kitaplar (${state.books.size})", Modifier.padding(start = inset, end = inset, top = 8.dp))
+                SectionTitle("Tüm kitaplar (${state.allBooks.size})", Modifier.padding(start = inset, end = inset, top = 8.dp))
             }
         }
-        items(state.books, key = { it.id }, contentType = { "book" }) { book ->
-            if (grid) {
-                BookGridItem(book.book, onClick = { actions.open(book) }, onLongClick = { onLongPress(book) })
-            } else {
-                BookCard(book, actions)
+        items(state.entries, key = { it.key }, contentType = { it::class }) { entry ->
+            when (entry) {
+                is LibraryEntry.Shelf -> {
+                    val open = { onOpenShelf(entry.shelf) }
+                    if (grid) ShelfGridItem(entry, open) else ShelfCard(entry, open)
+                }
+                is LibraryEntry.Book -> {
+                    val book = entry.item
+                    if (grid) {
+                        BookGridItem(book.book, onClick = { actions.open(book) }, onLongClick = { onLongPress(book) })
+                    } else {
+                        BookCard(book, actions)
+                    }
+                }
             }
         }
     }
 }
+
+private val LibraryEntry.key: String
+    get() = when (this) {
+        is LibraryEntry.Book -> "b${item.id}"
+        is LibraryEntry.Shelf -> "s${shelf.id}"
+    }
 
 @Composable
 private fun ContinueReadingRow(

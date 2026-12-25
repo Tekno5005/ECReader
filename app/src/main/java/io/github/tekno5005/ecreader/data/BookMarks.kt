@@ -5,6 +5,7 @@
  */
 package io.github.tekno5005.ecreader.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -32,6 +33,12 @@ data class BookMarksEntity(
     val customTitle: String? = null,
     /** null = dosyadan gelen yazar, "" = yazar yok. */
     val customAuthor: String? = null,
+    /** null = dosyadan gelen sıra. */
+    val customSeriesIndex: Double? = null,
+    /** Kapak yerine başlıklı kart gösterilir. */
+    @ColumnInfo(defaultValue = "0") val coverHidden: Boolean = false,
+    /** Rafı elle seçildi ya da serisine göre bir kez yerleştirildi; bundan sonra kendiliğinden rafa girmez. */
+    @ColumnInfo(defaultValue = "0") val shelfDecided: Boolean = false,
     val updatedAt: Long = 0,
 )
 
@@ -59,10 +66,12 @@ data class ShelfBookEntity(val shelfId: Long, val bookKey: String)
 
 /** Kütüphanede gösterilen kitap: dosya bilgisi, işaretler ve raflar bir arada. */
 data class LibraryBook(
-    /** Kullanıcının verdiği başlık/yazar uygulanmış hâli. */
+    /** Kullanıcının verdiği başlık, yazar ve sıra uygulanmış hâli; kapağı gizliyse coverPath null. */
     val book: BookEntity,
     val originalTitle: String,
     val originalAuthor: String?,
+    val originalSeriesIndex: Double?,
+    val coverHidden: Boolean,
     val favorite: Boolean,
     val toRead: Boolean,
     val finished: Boolean,
@@ -100,6 +109,9 @@ interface BookMarksDao {
 
     @Insert
     suspend fun insertShelf(shelf: ShelfEntity): Long
+
+    @Query("UPDATE shelves SET name = :name WHERE id = :id")
+    suspend fun renameShelf(id: Long, name: String)
 
     @Query("DELETE FROM shelves WHERE id = :id")
     suspend fun deleteShelf(id: Long)

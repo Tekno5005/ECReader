@@ -39,6 +39,8 @@ class SettingsRepository(private val context: Context) {
     val themeMode: Flow<ThemeMode> = enumPref(KEY_THEME, ThemeMode.SYSTEM)
     val accent: Flow<AccentColor> = enumPref(KEY_ACCENT, AccentColor.GRAY)
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
+    /** Kütüphanenin üstündeki "Okumaya devam et" satırı. */
+    val showContinueReading: Flow<Boolean> = pref(KEY_CONTINUE, true)
     val libraryViewMode: Flow<LibraryViewMode> = enumPref(KEY_VIEW, LibraryViewMode.LIST)
 
     /** Kullanıcının telefondan eklediği yazı tipleri. */
@@ -70,6 +72,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAccent(accent: AccentColor) = put(KEY_ACCENT, accent.name)
     suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
+    suspend fun setShowContinueReading(on: Boolean) = put(KEY_CONTINUE, on)
     suspend fun setEpubPageTurn(turn: PageTurn) = put(KEY_EPUB_TURN, turn.name)
     suspend fun setPdfPageTurn(turn: PageTurn) = put(KEY_PDF_TURN, turn.name)
     suspend fun setTwoPagesLandscape(on: Boolean) = put(KEY_TWO_PAGES, on)
@@ -134,6 +137,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_ACCENT = stringPreferencesKey("accent_color")
         private val KEY_SORT = stringPreferencesKey("library_sort")
         private val KEY_VIEW = stringPreferencesKey("library_view")
+        private val KEY_CONTINUE = booleanPreferencesKey("show_continue_reading")
         private val KEY_FONT = stringPreferencesKey("reading_font")
         private val KEY_PLUGINS = stringSetPreferencesKey("trusted_plugins")
         private val KEY_SYNC_FOLDER = stringPreferencesKey("sync_folder")

@@ -57,8 +57,12 @@ data class WriteRequest(val bookId: Long, val folder: FolderEntity)
 
 data class LibraryUiState(
     val loaded: Boolean = false,
-    val books: List<LibraryBook> = emptyList(),
+    /** Listede görünen kitaplar ve raflar. */
+    val entries: List<LibraryEntry> = emptyList(),
+    /** Kütüphanedeki bütün kitaplar, raflardakiler dahil. */
+    val allBooks: List<LibraryBook> = emptyList(),
     val continueReading: List<LibraryBook> = emptyList(),
+    val showContinueReading: Boolean = true,
     val shelves: List<ShelfEntity> = emptyList(),
     val filter: LibraryFilter = LibraryFilter.All,
     val hiddenCount: Int = 0,
@@ -67,7 +71,10 @@ data class LibraryUiState(
     val sort: LibrarySort = LibrarySort.TITLE,
     val viewMode: LibraryViewMode = LibraryViewMode.GRID,
     val isRefreshing: Boolean = false,
-)
+) {
+    /** İçine girilen raf. */
+    val openShelf: ShelfEntity? get() = (filter as? LibraryFilter.Shelf)?.let { open -> shelves.first { it.id == open.id } }
+}
 
 class LibraryViewModel(
     private val repo: LibraryRepository,
@@ -79,6 +86,7 @@ class LibraryViewModel(
         val filter: LibraryFilter,
         val sort: LibrarySort,
         val mode: LibraryViewMode,
+        val showContinueReading: Boolean,
     )
 
     private val query = MutableStateFlow("")
@@ -91,17 +99,16 @@ class LibraryViewModel(
     private val _writeRequest = MutableStateFlow<WriteRequest?>(null)
     val writeRequest: StateFlow<WriteRequest?> = _writeRequest
 
-    private val turkish = Locale.forLanguageTag("tr")
-    private val collator = Collator.getInstance(turkish)
+    private val collator = Collator.getInstance(Locale.forLanguageTag("tr"))
 
     val state: StateFlow<LibraryUiState> =
         combine(
             repo.books,
             repo.folders,
             repo.shelves,
-            combine(query, filter, settings.librarySort, settings.libraryViewMode, ::ViewOptions),
+            combine(query, filter, settings.librarySort, settings.libraryViewMode, settings.showContinueReading, ::ViewOptions),
         ) { books, folders, shelves, options ->
-            val (q, wanted, sort, mode) = options
+            val (q, wanted, sort, mode, showContinueReading) = options
             // Seçili raf silinmişse tüm kitaplara dönülür.
             val active = if (wanted is LibraryFilter.Shelf && shelves.none { it.id == wanted.id }) LibraryFilter.All else wanted
             // Aynı dosya iki klasörden görünüyorsa (iç içe klasör eklenmiş) tek göster.
@@ -116,28 +123,24 @@ class LibraryViewModel(
                 is LibraryFilter.Shelf -> visible.filter { active.id in it.shelfIds }
                 LibraryFilter.Hidden -> hidden
             }
-            val needle = q.trim().lowercase(turkish)
-            val filtered = if (needle.isEmpty()) inFilter else inFilter.filter { (b) ->
-                b.title.lowercase(turkish).contains(needle) ||
-                    b.fileName.lowercase(turkish).contains(needle) ||
-                    b.author?.lowercase(turkish)?.contains(needle) == true
+            // Raflar yalnızca "Tümü"nde tek satırdır; aramada ve diğer filtrelerde kitaplar tek tek çıkar.
+            val home = q.isBlank() && active == LibraryFilter.All
+            val entries = when {
+                home -> sorted(withShelves(visible, shelves), sort)
+                active is LibraryFilter.Shelf -> inFilter.filter { it.matches(q) }.sortedWith(SeriesOrder).map(LibraryEntry::Book)
+                else -> sorted(inFilter.filter { it.matches(q) }.map(LibraryEntry::Book), sort)
             }
-            val sorted = when (sort) {
-                LibrarySort.TITLE -> filtered.sortedWith(compareBy(collator) { it.book.title })
-                LibrarySort.RECENT -> filtered.sortedWith(
-                    compareByDescending<LibraryBook> { it.book.lastOpenedAt ?: 0L }.thenBy(collator) { it.book.title },
-                )
-                LibrarySort.ADDED -> filtered.sortedByDescending { it.book.addedAt }
-            }
-            val continueReading = if (needle.isEmpty() && active == LibraryFilter.All) {
+            val continueReading = if (home && showContinueReading) {
                 visible.filter { it.book.lastOpenedAt != null }.sortedByDescending { it.book.lastOpenedAt }.take(10)
             } else {
                 emptyList()
             }
             LibraryUiState(
                 loaded = true,
-                books = sorted,
+                entries = entries,
+                allBooks = visible,
                 continueReading = continueReading,
+                showContinueReading = showContinueReading,
                 shelves = shelves,
                 filter = active,
                 hiddenCount = hidden.size,
@@ -150,6 +153,20 @@ class LibraryViewModel(
             .combine(refreshing) { s, r -> s.copy(isRefreshing = r > 0) }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+
+    /** Rafta olmayan kitaplar ve boş olmayan raflar. */
+    private fun withShelves(books: List<LibraryBook>, shelves: List<ShelfEntity>): List<LibraryEntry> {
+        val rows = shelves.map { shelf -> LibraryEntry.Shelf(shelf, books.filter { shelf.id in it.shelfIds }.sortedWith(SeriesOrder)) }
+        return rows.filter { it.books.isNotEmpty() } + books.filter { it.shelfIds.isEmpty() }.map(LibraryEntry::Book)
+    }
+
+    private fun sorted(entries: List<LibraryEntry>, sort: LibrarySort): List<LibraryEntry> = when (sort) {
+        LibrarySort.TITLE -> entries.sortedWith(compareBy(collator) { it.title })
+        LibrarySort.RECENT -> entries.sortedWith(
+            compareByDescending<LibraryEntry> { it.lastOpenedAt }.thenBy(collator) { it.title },
+        )
+        LibrarySort.ADDED -> entries.sortedByDescending { it.addedAt }
+    }
 
     init {
         // Liste Room'dan hemen çizilir; değişiklikler sessizce arka planda taranır.
@@ -220,12 +237,14 @@ class LibraryViewModel(
     }
 
     /** Dosyadaki bilgiyle aynı olan alan özel değer olarak saklanmaz. */
-    fun editInfo(item: LibraryBook, title: String, author: String) {
+    fun editInfo(item: LibraryBook, title: String, author: String, seriesIndex: Double?, coverHidden: Boolean) {
         viewModelScope.launch {
             repo.updateMarks(item.id) {
                 it.copy(
                     customTitle = title.takeIf { t -> t.isNotEmpty() && t != item.originalTitle },
                     customAuthor = author.takeIf { a -> a != item.originalAuthor.orEmpty() },
+                    customSeriesIndex = seriesIndex.takeIf { i -> i != item.originalSeriesIndex },
+                    coverHidden = coverHidden,
                 )
             }
         }
@@ -237,6 +256,11 @@ class LibraryViewModel(
 
     fun addToNewShelf(item: LibraryBook, name: String) {
         viewModelScope.launch { repo.addToNewShelf(item.id, name) }
+    }
+
+    /** @param shelf null = yeni raf */
+    fun saveShelf(shelf: ShelfEntity?, name: String, add: Set<Long>, remove: Set<Long>) {
+        viewModelScope.launch { repo.saveShelf(shelf?.id, name, add, remove) }
     }
 
     fun deleteShelf(shelf: ShelfEntity) {
@@ -299,6 +323,11 @@ class LibraryViewModel(
     fun toggleViewMode() {
         val next = if (state.value.viewMode == LibraryViewMode.GRID) LibraryViewMode.LIST else LibraryViewMode.GRID
         viewModelScope.launch { settings.setLibraryViewMode(next) }
+    }
+
+    fun toggleContinueReading() {
+        val next = !state.value.showContinueReading
+        viewModelScope.launch { settings.setShowContinueReading(next) }
     }
 
     fun setTheme(mode: ThemeMode) {
