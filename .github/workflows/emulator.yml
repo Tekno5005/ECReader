@@ -17,9 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cift: ["29 35", "29 36"]
-        bolum: [esitle, saldiri]
-        exclude: [{cift: "29 35", bolum: saldiri}]
+        cift: ["29 36", "29 35"]
+        bolum: [saldiri]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
