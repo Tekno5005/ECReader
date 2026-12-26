@@ -6,6 +6,9 @@
 package io.github.tekno5005.ecreader.themes
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Kurulan tema dosyasının içeriği: menülerin, kütüphanenin, panellerin ve pencerelerin görünümü.
@@ -98,5 +101,48 @@ data class Sprite(
 
     companion object {
         const val EMPTY = '.'
+    }
+}
+
+/** Ufuktan alt kenara kadar, dalgaları hesaplanan deniz; hareketi ve çizimi `ui/theme/sea` içindedir. */
+data class Sea(
+    /** Yüzeyden derine. */
+    val water: List<Color>,
+    val foam: Color,
+    /** Uzaktaki dalgaların karıştığı renk: gökyüzünün en alttaki rengi. */
+    val haze: Color,
+    /** Ufkun yeri, ekran yüksekliğine oranı. */
+    val level: Float,
+    /** En büyük dalganın çukurdan tepeye yüksekliği. */
+    val height: Float,
+    /** Gücü dalgaların ne kadar kırılacağını, işareti yönünü belirler. */
+    val wind: Float,
+) : SceneLayer {
+    override val moving get() = true
+
+    /** Uzaktan yakına sıralar. Çizilen bütün renkler buradadır; okunurluk denetimi de bunlara bakar. */
+    val rows: List<Row> by lazy {
+        List(ROWS) { i ->
+            val scale = FARTHEST.pow(1 - i / (ROWS - 1f))
+            val tones = (3 + 6 * scale).roundToInt()
+            val far = 1 - scale
+            Row(
+                scale = scale,
+                water = List(tones) {
+                    val at = it / (tones - 1f) * (water.size - 1)
+                    val from = at.toInt().coerceAtMost(water.size - 2)
+                    lerp(lerp(water[from], water[from + 1], at - from), haze, 0.8f * far)
+                },
+                foam = lerp(foam, haze, 0.55f * far),
+            )
+        }
+    }
+
+    /** Aynı uzaklıktaki dalgalar. [scale] en öndekine göre büyüklükleridir, [water] yüzeyden derine renkleri. */
+    class Row(val scale: Float, val water: List<Color>, val foam: Color)
+
+    companion object {
+        const val ROWS = 9
+        private const val FARTHEST = 0.2f
     }
 }

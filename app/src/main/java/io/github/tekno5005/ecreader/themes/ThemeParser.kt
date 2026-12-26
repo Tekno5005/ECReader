@@ -41,7 +41,7 @@ fun parseTheme(text: String): AppTheme {
         corners = corners.choice("style", ThemeCorners.entries) { it.key },
         cornerSize = corners.number("size", 0f..24f),
         borderWidth = root.number("borderWidth", 0f..4f),
-        scene = root.optionalChild("scene")?.let(::scene),
+        scene = root.optionalChild("scene")?.let { scene(it, problems) },
     )
     corners.finish()
     root.finish()
@@ -62,14 +62,17 @@ private fun colors(f: Fields) = ThemeColors(
     danger = f.color("danger"),
 ).also { f.finish() }
 
-private fun scene(f: Fields) = Scene(
-    pixel = f.number("pixel", 0f..12f),
-    sky = f.colors("sky", 1..6),
-    layers = f.children("layers", 0..12).mapNotNull(::layer),
-).also { f.finish() }
+private fun scene(f: Fields, problems: Problems): Scene {
+    val pixel = f.number("pixel", 0f..12f)
+    val sky = f.colors("sky", 1..6)
+    val layers = f.children("layers", 0..12).mapNotNull { layer(it, sky) }
+    if (layers.count { it is Sea } > 1) problems.add("scene.layers içinde en çok bir \"sea\" katmanı olabilir.")
+    f.finish()
+    return Scene(pixel, sky, layers)
+}
 
 /** @return türü bilinmiyorsa null; öbür alanları o zaman denetlenemez */
-private fun layer(f: Fields): SceneLayer? = when (f.oneOf("type", listOf("waves", "particles", "sprite")) { it }) {
+private fun layer(f: Fields, sky: List<Color>): SceneLayer? = when (f.oneOf("type", listOf("waves", "particles", "sprite", "sea")) { it }) {
     "waves" -> Waves(
         color = f.color("color"),
         level = f.number("level", 0f..1f),
@@ -87,6 +90,14 @@ private fun layer(f: Fields): SceneLayer? = when (f.oneOf("type", listOf("waves"
         sway = f.number("sway", 0f..40f, default = 0f),
     )
     "sprite" -> sprite(f)
+    "sea" -> Sea(
+        water = f.colors("water", 2..6),
+        foam = f.color("foam"),
+        haze = sky.lastOrNull() ?: Color.Unspecified,
+        level = f.number("level", 0f..1f),
+        height = f.number("height", 50f..200f),
+        wind = f.number("wind", -10f..10f),
+    )
     else -> null
 }?.also { f.finish() }
 
@@ -136,11 +147,25 @@ private fun checkContrast(theme: AppTheme, problems: Problems) {
     fun checkBehind(place: String, behind: Color) {
         for ((key, color) in writing) check(key, color, place, behind, leastOverOther(key))
     }
+    /** Dosyadaki renkler okunuyorsa, uzaktaki sıralar için karıştırılanların yazıya en yakın olanına da bakar. */
+    fun checkSea(place: String, sea: Sea) {
+        val written = sea.water.mapIndexed { i, color -> "$place.water[$i]" to color } + ("$place.foam" to sea.foam)
+        for ((name, color) in written) checkBehind(name, color)
+        val given = written.map { it.second } + sea.haze
+        if (given.any { !it.isSpecified }) return
+        for ((key, color) in writing) {
+            val least = leastOverOther(key)
+            if (given.any { !readable(color, it, least) }) continue
+            val closest = sea.rows.flatMap { it.water + it.foam }.minBy { contrast(color, it) }
+            check(key, color, "$place içindeki renklerin uzakta gökyüzünün son rengiyle karışımı", closest, least)
+        }
+    }
     scene.sky.forEachIndexed { i, color -> checkBehind("scene.sky[$i]", color) }
     var bright = 0f
     scene.layers.forEachIndexed { i, layer ->
         when (layer) {
             is Waves -> checkBehind("scene.layers[$i].color", layer.color)
+            is Sea -> checkSea("scene.layers[$i]", layer)
             is Sprite -> layer.palette.forEach { (letter, color) -> checkBehind("scene.layers[$i].colors.$letter", color) }
             // Yıldız ya da kar yazıdan ayrılmayan renkte olabilir, yeter ki az yer kaplasın.
             is Particles -> if (writing.any { (key, color) -> !readable(color, layer.color, leastOverOther(key)) }) bright += layer.area
