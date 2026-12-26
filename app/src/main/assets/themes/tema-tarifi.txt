@@ -14,6 +14,7 @@ istediğini anlatacak. Göreviniz, anlattığı görünümü aşağıdaki biçim
 - İstenen bir şey bu biçimle yapılamıyorsa en yakınını yapın ve neyin yapılamadığını kullanıcıya bir cümleyle söyleyin.
 - Dosyadan sonra nasıl kuracağını söyleyin: ECReader'da Kütüphane > ⋮ > Tema kur > Dosyadan tema kur ile bu dosya seçilir.
 - Kullanıcı ECReader'ın verdiği bir hata listesini yapıştırırsa her satırı düzeltip dosyanın tamamını yeniden verin.
+  Listede bu tarifte olan bir "type" kabul edilmiyorsa uygulama eskidir; kullanıcıya ECReader'ı güncellemesini söyleyin.
 
 
 == TEMA NEYİ DEĞİŞTİRİR ==
@@ -63,9 +64,9 @@ scene           İsteğe bağlı: ekranların arkasındaki resim. Sade bir tema 
 pixel     0 = pürüzsüz çizim: dalgalar eğri, geçişler yumuşak, parçacıklar yuvarlak olur. 2-12 = dalgalar bu büyüklükte (dp)
           karelerden oluşur, piksel art görünümü verir; 3-5 iyi durur.
 sky       Yukarıdan aşağı gökyüzü/zemin renkleri, 1-6 renk. Tek renk düz zemin, birden çoğu renk geçişidir.
-layers    0-12 katman. Listede önce yazılan arkada, sonra yazılan önde durur. Üç tür katman vardır:
+layers    0-12 katman. Listede önce yazılan arkada, sonra yazılan önde durur. Dört tür katman vardır:
 
-1) Dalga: ekranın alt kenarına kadar dolu, üstü dalgalı şekil. Deniz, tepe, kum tepesi, çimen, bulut denizi olur.
+1) Dalga: ekranın alt kenarına kadar dolu, üstü dalgalı şekil. Sakin su, tepe, kum tepesi, çimen, bulut denizi olur.
 { "type": "waves", "color": "#1D5E9E", "level": 0.2, "height": 16, "length": 140, "speed": 20 }
     level     Yüzeyin ortalama yüksekliği, alttan, ekranın oranı olarak 0-1. 0.2 = alttaki beşte bir.
     height    Çukurdan tepeye yükseklik, 0-60 dp. 0 = dümdüz yüzey. Tepelerin yeri seçilemez.
@@ -103,6 +104,19 @@ pixel 0 olsa da karelerden oluşur; pürüzsüz bir görünüm istenirse scale 1
               girer. Bulut 3-10, gemi 8-15, roket ya da kuş 20-40. Resmi gittiği yöne bakar çizin.
     bob       İsteğe bağlı, sallanma: yerinden yukarı ve aşağı en çok bu kadar gider, 0-24 dp, yoksa 0. Gemi 3-6.
 
+4) Deniz: ufuktan ekranın altına kadar, dalgaları uygulamanın hesapladığı gerçek bir deniz. Dalgalar kabarır, sivrilir,
+öne kıvrılıp kırılır, köpük ve damla saçar; hiçbiri öbürünün aynısı değildir. Japon baskılarındaki büyük dalga, fırtına,
+okyanus için bunu kullanın. Sahnede en çok bir tane olabilir. scene.pixel 0 ise pürüzsüz, değilse piksel piksel çizilir.
+{ "type": "sea", "water": ["#8FC0B0", "#5F9F89", "#3F826B"], "foam": "#F7FBF6", "level": 0.4, "height": 130, "wind": 6 }
+    water     Suyun renkleri, yüzeyden derine 2-6 renk. Aradaki tonları uygulama kendisi üretir. Dalganın altı koyulaşsın
+              diye açıktan koyuya yazın; renkler birbirinden seçilir ama uyumlu olsun.
+    foam      Köpüğün, damlaların, dalga kenarlarının ve suyun içindeki ince akış çizgilerinin rengi.
+    level     Ufkun yeri, alttan, ekranın oranı olarak 0-1. 0.3-0.45 iyi durur.
+    height    En büyük dalganın yüksekliği, 50-200 dp. 120-160 gösterişli, 60-80 sakin durur.
+    wind      Rüzgâr, -10 ile 10. 0 = dalgalar kırılmadan geçer, 10 = fırtına, çoğu kırılır. Artı = sağa, eksi = sola gider.
+Uzaktaki dalgalar sky'ın son rengine karışarak solar; ufuk doğal dursun diye sky'ın son rengi suya yakın bir ton olsun.
+Denizin önüne ayrıca dalga katmanı koymayın.
+
 
 == OKUNABİLİRLİK (en sık hata burada olur) ==
 
@@ -110,8 +124,8 @@ ECReader yazıların okunabildiğini denetler, yetersiz temayı kurmaz. Ölçü 
 - text, mutedText, accent ve danger; hem background hem surface ile en az 4.5.
 - onAccent ile accent en az 4.5.
 - text ile selected en az 4.5; mutedText ve accent ile selected en az 3.
-- Yazılar sahnenin üstüne gelebilir. Bu yüzden sahnedeki her renk (sky, dalgalar, piksel resimlerin bütün renkleri)
-  text ile en az 4.5, mutedText ve accent ile en az 3.
+- Yazılar sahnenin üstüne gelebilir. Bu yüzden sahnedeki her renk (sky, dalgalar, denizin water ve foam renkleri, piksel
+  resimlerin bütün renkleri) text ile en az 4.5, mutedText ve accent ile en az 3.
 - Parçacıklar istediğiniz kadar parlak olabilir ama az yer kaplamalıdır: bu sınırların dışında kalan renkteki bütün
   parçacıklar için count x size x size x stretch toplamı en çok 4000.
 
@@ -129,7 +143,7 @@ Hesap yapamıyorsanız güvenli yol (hesaplayan bunun dışına çıkabilir):
   #D8D8D8 grisinden, selected ve sahne renkleri #B0B0B0 grisinden koyu olmasın.
 - Orta parlaklıkta zemin kullanmayın.
 
-Parlak şeyleri bu sınırla çizmek: koyu temada ay, kar ve ışıklı pencere soluk bir tonda olur; koyu turuncu ya da mor,
+Parlak şeyleri bu sınırla çizmek: koyu temada ay, kar, köpük ve ışıklı pencere soluk bir tonda olur; koyu turuncu ya da mor,
 siyaha yakın bir zeminde yine ışıklı görünür. mutedText ve accent ne kadar açıksa sahne o kadar parlak olabilir. Açık temada
 kırmızı yerine somon, koyu yeşil yerine açık yeşil kullanın.
 
