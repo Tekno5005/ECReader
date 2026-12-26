@@ -13,7 +13,7 @@ start(4); stop(); print('user_version',db('pragma user_version'))
 kur('yeni'); start(6); stop(); print(surum(),db('pragma user_version')); n=notlar(); ok('0.1.2 -> yeni: not ve yer imi kaldi',[x[0] for x in n]==[1,0] and n[0][3]=='eski not',n)
 O.KEYS['alice.epub']=key; open_book('alice.epub','LIGHT','HORIZONTAL',None,loc(A%2,0.3)); p=current(); ok('0.1.2 -> yeni: kitap acildi',bool(p)); cek('gecis-012')
 w=orta(p); press(w); tap('Vurgula',True); tap('Pembe',True); time.sleep(1); print(canli()); ok('gecisten sonra vurgu',(4,w[0]) in canli())
-print('# klasor secme'); stop(); prefs(auto_open_last=False); start(5); tap('Diğer') if nodes('Diğer') else print(texts()); [tap(t) for t in ('Eşitleme',) if nodes(t)]; print(texts()); tap('Klasör seç') if nodes('Klasör seç') else None; time.sleep(3); print(texts()); cek('saf')
+print('# klasor secme'); stop(); prefs(auto_open_last=False); start(5); tap('Diğer') if nodes('Diğer') else print(texts()); [tap(t) for t in ('Eşitleme',) if nodes(t)]; print(texts()); sh(f'input swipe {O.W//2} {int(O.H*.8)} {O.W//2} {int(O.H*.2)} 400'); time.sleep(1); tap('Klasör seç'); time.sleep(3); print(texts()); cek('saf')
 def saf():
     for _ in range(6):
         t=texts()
@@ -31,7 +31,7 @@ def saf():
 saf(); cek('saf-sonra'); print(texts(),sh(f'ls -la {D}'))
 def dosyalar(): return [x for x in sh(f'ls {D}').split() if x.endswith('.json')]
 def oku(f): return json.loads(adb('exec-out','cat',f'{D}/{f}',bin=True))
-own=wait(dosyalar,20); ok('esitleme dosyasi',bool(own),sh(f'ls -la {D}'))
+O.EK=dict(sync_folder='content://com.android.externalstorage.documents/tree/primary%3ADocuments%2Fesitle'); own=wait(dosyalar,20); ok('esitleme dosyasi',bool(own),sh(f'ls -la {D}'))
 a={x['uid']:x for x in oku(own[0])['annotations']}; h=next(x for x in a.values() if x['kind']>1); ok('yeni surum rengi yazdi',h['kind']==4,h)
 print("# 0.1.3 kurulu cihaza donus (surum numarasi ayni veritabani v8)"); stop(); kur('eski13'); 
 uzak={'format':'ecreader-sync','version':1,'deviceId':'uzak','deviceName':'Tablet','writtenAt':1,'positions':[],'vocabulary':[],'books':[],'annotations':[{'uid':'z%d'%k,'bookKey':key,'kind':k,'locator':json.dumps({**loc(A%2,0.31),'text':{'before':'','highlight':'Alice','after':''}}),'progress':.2,'label':'x','quote':'Alice','note':None,'createdAt':50+k,'updatedAt':50+k,'deleted':False} for k in (2,3,4,5)]+[{'uid':'p1','bookKey':pk,'kind':1,'locator':'pdf:3:0.25','progress':.2,'label':'Sayfa 4','quote':'Alice','note':'pdf notu','createdAt':9,'updatedAt':9,'deleted':False}]}
