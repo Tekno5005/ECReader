@@ -3,7 +3,7 @@ turn=sys.argv[1]; api=setup(['/tmp/k/alice.epub'])
 def ac(**ek):
     O.EK=ek; open_book('alice.epub','LIGHT',turn,['Rabbit'],loc(A%2,0.3)); return current()
 def yer(): return db('select locator from reading_positions')
-p=ac(); w=orta(p); print('kelime',w)
+p=ac(); w=orta(p,'(?<![A-Za-z])[a-z]{5,}(?![a-z])'); print('kelime',w)
 press(w); c=cubuk(); cek('menu'); ok('menu dugmeleri',c==MENU,c)
 tap('Vurgula',True); c=cubuk(); cek('renkler'); ok('renkler',c==RENK,c)
 tap('Yeşil',True); time.sleep(1); n=canli(); ok('yesil vurgu yazildi',n==[(3,w[0])],n); ok('secim ve cubuk kapandi',not cubuk() and not selected(p),(cubuk(),selected(p))); cek('yesil')

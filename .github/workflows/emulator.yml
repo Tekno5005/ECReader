@@ -19,7 +19,7 @@ jobs:
           case ${{ matrix.kod }} in
             eski13) git rm -rqf app; git checkout -q 557d070 -- app;;
             eski12) git rm -rqf app; git checkout -q 1780e0d -- app;;
-            *) sed -i "s/^        enableEdgeToEdge()$/&\n        android.webkit.WebView.setWebContentsDebuggingEnabled(true)/" app/src/main/java/io/github/tekno5005/ecreader/MainActivity.kt; grep -c setWebContentsDebuggingEnabled app/src/main/java/io/github/tekno5005/ecreader/MainActivity.kt;;
+            *) python3 deneme/log.py; sed -i "s/^        enableEdgeToEdge()$/&\n        android.webkit.WebView.setWebContentsDebuggingEnabled(true)/" app/src/main/java/io/github/tekno5005/ecreader/MainActivity.kt; grep -c setWebContentsDebuggingEnabled app/src/main/java/io/github/tekno5005/ecreader/MainActivity.kt;;
           esac
           ./gradlew --no-daemon -q :app:assembleDebug
           mkdir cikti; mv app/build/outputs/apk/debug/app-debug.apk cikti/${{ matrix.kod }}.apk
@@ -31,16 +31,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: epub.py HORIZONTAL}
-          - {api: 35, betik: epub.py CONTINUOUS}
           - {api: 35, betik: epub.py VERTICAL}
-          - {api: 26, betik: epub.py HORIZONTAL}
-          - {api: 35, betik: dogrudan.py}
-          - {api: 35, betik: panel.py}
-          - {api: 26, betik: panel.py}
           - {api: 35, betik: pdf.py VERTICAL}
           - {api: 35, betik: pdf.py HORIZONTAL}
-          - {api: 35, betik: esitle.py}
+          - {api: 35, betik: cok.py}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35

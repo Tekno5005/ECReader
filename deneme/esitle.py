@@ -40,6 +40,6 @@ yaz(uzak,'ecreader-sync-uzak.json'); start(8); n=notlar(); ok('0.1.3 vurgulari a
 open_book('alice.epub','LIGHT','HORIZONTAL',None,loc(A%2,0.3)); xy(O.W/2,O.H/2); tap('Yer imleri ve notlar'); tap('Notlar'); cek('013-liste'); ok('0.1.3 listesi bozulmadi',bool(nodes('eski not')) and not nodes('Vurgular'),texts()); stop(); start(8); time.sleep(3)
 b={x['uid']:x for x in oku(own[0])['annotations']}; ok('0.1.3 renkleri geri yolladi',all(b.get('z%d'%k,{}).get('kind')==k and b['z%d'%k]['updatedAt']==50+k for k in (2,3,4,5)) and b[h['uid']]['kind']==4,b)
 print('# 0.1.3 -> yeni'); stop(); kur('yeni'); uzak['annotations'][1].update(kind=5,updatedAt=int(time.time()*1000)); uzak['annotations'][2].update(deleted=True,updatedAt=int(time.time()*1000)); yaz(uzak,'ecreader-sync-uzak.json'); start(8); n={x[5]:x for x in notlar()}; ok('renk degisikligi ve silme esitlendi',n['z3'][0]==5 and n['z4'][2]==1 and n['z2'][0]==2 and n['z5'][2]==0,n)
-open_book('alice.epub','LIGHT','HORIZONTAL',None,loc(A%2,0.3)); cek('esitlenmis'); xy(O.W/2,O.H/2); tap('Yer imleri ve notlar'); tap('Vurgular'); cek('esitlenmis-liste'); t=texts(); ok('liste renkli','Mor' in t and 'Sarı' in t,t)
+open_book('alice.epub','LIGHT','HORIZONTAL',None,loc(A%2,0.3)); cek('esitlenmis'); xy(O.W/2,O.H*.9); tap('Yer imleri ve notlar'); tap('Vurgular'); cek('esitlenmis-liste'); t=texts(); ok('liste renkli','Mor' in t and 'Sarı' in t,t)
 open_book('alice.pdf','LIGHT','HORIZONTAL',None,'pdf:3:0.0'); cek('pdf-not-eski')
 end()
