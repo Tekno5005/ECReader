@@ -1,6 +1,8 @@
 # 0.1.3'ten guncelleme + butun islemler (liste gorunumu)
 from ortak import *
-K=ilk('v013'); T=int(time.time()*1000)
+def ver(p): return re.findall(r'version(?:Code|Name)=(\S+)',sh(f'dumpsys package {p}'))[:2]
+for e in ('lncrawl','manga'): kur('v013-'+e)
+K=ilk('v013'); ok('0.1.3 imzali kurulu',ver(P)==['4','0.1.3'],ver(P)); T=int(time.time()*1000)
 print('0.1.3 raflari',shelves()); ok('0.1.3 rafi kendisi acti',shelf('Sherlock Holmes')==H5,shelves())
 def seed(c):
     c.execute("insert into shelves(id,name,createdAt) values(50,'Klasikler',1)")
@@ -13,7 +15,8 @@ def seed(c):
 edit(seed)
 TAB=('books','folders','reading_positions','vocabulary','annotations','shelves','shelf_books','book_marks','reading_days')
 once={t:db(f'select * from {t} order by 1,2') for t in TAB}; ok('eski surum 8',db('pragma user_version')[0][0]==8)
-kur('yeni'); sh('logcat -c'); start(7)
+ayar=sh(f'cd {D} && find files shared_prefs -type f | sort | xargs md5sum')
+r_=[adb('install','-r',f'/tmp/{a}.apk') for a in ('yeni','yeni-lncrawl','yeni-manga')]; ok('uc imzali paket ustune kuruldu',all('Success' in x for x in r_),r_); ok('surum 0.1.4 (5)',ver(P)==['5','0.1.4'],ver(P)); sh('logcat -c'); start(7)
 ok('surum 9',db('pragma user_version')[0][0]==9)
 for t in TAB: s=db(f'select * from {t} order by 1,2'); ok(f'{t}: guncellemede ayni',once[t]==s,[(a,b) for a,b in zip(once[t],s) if a!=b][:3])
 ok('guncelleyince seri yok, raf duruyor',seriler()=={} and shelf('Sherlock Holmes')==H5)

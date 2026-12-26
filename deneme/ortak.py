@@ -1,5 +1,5 @@
 import struct, json, hashlib, uuid, subprocess, time, re, sys, sqlite3, os, base64, glob, xml.etree.ElementTree as ET
-P='io.github.tekno5005.ecreader'; fails=[]; W,H=1080,2340; KISIM=sys.argv[1] if len(sys.argv)>1 else ''
+P='io.github.tekno5005.ecreader'; D='/data/data/'+P; fails=[]; W,H=1080,2340; KISIM=sys.argv[1] if len(sys.argv)>1 else ''
 def adb(*a, bin=False):
     r=subprocess.run(['adb',*a],capture_output=True,timeout=180)
     return r.stdout if bin else (r.stdout+r.stderr).decode(errors='replace')
@@ -46,19 +46,19 @@ def pull():
     for s in ('','-wal','-shm'):
         f='/tmp/t.db'+s
         if os.path.exists(f): os.remove(f)
-        d=adb('exec-out',f'run-as {P} cat databases/ecreader.db{s}',bin=True)
+        d=adb('exec-out',f'cat {D}/databases/ecreader.db{s} 2>/dev/null',bin=True)
         if d and b'No such file' not in d[:200] and s!='-shm': open(f,'wb').write(d)
 def db(q):
     pull(); c=sqlite3.connect('/tmp/t.db'); r=c.execute(q).fetchall(); c.close(); return r
 def edit(fn):
     pull(); c=sqlite3.connect('/tmp/t.db'); fn(c); c.commit(); c.execute('pragma wal_checkpoint(truncate)'); c.close()
     adb('push','/tmp/t.db','/data/local/tmp/t.db'); sh('chmod 644 /data/local/tmp/t.db')
-    print(sh(f"run-as {P} sh -c 'cp /data/local/tmp/t.db databases/ecreader.db; rm -f databases/ecreader.db-wal databases/ecreader.db-shm'"))
+    sh(f'cat /data/local/tmp/t.db > {D}/databases/ecreader.db; rm -f {D}/databases/ecreader.db-wal {D}/databases/ecreader.db-shm')
 def stop(): sh(f'am force-stop {P}'); time.sleep(1)
 def start(t=4): sh(f'am start -W -n {P}/.MainActivity'); time.sleep(t)
 def put(f):
     n=os.path.basename(f); adb('push',f,'/data/local/tmp/k.epub'); sh('chmod 644 /data/local/tmp/k.epub')
-    sh(f"run-as {P} sh -c 'mkdir -p no_backup/opened; cp /data/local/tmp/k.epub \"no_backup/opened/{n}\"'")
+    u=sh(f'stat -c %u {D}').strip(); sh(f'mkdir -p {D}/no_backup/opened; cp /data/local/tmp/k.epub "{D}/no_backup/opened/{n}"; chown -R {u}:{u} {D}/no_backup; restorecon -RF {D}/no_backup')
 def shot(name):
     sh('screencap -p /sdcard/s.png'); adb('pull','/sdcard/s.png','/tmp/s.png')
     subprocess.run('convert /tmp/s.png -resize 540x540^ -quality 60 /tmp/s.jpg',shell=True)
@@ -85,7 +85,7 @@ def size(w,h,d):
 
 sh('settings put global hidden_api_policy 1')
 sh('settings put secure immersive_mode_confirmations confirmed')
-api=sh('getprop ro.build.version.sdk').strip(); print('API',api,sh('wm size').strip(),sh('wm density').strip())
+adb('root'); time.sleep(3); adb('wait-for-device'); api=sh('getprop ro.build.version.sdk').strip(); print('API',api,sh('wm size').strip(),sh('wm density').strip())
 subprocess.run(['python3',os.path.dirname(os.path.abspath(__file__))+'/kitap.py','/tmp/ornek'],check=True)
 
 

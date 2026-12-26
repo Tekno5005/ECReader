@@ -1,46 +1,38 @@
-name: Emulator denemesi (gecici)
+name: Taslak denetimi (gecici)
 on:
   push:
     branches: [seriler-deneme]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  derle:
+  statik:
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include:
-          - {kod: yeni, commit: ''}
+    permissions:
+      contents: write # taslak surum yalnizca bu izinle okunur; hicbir sey yazilmaz
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: {fetch-depth: 0}
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-        with: {distribution: temurin, java-version: 17, cache: gradle}
-      - run: |
-          if [ -n "${{ matrix.commit }}" ]; then git rm -rqf app; git checkout -q ${{ matrix.commit }} -- app gradle; fi
-          ./gradlew --no-daemon -q :app:assembleDebug
-          if [ ${{ matrix.kod }} = yeni ]; then echo "SEMA $(gzip -9c app/schemas/*/9.json | base64 -w0)"; fi
-          mv app/build/outputs/apk/debug/app-debug.apk ${{ matrix.kod }}.apk
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with: {name: "apk-${{ matrix.kod }}", path: "${{ matrix.kod }}.apk", retention-days: 1}
+      - name: imza, surum, izin
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          for v in 0.1.3 0.1.4; do gh release download v$v -R "$GITHUB_REPOSITORY" -p '*.apk' -D /tmp/$v; done
+          sha256sum /tmp/0.1.*/*.apk; B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for f in /tmp/0.1.*/*.apk; do echo "## $f"; $B/apksigner verify --verbose --print-certs $f | grep -E "^Verif|scheme.*true|SHA-256 digest|Number of signers"; $B/aapt2 dump badging $f | grep -E "^package|^sdkVersion|^targetSdk|^minSdk|application-debuggable|^uses-permission"; done
+          for e in ECReader ECReader-lncrawl-eklentisi ECReader-manga-eklentisi; do echo "## fark $e"; for v in 0.1.3 0.1.4; do $B/aapt2 dump xmltree --file AndroidManifest.xml /tmp/$v/$e-$v.apk > /tmp/$v-$e.txt; done; diff /tmp/0.1.3-$e.txt /tmp/0.1.4-$e.txt || true; done
   dene:
-    needs: derle
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {api: 35, betik: raf.py a}
-          - {api: 35, betik: raf.py b}
-          - {api: 26, betik: raf.py a}
-          - {api: 26, betik: raf.py b}
-          - {api: 26, betik: gorunum.py c}
-    name: ${{ matrix.betik }} api${{ matrix.api }}
+      matrix: {api: [29, 36]}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    permissions:
+      contents: write # taslak surum yalnizca bu izinle okunur; hicbir sey yazilmaz
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/download-artifact@v5
-        with: {pattern: apk-*, merge-multiple: true, path: /tmp}
+        with: {persist-credentials: false}
+      - name: imzali APK'lar
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          for v in 0.1.3 0.1.4; do gh release download v$v -R "$GITHUB_REPOSITORY" -p '*.apk' -D /tmp/$v; done
+          for x in 0.1.3:v013 0.1.4:yeni; do v=${x%%:*}; a=${x##*:}; mv /tmp/$v/ECReader-$v.apk /tmp/$a.apk; mv /tmp/$v/ECReader-lncrawl-eklentisi-$v.apk /tmp/$a-lncrawl.apk; mv /tmp/$v/ECReader-manga-eklentisi-$v.apk /tmp/$a-manga.apk; done
+          sha256sum /tmp/*.apk
       - name: emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -54,4 +46,4 @@ jobs:
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu.log; exit 1; }
           sleep 15; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
           (which convert && python3 -c 'import PIL') || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick python3-pil)
-          python3 deneme/${{ matrix.betik }}
+          python3 deneme/islem.py
