@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.reader.Bar
 import io.github.tekno5005.ecreader.reader.PageFrame
+import io.github.tekno5005.ecreader.reader.PageInfo
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.pdf.PageSlider
@@ -89,7 +90,12 @@ fun ImageChapterScreen(
 
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
         when (state) {
-            is ImageChapterState.Ready -> PageFrame(screen) {
+            is ImageChapterState.Ready -> PageFrame(
+                screen,
+                info = PageInfo(vm.novel?.chapters?.getOrNull(index)?.title.orEmpty(), nav.page + 1, state.document.pageCount),
+                theme = LocalUiTheme.current,
+                paper = readerBackground(LocalUiTheme.current),
+            ) {
                 VerticalPages(
                     doc = state.document,
                     nav = nav,

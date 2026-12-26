@@ -22,4 +22,8 @@ enum class ScreenOrientation(val label: String, val request: Int) {
 data class ReadingScreen(
     val statusBar: Boolean = false,
     val navigationBar: Boolean = false,
+    /** Bölüm ya da kitap adı ve saat. */
+    val header: Boolean = false,
+    /** Sayfa numarası ve yüzde. */
+    val footer: Boolean = false,
 )

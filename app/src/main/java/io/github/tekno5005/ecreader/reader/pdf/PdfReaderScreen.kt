@@ -79,6 +79,7 @@ import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.MarkPlace
 import io.github.tekno5005.ecreader.reader.PageFrame
+import io.github.tekno5005.ecreader.reader.PageInfo
 import io.github.tekno5005.ecreader.reader.ReaderChrome
 import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderMessage
@@ -232,7 +233,12 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     }
 
     Box(Modifier.fillMaxSize()) {
-        PageFrame(screen) {
+        PageFrame(
+            screen,
+            info = PageInfo(ready.title, nav.page + 1, doc.pageCount),
+            theme = LocalUiTheme.current,
+            paper = readerBackground(LocalUiTheme.current),
+        ) {
             if (pageTurn == PageTurn.VERTICAL) {
                 VerticalPages(
                     doc = doc,
