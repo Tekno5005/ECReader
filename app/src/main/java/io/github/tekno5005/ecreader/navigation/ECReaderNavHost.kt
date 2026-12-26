@@ -30,6 +30,7 @@ import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.appicon.AppIconScreen
 import io.github.tekno5005.ecreader.incoming.IncomingFileException
+import io.github.tekno5005.ecreader.library.LeftoverNotesScreen
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.licenses.LicensesScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
@@ -57,6 +58,7 @@ object Routes {
     const val READER = "reader/{bookId}"
     const val VOCABULARY = "vocabulary"
     const val STATS = "stats"
+    const val LEFTOVERS = "leftovers"
     const val PLUGINS = "plugins"
     const val SYNC = "sync"
     const val PAIR = "pair"
@@ -143,6 +145,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onOpenBook = ::openBook,
                 onOpenVocabulary = { open(Routes.VOCABULARY) },
                 onOpenStats = { open(Routes.STATS) },
+                onOpenLeftovers = { open(Routes.LEFTOVERS) },
                 onOpenPlugins = { open(Routes.PLUGINS) },
                 onOpenSync = { open(Routes.SYNC) },
                 onOpenThemes = { open(Routes.THEMES) },
@@ -167,6 +170,9 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         }
         composable(Routes.STATS) {
             ReadingStatsScreen(database = container.database, onBack = { close(Routes.STATS) })
+        }
+        composable(Routes.LEFTOVERS) {
+            LeftoverNotesScreen(annotations = container.annotations, onBack = { close(Routes.LEFTOVERS) })
         }
         composable(Routes.SYNC) {
             SyncScreen(

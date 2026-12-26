@@ -20,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AnnotationEntity::class, BookMarksEntity::class, ShelfEntity::class, ShelfBookEntity::class,
         ReadingDayEntity::class, SeriesBookEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
@@ -37,6 +37,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 7, to = 8),
         // v9: series_books (seri olarak paketlenen kitaplar) tablosu eklendi.
         AutoMigration(from = 8, to = 9),
+        // v10: annotations tablosuna bookTitle eklendi.
+        AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

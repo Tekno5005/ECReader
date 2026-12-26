@@ -164,6 +164,8 @@ data class AnnotationEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Kitap kütüphaneden çıkınca kaydın hangi kitaptan kaldığı bilinsin diye. */
+    val bookTitle: String? = null,
 )
 
 object AnnotationKind {

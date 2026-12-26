@@ -59,6 +59,8 @@ isteğe bağlı ayrı APK'lardır.
   son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Yalnızca bu
   cihazda tutulur, eşitlenmez.
 - **Yer imleri ve notlar:** PDF ve EPUB için; EPUB notları metinde vurgulanır.
+- **Kalan notlar** (⋮ menüsünde): kütüphanede olmayan kitaplardan kalan yer imi, not ve vurgular kitap kitap listelenir;
+  seçilenler onaylanınca bu cihazdan kalıcı olarak silinir.
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
 - **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
   Eklenti kendi sürecinde çalışır, kullanıcı onayıyla etkinleşir; ayrıntılar `plugin-api/README.md`.
