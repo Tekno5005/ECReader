@@ -17,3 +17,9 @@ enum class ScreenOrientation(val label: String, val request: Int) {
     LANDSCAPE("Yatay", ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE),
     CURRENT("Şimdiki yönde kal", ActivityInfo.SCREEN_ORIENTATION_LOCKED),
 }
+
+/** Okurken sayfanın çevresinde kalanlar. Hepsi kapalıyken sayfa bütün ekranı kaplar. */
+data class ReadingScreen(
+    val statusBar: Boolean = false,
+    val navigationBar: Boolean = false,
+)

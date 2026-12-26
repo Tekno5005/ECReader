@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.MarkPlace
+import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.ReaderChrome
 import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderMessage
@@ -167,6 +168,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     val scope = rememberCoroutineScope()
     // Ayar okunmadan çizilmez; yoksa önce yanlış görünüm açılır.
     val pageTurn = settings.pdfPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -175,7 +177,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     val nav = remember(doc) { PdfNavigator(ready.initialPage, ready.initialFraction) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     val panels = remember { ReaderPanelState() }
-    SystemBarsVisibility(chromeVisible)
+    SystemBarsVisibility(chromeVisible, screen)
     CountReadingTime(container.readingTimer)
 
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
@@ -230,29 +232,31 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (pageTurn == PageTurn.VERTICAL) {
-            VerticalPages(
-                doc = doc,
-                nav = nav,
-                mark = mark,
-                savedWords = savedWords,
-                onSave = vm::savePosition,
-                onTap = { chromeVisible = !chromeVisible },
-                onScrollStart = { chromeVisible = false },
-                onWord = ::lookUpWord,
-            )
-        } else {
-            PagedPages(
-                doc = doc,
-                nav = nav,
-                mark = mark,
-                savedWords = savedWords,
-                twoPages = twoPages,
-                onSave = vm::savePosition,
-                onTap = { chromeVisible = !chromeVisible },
-                onScrollStart = { chromeVisible = false },
-                onWord = ::lookUpWord,
-            )
+        PageFrame(screen) {
+            if (pageTurn == PageTurn.VERTICAL) {
+                VerticalPages(
+                    doc = doc,
+                    nav = nav,
+                    mark = mark,
+                    savedWords = savedWords,
+                    onSave = vm::savePosition,
+                    onTap = { chromeVisible = !chromeVisible },
+                    onScrollStart = { chromeVisible = false },
+                    onWord = ::lookUpWord,
+                )
+            } else {
+                PagedPages(
+                    doc = doc,
+                    nav = nav,
+                    mark = mark,
+                    savedWords = savedWords,
+                    twoPages = twoPages,
+                    onSave = vm::savePosition,
+                    onTap = { chromeVisible = !chromeVisible },
+                    onScrollStart = { chromeVisible = false },
+                    onWord = ::lookUpWord,
+                )
+            }
         }
 
         val bookmarksHere = marks.filter { it.kind == AnnotationKind.BOOKMARK && PdfLocator.parse(it.locator)?.page == nav.page }

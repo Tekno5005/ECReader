@@ -15,6 +15,10 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -39,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -52,6 +57,8 @@ import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.MarkPlace
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.reader.NoBlank
+import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.ReaderChrome
 import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderMessage
@@ -86,6 +93,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.Decoration
+import org.readium.r2.navigator.R
 import org.readium.r2.navigator.epub.EpubDefaults
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -99,8 +107,10 @@ import org.readium.r2.navigator.preferences.TextAlign as ReadiumTextAlign
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Layout
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.positionsByReadingOrder
 import org.readium.r2.shared.util.AbsoluteUrl
 import kotlin.math.abs
@@ -164,6 +174,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     // Sayfalı görünümde yana kaydırmak sayfa çevirir; geniş tablonun kalanı görülemezdi.
     val pageTurn = if (ready.sheet) PageTurn.CONTINUOUS else chosenTurn
     val twoPages = settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val preferences = remember(pageTheme, style, pageTurn, twoPages) { epubPreferences(pageTheme, style, pageTurn, twoPages) }
@@ -190,7 +201,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     // Uzun basınca çıkan seçim menüsünden gelen istekler.
     val selectionRequests = remember { MutableSharedFlow<SelectionRequest>(extraBufferCapacity = 4) }
 
-    SystemBarsVisibility(chromeVisible)
+    SystemBarsVisibility(chromeVisible, screen)
     CountReadingTime(container.readingTimer)
 
     val speechSource = remember(ready.publication) {
@@ -222,36 +233,38 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         }
     }
 
-    if (continuous) {
-        ContinuousContent(
-            ready = ready,
-            initial = locator,
-            style = style,
-            userFonts = settings.userFonts,
-            pageTheme = pageTheme,
-            onSelection = { selectionRequests.tryEmit(it) },
-            onReady = { vm.timing.finish("ilk sayfanın çizimi") },
-            onTap = { chromeVisible = !chromeVisible },
-            onExternalLink = openExternal,
-            onView = { flow = it },
-        )
-    } else {
-        ReadiumContent(
-            ready = ready,
-            initial = locator,
-            preferences = preferences,
-            userFonts = settings.userFonts,
-            onSelection = { selectionRequests.tryEmit(it) },
-            onReady = {
-                vm.timing.finish("ilk sayfanın çizimi")
-                loadedPages++
-            },
-            onExternalLink = openExternal,
-            onView = {
-                if (navigator == null) vm.timing.mark("okuyucu kurulumu")
-                navigator = it
-            },
-        )
+    PageFrame(screen, blank = if (continuous) NoBlank else readiumBlank(ready.publication, preferences)) {
+        if (continuous) {
+            ContinuousContent(
+                ready = ready,
+                initial = locator,
+                style = style,
+                userFonts = settings.userFonts,
+                pageTheme = pageTheme,
+                onSelection = { selectionRequests.tryEmit(it) },
+                onReady = { vm.timing.finish("ilk sayfanın çizimi") },
+                onTap = { chromeVisible = !chromeVisible },
+                onExternalLink = openExternal,
+                onView = { flow = it },
+            )
+        } else {
+            ReadiumContent(
+                ready = ready,
+                initial = locator,
+                preferences = preferences,
+                userFonts = settings.userFonts,
+                onSelection = { selectionRequests.tryEmit(it) },
+                onReady = {
+                    vm.timing.finish("ilk sayfanın çizimi")
+                    loadedPages++
+                },
+                onExternalLink = openExternal,
+                onView = {
+                    if (navigator == null) vm.timing.mark("okuyucu kurulumu")
+                    navigator = it
+                },
+            )
+        }
     }
 
     // Kenarlara dokunma sayfa çevirir, ortaya dokunma menüyü açar/kapatır.
@@ -401,6 +414,16 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         onOpenMark = { mark -> parseLocator(mark.locator)?.let(::goTo) },
         pageCount = ready.pages.count,
     )
+}
+
+/** Readium'un metnin üstünde ve altında kendi bıraktığı boşluk (R2EpubPageFragment.updatePadding). */
+@OptIn(ExperimentalReadiumApi::class)
+@Composable
+private fun readiumBlank(publication: Publication, preferences: EpubPreferences): PaddingValues {
+    if (publication.metadata.layout == Layout.FIXED) return NoBlank
+    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val margin = if (preferences.scroll == true) 0.dp else dimensionResource(R.dimen.readium_navigator_epub_vertical_padding)
+    return PaddingValues(top = cutout.calculateTopPadding() + margin, bottom = cutout.calculateBottomPadding() + margin)
 }
 
 /** Sayfalı ve "Dikey" görünüm: Readium'un kendi okuyucusu. Yazı tipleri baştan bildirilir; yenisi eklenince kalınan yerden yeniden kurulur. */
