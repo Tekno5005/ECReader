@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,8 @@ import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.settings.BuiltInFont
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.ReadingStyle
+import io.github.tekno5005.ecreader.settings.TapAction
+import io.github.tekno5005.ecreader.settings.TapZones
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.settings.UserFonts
@@ -105,6 +108,7 @@ import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.ColumnCount
 import org.readium.r2.navigator.preferences.FontFamily
+import org.readium.r2.navigator.preferences.ReadingProgression
 import org.readium.r2.navigator.preferences.TextAlign as ReadiumTextAlign
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
@@ -177,6 +181,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     val pageTurn = if (ready.sheet) PageTurn.CONTINUOUS else chosenTurn
     val twoPages = settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val tapZones = settings.tapZones.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val preferences = remember(pageTheme, style, pageTurn, twoPages) { epubPreferences(pageTheme, style, pageTurn, twoPages) }
@@ -236,12 +241,13 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     }
 
     val currentPage = ready.pages.page(locator)
+    val blank = if (continuous) NoBlank else readiumBlank(ready.publication, preferences)
     PageFrame(
         screen,
         info = PageInfo(locator?.title?.takeIf { it.isNotBlank() } ?: ready.title, currentPage, ready.pages.count),
         theme = pageTheme,
         paper = Color((preferences.theme ?: Theme.LIGHT).backgroundColor),
-        blank = if (continuous) NoBlank else readiumBlank(ready.publication, preferences),
+        blank = blank,
     ) {
         if (continuous) {
             ContinuousContent(
@@ -276,21 +282,32 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         }
     }
 
-    // Kenarlara dokunma sayfa çevirir, ortaya dokunma menüyü açar/kapatır.
+    // Sayfalı görünümde dokunulan yerin işi yapılır; kaydırmalı görünümde her dokunuş menüyü açar/kapatır.
+    val currentZones by rememberUpdatedState(tapZones)
+    // Readium dokunuşun yerini metnin üst kenarından ölçer.
+    val textTop by rememberUpdatedState(with(LocalDensity.current) { blank.calculateTopPadding().toPx() })
     DisposableEffect(navigator) {
         val nav = navigator ?: return@DisposableEffect onDispose { }
-        val edges = DirectionalNavigationAdapter(nav)
-        val toggle = object : InputListener {
+        // Klavyenin okları; dokunmaya karışmaz.
+        val keys = DirectionalNavigationAdapter(nav, tapEdges = emptySet())
+        val taps = object : InputListener {
             override fun onTap(event: TapEvent): Boolean {
-                chromeVisible = !chromeVisible
+                val handled = !nav.overflow.value.scroll && when (nav.tapped(event, textTop, currentZones)) {
+                    // İlk sayfada geri, son sayfada ileri gidilemez; o zaman menü açılır.
+                    TapAction.PREVIOUS -> nav.goBackward()
+                    TapAction.NEXT -> nav.goForward()
+                    TapAction.NONE -> true
+                    TapAction.MENU -> false
+                }
+                if (!handled) chromeVisible = !chromeVisible
                 return true
             }
         }
-        nav.addInputListener(edges)
-        nav.addInputListener(toggle)
+        nav.addInputListener(keys)
+        nav.addInputListener(taps)
         onDispose {
-            nav.removeInputListener(edges)
-            nav.removeInputListener(toggle)
+            nav.removeInputListener(keys)
+            nav.removeInputListener(taps)
         }
     }
 
@@ -424,6 +441,14 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     )
 }
 
+@OptIn(ExperimentalReadiumApi::class)
+private fun EpubNavigatorFragment.tapped(event: TapEvent, textTop: Float, zones: TapZones): TapAction = zones.at(
+    x = event.point.x / publicationView.width,
+    y = (event.point.y + textTop) / publicationView.height,
+    edge = TAP_EDGE,
+    mirrored = overflow.value.readingProgression == ReadingProgression.RTL,
+)
+
 /** Readium'un metnin üstünde ve altında kendi bıraktığı boşluk (R2EpubPageFragment.updatePadding). */
 @OptIn(ExperimentalReadiumApi::class)
 @Composable
@@ -552,6 +577,9 @@ private fun ContinuousContent(
     }
     DisposableEffect(Unit) { onDispose { onView(null) } }
 }
+
+/** Kenardaki dokunma alanlarının ekrandaki payı. */
+private const val TAP_EDGE = 0.3f
 
 private const val NOTE_TINT = 0xFFFFD54F.toInt()
 

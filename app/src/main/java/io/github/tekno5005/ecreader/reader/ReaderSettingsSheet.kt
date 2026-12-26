@@ -141,7 +141,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                     }
                 }
             }
-            LinkSetting("Okuma ekranı", hint = "Ekran yönü, ekranın açık kalması, çubuklar, bilgi satırları") { screen = true }
+            LinkSetting("Okuma ekranı", hint = "Ekran yönü, ekranın açık kalması, çubuklar, bilgi satırları, dokunma alanları") { screen = true }
 
             if (kind != ReaderKind.PDF) {
                 FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }
@@ -242,7 +242,7 @@ private fun FontSetting(userFonts: UserFonts, selected: ReadingFont, onSelect: (
 
 /** Ad üstte, kontrol altta; ayarlar yarı geçirgen ince çizgiyle ayrılır. */
 @Composable
-private fun Setting(label: String, hint: String? = null, first: Boolean = false, control: @Composable () -> Unit) {
+internal fun Setting(label: String, hint: String? = null, first: Boolean = false, control: @Composable () -> Unit) {
     Column {
         if (!first) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
         Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
