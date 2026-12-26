@@ -12,20 +12,23 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.github.tekno5005.ecreader.settings.ReadingScreen
 
-/** Okurken sistem çubuklarını gizler; kenardan kaydırınca geçici olarak görünür. */
+/** Okurken, [screen] açık bırakmıyorsa, sistem çubuklarını gizler; kenardan kaydırınca geçici olarak görünürler. */
 @Composable
-fun SystemBarsVisibility(visible: Boolean) {
+fun SystemBarsVisibility(visible: Boolean, screen: ReadingScreen) {
     val view = LocalView.current
-    DisposableEffect(visible) {
+    val shown = when {
+        visible -> WindowInsetsCompat.Type.systemBars()
+        else -> (if (screen.statusBar) WindowInsetsCompat.Type.statusBars() else 0) or
+            (if (screen.navigationBar) WindowInsetsCompat.Type.navigationBars() else 0)
+    }
+    DisposableEffect(shown) {
         val window = (view.context as Activity).window
         val controller = WindowCompat.getInsetsController(window, view)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (visible) {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        }
+        controller.show(shown)
+        controller.hide(WindowInsetsCompat.Type.systemBars() and shown.inv())
         onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }

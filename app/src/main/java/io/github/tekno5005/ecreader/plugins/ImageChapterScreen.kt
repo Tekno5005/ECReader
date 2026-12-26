@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.reader.Bar
+import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.pdf.PageSlider
@@ -68,7 +69,8 @@ fun ImageChapterScreen(
     val pages = (state as? ImageChapterState.Ready)?.document
     val nav = remember(pages) { PdfNavigator(0, 0f) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
-    SystemBarsVisibility(chromeVisible)
+    val screen = container.settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    SystemBarsVisibility(chromeVisible, screen)
     if (pages != null) CountReadingTime(container.readingTimer)
     val volumeKeys by container.settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     VolumeKeyPaging(enabled = volumeKeys && pages != null) { forward ->
@@ -87,17 +89,19 @@ fun ImageChapterScreen(
 
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
         when (state) {
-            is ImageChapterState.Ready -> VerticalPages(
-                doc = state.document,
-                nav = nav,
-                mark = null,
-                savedWords = SavedWords.NONE,
-                onSave = { _, _, _ -> },
-                onTap = { chromeVisible = !chromeVisible },
-                onScrollStart = { chromeVisible = false },
-                onWord = { _, _, _ -> },
-                gap = 0.dp,
-            )
+            is ImageChapterState.Ready -> PageFrame(screen) {
+                VerticalPages(
+                    doc = state.document,
+                    nav = nav,
+                    mark = null,
+                    savedWords = SavedWords.NONE,
+                    onSave = { _, _, _ -> },
+                    onTap = { chromeVisible = !chromeVisible },
+                    onScrollStart = { chromeVisible = false },
+                    onWord = { _, _, _ -> },
+                    gap = 0.dp,
+                )
+            }
             is ImageChapterState.Error -> Message {
                 Text(state.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                 OutlinedButton(shape = MaterialTheme.shapes.small, onClick = vm::load) { Text("Yeniden dene") }

@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.settings.ReadingScreen
 import io.github.tekno5005.ecreader.settings.ScreenOrientation
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.ui.components.BackButton
@@ -44,6 +45,7 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
     val scope = rememberCoroutineScope()
     val orientation by settings.orientation.collectAsStateWithLifecycle(initialValue = ScreenOrientation.SYSTEM)
     val keepScreenOn by settings.keepScreenOn.collectAsStateWithLifecycle(initialValue = false)
+    val screen by settings.readingScreen.collectAsStateWithLifecycle(initialValue = ReadingScreen())
     val largeScreen = LocalConfiguration.current.smallestScreenWidthDp >= LARGE_SCREEN_DP
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -69,6 +71,15 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
                 keepScreenOn,
                 hint = "Açıkken telefon, kitap ekrandayken ekranı kendiliğinden kapatıp kilitlemez. Güç tuşu yine kapatır.",
             ) { scope.launch { settings.setKeepScreenOn(it) } }
+            // Web roman bölümünde çubuklar zaten gizlenmez.
+            if (kind != ReaderKind.PLUGIN) {
+                SwitchSetting("Okurken durum çubuğu görünsün", screen.statusBar, hint = "Ekranın üstündeki saat, pil ve bildirimler.") {
+                    scope.launch { settings.setStatusBar(it) }
+                }
+                SwitchSetting("Okurken gezinme çubuğu görünsün", screen.navigationBar, hint = "Geri ve ana ekran düğmeleri ya da hareket çizgisi.") {
+                    scope.launch { settings.setNavigationBar(it) }
+                }
+            }
         }
     }
 }
