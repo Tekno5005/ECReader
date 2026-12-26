@@ -1,13 +1,15 @@
-# Alt panel kapaninca ilk dokunus neden kayboluyor: pencere listesi, animasyon acik/kapali.
+# Alt panel kapaninca ilk dokunus: 0.1.3 (eski13) ve yeni; geri tusu ile / disina dokunarak.
 from yardim import *
-api=setup(['/tmp/k/alice.pdf']); X,Y=O.W*.45,O.H*.4
-def pen(): return [x.strip()[:90] for x in sh(f'dumpsys window windows | grep -E "Window #.*{P}|mCurrentFocus"').splitlines()]
-def bas(): sh(f'input swipe {int(X)} {int(Y)} {int(X)} {int(Y)} 900'); time.sleep(3)
-for o in (0,1,0,1):
-    sh(f'settings put global animator_duration_scale {o}'); open_book('alice.pdf','LIGHT','VERTICAL',[],'pdf:3:0.0'); xy(O.W/2,O.H/2)
-    if menude(): xy(O.W/2,O.H/2)
-    for k in range(3):
-        bas(); print(o,k,'panel',paneli(texts()),pen()); sh('input keyevent 4'); time.sleep(3); print('   geri sonrasi',pen()); sh('logcat -c')
-        bas(); s=paneli(texts()); print('   ilk basma','TUTTU' if s else 'KAYIP',re.findall(r'SECIM *: (.*)',sh('logcat -d -s SECIM'))[:3],pen())
-        if s: sh('input keyevent 4'); time.sleep(3); xy(X,O.H*.8); xy(X,O.H*.8) if menude() else None
+shutil.copy('/tmp/yeni.apk','/tmp/y.apk'); shutil.copy('/tmp/eski13.apk','/tmp/yeni.apk'); api=setup(['/tmp/k/alice.epub'])
+def pen(): return len(sh(f'dumpsys window windows | grep -E "Window #.*{P}"').splitlines())
+for apk in ('0.1.3','yeni'):
+    if apk=='yeni': print(adb('install','-r','-d','/tmp/y.apk').strip()[-40:])
+    for kapat in ('geri','disari'):
+        open_book('alice.epub','LIGHT','HORIZONTAL',[],loc(A%2,.3))
+        for k in range(3):
+            xy(540,1100)
+            if not menude(): time.sleep(2)
+            if not menude(): xy(540,1100)
+            tap('Görünüm ayarları'); a=pen(); sh('input keyevent 4') if kapat=='geri' else xy(540,420,0); time.sleep(3); b=pen(); xy(540,1100); m1=menude(); c=pen(); print(apk,kapat,k,'pencere acik/kapali/dokununca',a,b,c,'menu',m1); cek(f'{apk}-{kapat}-{k}') if k==0 else None
+            if menude(): xy(540,1100)
 end()

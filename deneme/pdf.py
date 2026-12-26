@@ -11,7 +11,7 @@ def bas(x,y): sh(f'input swipe {int(x)} {int(y)} {int(x)} {int(y)} 900'); time.s
 for dy in (0,20,40,60):
     bas(X,Y+dy)
     if nodes('FreeDict'): Y+=dy; break
-t=texts(); cek('pdf-tek'); ok('tek kelimeye basinca ceviri (bugunku gibi)',paneli(t) and not nodes('Vurgula'),t); geri(); time.sleep(3)
+t=texts(); cek('pdf-tek'); ok('tek kelimeye basinca ceviri (bugunku gibi)',paneli(t) and not nodes('Vurgula'),t); geri(); time.sleep(3); xy(O.W/2,O.H*.8); menuyu_kapat()
 time.sleep(3); surukle(X,Y,X+260,Y); c=cubuk(); cek('pdf-secim'); ok('surukleyince menu',c==MENU,c); b=[box(n) for n in nodes('Çevir',True)]; print('cubuk',b,'parmak',Y); ok('cubuk secimin ustunde',b and b[0][3]<=Y and Y-b[0][3]<200,b)
 xy(O.W*.5,O.H*.8); ok('bos yere dokununca secim kapandi',not cubuk() and not menude(),texts())
 surukle(X,Y,X+260,Y); tap('Vurgula',True); cek('pdf-renk'); ok('renkler',cubuk()==RENK,cubuk()); tap('Yeşil',True); time.sleep(1.5); n=notlar(); print(n); cek('pdf-yesil'); ok('pdf vurgu yazildi',len(n)==1 and n[0][0]==3 and ' ' in n[0][1].strip() and len(n[0][1])<60 and n[0][4].startswith('pdf:3:'),n)
