@@ -8,8 +8,12 @@ package io.github.tekno5005.ecreader.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,9 +46,10 @@ private val PlaceholderColors = listOf(
  * Kapak varsa resmi, yoksa başlıklı renkli bir kart gösterir (2:3 oran).
  *
  * @param badge köşedeki yazı; null = yok
+ * @param titled kapağı olmayanın başlığı yazılsın mı; küçük kapakta okunmaz
  */
 @Composable
-fun BookCover(book: BookEntity, modifier: Modifier = Modifier, badge: String? = null) {
+fun BookCover(book: BookEntity, modifier: Modifier = Modifier, badge: String? = null, titled: Boolean = true) {
     Box(modifier.aspectRatio(2f / 3f).clip(RectangleShape)) {
         if (book.coverPath != null) {
             AsyncImage(
@@ -59,13 +64,15 @@ fun BookCover(book: BookEntity, modifier: Modifier = Modifier, badge: String? = 
                 Modifier.matchParentSize().background(color).padding(10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    book.title,
-                    color = Color.White.copy(alpha = 0.92f),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 5,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (titled) {
+                    Text(
+                        book.title,
+                        color = Color.White.copy(alpha = 0.92f),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 5,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         if (badge != null) CoverBadge(badge, Modifier.align(Alignment.TopEnd).padding(4.dp))
@@ -77,9 +84,10 @@ private const val STACK_STEP = 0.08f
 /** Arkadaki kapakların görünürlüğü, önden arkaya. */
 private val StackFade = listOf(0.75f, 0.55f, 0.35f)
 
-/** Rafın kapağı: ilk kitap önde, sonrakiler arkasında sağ üste kayar ve giderek soluklaşır. */
+/** Serinin kapağı: ilk kitap önde, sonrakiler arkasında sağ üste kayar ve giderek soluklaşır. */
 @Composable
-fun CoverStack(books: List<BookEntity>, modifier: Modifier = Modifier) {
+fun SeriesCover(series: LibraryEntry.Series, modifier: Modifier = Modifier, badge: String? = null, titled: Boolean = true) {
+    val books = listOf(series.cover) + series.books.drop(1).map { it.book }
     val behind = minOf(books.size - 1, StackFade.size)
     val cover = Modifier.fillMaxWidth(1f - STACK_STEP * behind)
     Box(modifier.aspectRatio(2f / 3f)) {
@@ -91,7 +99,47 @@ fun CoverStack(books: List<BookEntity>, modifier: Modifier = Modifier) {
                 cover.align(BiasAlignment(shift - 1f, 1f - shift)).background(MaterialTheme.colorScheme.background).alpha(StackFade[i - 1]),
             )
         }
-        BookCover(books[0], cover.align(Alignment.BottomStart))
+        BookCover(books[0], cover.align(Alignment.BottomStart), titled = titled)
+        // Köşe arkadaki kapağın üstündedir; öndekinin başlığı kapanmaz.
+        if (badge != null) CoverBadge(badge, Modifier.align(Alignment.TopEnd).padding(4.dp))
+    }
+}
+
+private const val GRID_SLOTS = 2
+
+/** Liste görünümündeki rafta bir kitaba ayrılan en az genişlik. */
+private val ShelfSlot = 48.dp
+
+/** Izgarada raf: iki katlı kitaplık. Boşluklarla birlikte kitap kapağı kadar yer tutar (2:3 oran). */
+@Composable
+private fun ShelfCover(shelf: LibraryEntry.Shelf) {
+    Column {
+        ShelfBoard(shelf.items.take(GRID_SLOTS), GRID_SLOTS)
+        ShelfBoard(shelf.items.drop(GRID_SLOTS).take(GRID_SLOTS), GRID_SLOTS)
+    }
+}
+
+/** Listede raf: genişliğe sığdığı kadar kitabın dizildiği tek kat. */
+@Composable
+fun ShelfRow(shelf: LibraryEntry.Shelf, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier) {
+        val slots = (maxWidth / ShelfSlot).toInt()
+        ShelfBoard(shelf.items.take(slots), slots)
+    }
+}
+
+/** Kitapların üstünde durduğu raf tahtası; [slots] kitaplık yerin kalanı boş görünür. */
+@Composable
+private fun ShelfBoard(items: List<LibraryEntry.Readable>, slots: Int) {
+    Column(Modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items.forEach { BookCover(it.cover, Modifier.weight(1f), titled = false) }
+            repeat(slots - items.size) { Spacer(Modifier.weight(1f).aspectRatio(2f / 3f)) }
+        }
+        Box(Modifier.fillMaxWidth().height(4.dp).background(MaterialTheme.colorScheme.outline))
     }
 }
 
@@ -124,28 +172,32 @@ private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 /** Dokununca açar, uzun basınca kartı (işlemleri) gösterir. */
 @Composable
 fun BookGridItem(book: BookEntity, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) =
-    ReadableGridItem(book, book.format.name, book.progress, "Kitap işlemleri", onClick, onLongClick, modifier)
+    ReadableGridItem(book.title, book.progress, "Kitap işlemleri", onClick, onLongClick, modifier) {
+        BookCover(book, Modifier.fillMaxWidth(), book.format.name)
+    }
 
-/** Kapak ızgarasında seri: tek kitap gibi durur, köşesinde kitap sayısı yazar. */
+/** Kapak ızgarasında seri: kitap gibi durur, kapakları üst üstedir ve köşesinde kitap sayısı yazar. */
 @Composable
 fun SeriesGridItem(series: LibraryEntry.Series, onClick: () -> Unit, onLongClick: () -> Unit) =
-    ReadableGridItem(series.cover, "${series.books.size} kitap", series.progress, "Seri işlemleri", onClick, onLongClick)
+    ReadableGridItem(series.title, series.progress, "Seri işlemleri", onClick, onLongClick) {
+        SeriesCover(series, Modifier.fillMaxWidth(), "${series.books.size} kitap")
+    }
 
 @Composable
 private fun ReadableGridItem(
-    cover: BookEntity,
-    badge: String,
+    title: String,
     progress: Float,
     longClickLabel: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    cover: @Composable () -> Unit,
 ) {
     Column(modifier.combinedClickable(onLongClickLabel = longClickLabel, onLongClick = onLongClick, onClick = onClick)) {
-        BookCover(cover, Modifier.fillMaxWidth(), badge)
+        cover()
         ProgressBar(progress, Modifier.padding(top = 4.dp))
         Text(
-            cover.title,
+            title,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -158,7 +210,7 @@ private fun ReadableGridItem(
 @Composable
 fun ShelfGridItem(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
     Column(Modifier.clickable(onClickLabel = "Rafı aç", onClick = onClick)) {
-        CoverStack(shelf.items.map { it.cover }, Modifier.fillMaxWidth())
+        ShelfCover(shelf)
         Text(
             shelf.title,
             style = MaterialTheme.typography.bodySmall,
