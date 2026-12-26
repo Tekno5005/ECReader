@@ -22,6 +22,7 @@ android {
     defaultConfig {
         applicationId = "io.github.tekno5005.ecreader"
         minSdk = 26
+        testInstrumentationRunner = "deneme.Tasi"
         targetSdk = 36
         versionCode = 5
         versionName = "0.1.4"
