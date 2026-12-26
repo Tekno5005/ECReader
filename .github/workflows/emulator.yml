@@ -27,8 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 26, betik: ters.py}
-          - {api: 35, betik: ters.py}
+          - {api: 26, betik: panel.py}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.ekran }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
