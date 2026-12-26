@@ -12,7 +12,7 @@ r('PdfSelection.kt','        if (!heldStill(down)) return@awaitEachGesture\n',' 
 B='app/src/main/java/io/github/tekno5005/ecreader/reader/'
 r('SelectionBar.kt','        touching = event.actionMasked','        if (event.actionMasked != MotionEvent.ACTION_MOVE) '+L+'"parmak ${event.actionMasked}")\n        touching = event.actionMasked')
 r('SelectionBar.kt','        LaunchedEffect(key, ready) { if (ready)','        LaunchedEffect(key, ready) { '+L+'"hazir=$ready"); if (ready)')
-r('SelectionBar.kt','        current = mode\n','        current = mode\n        '+L+'"mod acildi")\n')
+r("SelectionBar.kt","        current = mode\n","        current = mode\n        "+L+"\"mod acildi\")\n        page.setOnTouchListener { v, e -> var c: Class<*>? = v.javaClass; val d = mutableListOf<String>(); while (c != null && c != WebView::class.java) { c.declaredFields.filter { it.name in setOf(\"mIsBeingDragged\", \"isSelecting\", \"mGutterSize\", \"mLastMotionX\") }.forEach { it.isAccessible = true; d += it.name + \"=\" + it.get(v) }; c = c.superclass }; "+L+"\"sayfaya ${e.actionMasked} ${e.x.toInt()},${e.y.toInt()} scroll=${v.scrollX} $d\"); false }\n")
 r('SelectionBar.kt','        finished = true\n','        finished = true\n        '+L+'"mod kapandi")\n')
 r('SelectionBar.kt','    override fun hide(duration: Long) =\n','    override fun hide(duration: Long) =\n        '+L+'"gizle $duration").let {\n')
 r('SelectionBar.kt','ViewConfiguration.getDefaultActionModeHideDuration() else duration)\n','ViewConfiguration.getDefaultActionModeHideDuration() else duration) }\n')

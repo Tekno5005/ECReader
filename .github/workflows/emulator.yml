@@ -30,10 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: sonra.py VERTICAL}
-          - {api: 35, betik: sonra.py HORIZONTAL}
-          - {api: 35, betik: pdf.py VERTICAL}
-          - {api: 35, betik: pdf.py HORIZONTAL}
+          - {api: 35, betik: menu.py}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
