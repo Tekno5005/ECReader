@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.ActionMode
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +60,11 @@ class MainActivity : FragmentActivity() {
         // Tuş Activity'ye ulaşmadığından Android bunu kendisi çağırmaz.
         onUserInteraction()
         return true
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        SelectionMenu.touch(event)
+        return super.dispatchTouchEvent(event)
     }
 
     /** Ekrana her dokunuşta ve her tuşta. */

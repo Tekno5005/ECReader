@@ -10,7 +10,6 @@ import android.net.Uri
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
-import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -56,8 +55,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.AnnotationKind
+import io.github.tekno5005.ecreader.data.HighlightColor
 import io.github.tekno5005.ecreader.data.MarkPlace
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.reader.NoBlank
 import io.github.tekno5005.ecreader.reader.PageFrame
@@ -68,8 +69,10 @@ import io.github.tekno5005.ecreader.reader.ReaderMessage
 import io.github.tekno5005.ecreader.reader.ReaderPanelState
 import io.github.tekno5005.ecreader.reader.ReaderPanels
 import io.github.tekno5005.ecreader.reader.SelectionBar
+import io.github.tekno5005.ecreader.reader.SelectionMode
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
+import io.github.tekno5005.ecreader.reader.addWord
 import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.settings.BuiltInFont
@@ -77,6 +80,7 @@ import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.TapAction
 import io.github.tekno5005.ecreader.settings.TapZones
+import io.github.tekno5005.ecreader.settings.TextAction
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.settings.UserFonts
@@ -97,6 +101,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.R
 import org.readium.r2.navigator.epub.EpubDefaults
@@ -205,7 +210,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
     var showToc by remember { mutableStateOf(false) }
     val panels = remember { ReaderPanelState() }
-    // Uzun basınca çıkan seçim menüsünden gelen istekler.
+    // Seçilen metinle yapılacak işler.
     val selectionRequests = remember { MutableSharedFlow<SelectionRequest>(extraBufferCapacity = 4) }
 
     SystemBarsVisibility(chromeVisible, screen)
@@ -240,6 +245,11 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         }
     }
 
+    /** Kitapta dokunulan vurgunun rengi ve silme çubuğu. */
+    fun openHighlight(uid: String) {
+        panels.highlight = marks.firstOrNull { it.uid == uid }
+    }
+
     val currentPage = ready.pages.page(locator)
     val blank = if (continuous) NoBlank else readiumBlank(ready.publication, preferences)
     PageFrame(
@@ -256,9 +266,9 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
                 style = style,
                 userFonts = settings.userFonts,
                 pageTheme = pageTheme,
-                onSelection = { selectionRequests.tryEmit(it) },
                 onReady = { vm.timing.finish("ilk sayfanın çizimi") },
                 onTap = { chromeVisible = !chromeVisible },
+                onHighlight = ::openHighlight,
                 onExternalLink = openExternal,
                 onView = { flow = it },
             )
@@ -268,7 +278,6 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
                 initial = locator,
                 preferences = preferences,
                 userFonts = settings.userFonts,
-                onSelection = { selectionRequests.tryEmit(it) },
                 onReady = {
                     vm.timing.finish("ilk sayfanın çizimi")
                     loadedPages++
@@ -303,9 +312,17 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
                 return true
             }
         }
+        val highlights = object : DecorableNavigator.Listener {
+            override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                openHighlight(event.decoration.id)
+                return true
+            }
+        }
         nav.addInputListener(keys)
         nav.addInputListener(taps)
+        nav.addDecorationListener("highlights", highlights)
         onDispose {
+            nav.removeDecorationListener(highlights)
             nav.removeInputListener(keys)
             nav.removeInputListener(taps)
         }
@@ -328,13 +345,13 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     LaunchedEffect(navigator, preferences) { navigator?.submitPreferences(preferences) }
     LaunchedEffect(flow, pageTheme, style) { flow?.setLook(style, pageTheme) }
 
-    // Notlar metinde vurgulanır.
-    val notes = remember(marks) {
-        marks.filter { it.kind == AnnotationKind.NOTE }.mapNotNull { note -> parseLocator(note.locator)?.let { note.uid to it } }
-    }
-    LaunchedEffect(flow, notes) { flow?.setNotes(notes.map { (_, at) -> at }) }
-    LaunchedEffect(navigator, notes) {
-        navigator?.applyDecorations(notes.map { (id, at) -> highlight(id, at, NOTE_TINT) }, "notes")
+    // Vurgular ve not alınan yerler metinde renklidir.
+    val tinted by rememberUpdatedState(remember(marks) { marks.mapNotNull(::tintedMark) })
+    LaunchedEffect(flow, tinted) { flow?.setMarks(tinted) }
+    LaunchedEffect(navigator, tinted) {
+        val (highlights, notes) = tinted.partition { it.item.highlight != null }
+        navigator?.applyDecorations(highlights.map { decoration(it.item.uid, it.at, it.tint) }, "highlights")
+        navigator?.applyDecorations(notes.map { decoration(it.item.uid, it.at, it.tint) }, "notes")
     }
 
     // Sözlükteki kelimelerin altı çizilir.
@@ -345,7 +362,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
     LaunchedEffect(flow, spoken) { flow?.setSpeech(spoken?.locator) }
     LaunchedEffect(navigator, spoken) {
         val nav = navigator ?: return@LaunchedEffect
-        nav.applyDecorations(listOfNotNull(spoken?.let { highlight("speech", it.locator, SpeechTint.toArgb()) }), "speech")
+        nav.applyDecorations(listOfNotNull(spoken?.let { decoration("speech", it.locator, SpeechTint.toArgb()) }), "speech")
         spoken?.let { nav.follow(it, scroll = pageTurn == PageTurn.VERTICAL) }
     }
 
@@ -371,14 +388,15 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
             val word = TextTools.cleanWord(highlight)
             val wordContext = WordContext(word, TextTools.sentenceAround(before, highlight, after), selected.title ?: locator?.title)
             when (request.action) {
-                WordAction.TRANSLATE -> if (word.isNotEmpty()) panels.word = wordContext
-                WordAction.ADD -> if (word.isNotEmpty()) {
-                    val added = container.words.add(wordContext, bookId, ready.title)
-                    val msg = if (added) "\u201c$word\u201d sözlüğe eklendi" else "\u201c$word\u201d zaten sözlükte"
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                TextAction.TRANSLATE -> if (word.isNotEmpty()) panels.word = wordContext
+                TextAction.ADD_WORD -> if (word.isNotEmpty()) addWord(context, container.words, wordContext, bookId, ready.title)
+                TextAction.HIGHLIGHT -> if (highlight.isNotBlank()) {
+                    // Aynı yer yeniden seçildiyse ikinci bir vurgu binmez, rengi değişir.
+                    val same = tinted.firstOrNull { it.item.highlight != null && sameText(it.at, selected) }?.item
+                    annotations.highlight(bookId, request.color, markAt(selected, locator?.title, quote = highlight.trim().take(600)), same)
                 }
-                WordAction.NOTE -> panels.newNote = markAt(selected, locator?.title, quote = highlight.trim().take(600))
-                WordAction.LISTEN -> readAloud.start(speechSource, speechSource.unitOf(selected)) { sentences ->
+                TextAction.NOTE -> panels.newNote = markAt(selected, locator?.title, quote = highlight.trim().take(600))
+                TextAction.LISTEN -> readAloud.start(speechSource, speechSource.unitOf(selected)) { sentences ->
                     speechSource.pick(
                         sentences, before, highlight + after, containing = true,
                         progression = selected.locations.progression ?: 0.0,
@@ -421,7 +439,9 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
             ReadAloudControls(readAloud, speech, speechSpeed, onStart = ::readFromHere)
         }
     }
-    SelectionBar(onBack = ::clearSelection)
+    SelectionBar(settings, onBack = ::clearSelection) { action, color, mode ->
+        selectionRequests.tryEmit(SelectionRequest(action, color, mode))
+    }
 
     if (showToc) {
         val entries = remember(ready.toc) { flatten(ready.toc) }
@@ -467,7 +487,6 @@ private fun ReadiumContent(
     initial: Locator?,
     preferences: EpubPreferences,
     userFonts: UserFonts,
-    onSelection: (SelectionRequest) -> Unit,
     onReady: () -> Unit,
     onExternalLink: (String) -> Unit,
     onView: (EpubNavigatorFragment?) -> Unit,
@@ -485,7 +504,7 @@ private fun ReadiumContent(
                 initialPreferences = preferences,
                 configuration = EpubNavigatorFragment.Configuration {
                     servedAssets = servedAssets + "fonts/.*"
-                    selectionActionModeCallback = WordSelectionCallback(onSelection)
+                    selectionActionModeCallback = EmptyMenu
                     // Uygulamayla gelen yazı tipleri (SIL OFL 1.1).
                     for (font in BuiltInFont.entries) {
                         val regular = font.regular ?: continue
@@ -531,9 +550,9 @@ private fun ContinuousContent(
     style: ReadingStyle,
     userFonts: UserFonts,
     pageTheme: ThemeMode,
-    onSelection: (SelectionRequest) -> Unit,
     onReady: () -> Unit,
     onTap: () -> Unit,
+    onHighlight: (uid: String) -> Unit,
     onExternalLink: (String) -> Unit,
     onView: (ContinuousReader?) -> Unit,
 ) {
@@ -545,6 +564,7 @@ private fun ContinuousContent(
     var restarts by remember { mutableIntStateOf(0) }
     val start by rememberUpdatedState(initial)
     val tap by rememberUpdatedState(onTap)
+    val highlight by rememberUpdatedState(onHighlight)
     val external by rememberUpdatedState(onExternalLink)
     val fonts by userFonts.all.collectAsStateWithLifecycle()
     key(restarts, fonts) {
@@ -559,10 +579,11 @@ private fun ContinuousContent(
                     style = style,
                     userFonts = userFonts,
                     pageTheme = pageTheme,
-                    selectionCallback = WordSelectionCallback(onSelection),
+                    selectionCallback = EmptyMenu,
                     events = object : ContinuousReader.Events {
                         override fun onReady() = onReady()
                         override fun onTap() = tap()
+                        override fun onHighlight(uid: String) = highlight(uid)
                         override fun onExternalLink(url: String) = external(url)
                         override fun onCrash() {
                             restarts++
@@ -581,40 +602,16 @@ private fun ContinuousContent(
 /** Kenardaki dokunma alanlarının ekrandaki payı. */
 private const val TAP_EDGE = 0.3f
 
-private const val NOTE_TINT = 0xFFFFD54F.toInt()
-
-private fun highlight(id: String, at: Locator, tint: Int) =
+private fun decoration(id: String, at: Locator, tint: Int) =
     Decoration(id = id, locator = at, style = Decoration.Style.Highlight(tint = tint))
 
-/** Seçim menüsünün satırları, sırasıyla. */
-private enum class WordAction(val label: String) {
-    TRANSLATE("Çevir"),
-    ADD("Sözlüğe ekle"),
-    NOTE("Not al"),
-    LISTEN("Dinle"),
-}
+private class SelectionRequest(val action: TextAction, val color: HighlightColor, val mode: SelectionMode)
 
-private class SelectionRequest(val action: WordAction, val mode: ActionMode)
-
-/**
- * Metin seçilince çıkan menü. Seçim, isteği işleyen taraf okuduktan sonra kapatılır;
- * burada [ActionMode.finish] çağrılmaz.
- */
-private class WordSelectionCallback(private val onRequest: (SelectionRequest) -> Unit) : ActionMode.Callback {
-    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-        // 0, Menu.NONE demektir.
-        WordAction.entries.forEach { menu.add(Menu.NONE, it.ordinal + 1, it.ordinal, it.label) }
-        return true
-    }
-
+/** WebView'a verilen boş menü; düğmeleri [SelectionBar] çizer. */
+private object EmptyMenu : ActionMode.Callback {
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = true
     override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
-
-    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-        val action = WordAction.entries.getOrNull(item.itemId - 1) ?: return false
-        onRequest(SelectionRequest(action, mode))
-        return true
-    }
-
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
     override fun onDestroyActionMode(mode: ActionMode) = Unit
 }
 

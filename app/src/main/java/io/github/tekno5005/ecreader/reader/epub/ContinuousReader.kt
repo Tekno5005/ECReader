@@ -21,6 +21,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import io.github.tekno5005.ecreader.data.AnnotationKind
+import io.github.tekno5005.ecreader.data.HighlightColor
+import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.settings.BuiltInFont
 import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.TextAlignment
@@ -70,6 +73,9 @@ class ContinuousReader(
     interface Events {
         fun onReady()
         fun onTap()
+
+        /** Kitaptaki bir vurguya dokunuldu. */
+        fun onHighlight(uid: String)
         fun onExternalLink(url: String)
 
         /** WebView süreci kapandı; görünüm yeniden kurulmalı. */
@@ -80,7 +86,7 @@ class ContinuousReader(
     private val indexes = chapterIndexes(links)
     private val assets = context.applicationContext.assets
     private val rtl = publication.metadata.languages.firstOrNull().orEmpty().substringBefore('-').lowercase(Locale.ROOT) in RTL
-    private var notes: List<Locator> = emptyList()
+    private var marks: List<TintedMark> = emptyList()
     private var started = false
 
     /** WebView kendi iş parçacığından okur. */
@@ -123,9 +129,9 @@ class ContinuousReader(
         run("ECR.setLook(${look()})")
     }
 
-    fun setNotes(locators: List<Locator>) {
-        notes = locators
-        run("ECR.setNotes(${notesJson()})")
+    fun setMarks(tinted: List<TintedMark>) {
+        marks = tinted
+        run("ECR.setMarks(${marksJson()})")
     }
 
     fun setSavedWords(words: SavedWords) {
@@ -158,7 +164,7 @@ class ContinuousReader(
         )
     }
 
-    /** Sayfa hazır olmadan gelen ayar ve notlar init ile birlikte gider. */
+    /** Sayfa hazır olmadan gelen ayar, not ve vurgular init ile birlikte gider. */
     private fun run(script: String) {
         if (started) evaluateJavascript(script, null)
     }
@@ -170,7 +176,7 @@ class ContinuousReader(
             .put("order", JSONArray(links.map { it.url().toString() }))
             .put("css", css())
             .put("look", look())
-            .put("notes", notesJson())
+            .put("marks", marksJson())
             .put("target", target(initial))
         evaluateJavascript("ECR.init($config)", null)
     }
@@ -203,9 +209,19 @@ class ContinuousReader(
         return JSONObject().put("before", locator.text.before.orEmpty()).put("highlight", highlight)
     }
 
-    private fun notesJson() = JSONArray(
-        notes.filter { it.text.highlight != null && it.chapterHref in indexes }.map(::target),
+    private fun marksJson() = JSONArray(
+        marks.filter { it.at.text.highlight != null && it.at.chapterHref in indexes }.map {
+            target(it.at).put("kind", it.item.kind).put("uid", it.item.uid).put("tappable", it.item.highlight != null)
+        },
     )
+
+    /** Not ve vurguların türüne göre arka plan rengi. */
+    private fun markColors(): JSONObject {
+        fun css(argb: Int) = "rgba(${Color.red(argb)},${Color.green(argb)},${Color.blue(argb)},0.45)"
+        val json = JSONObject().put("${AnnotationKind.NOTE}", css(HighlightColor.YELLOW.argb))
+        HighlightColor.entries.forEach { json.put("${it.kind}", css(it.argb)) }
+        return json
+    }
 
     // ---------------------------------------------------------------- görünüm
 
@@ -276,7 +292,7 @@ class ContinuousReader(
             .put("normal", file("default"))
             .put("after", file("after"))
             .put("rtl", rtl)
-            .put("noteColor", "rgba(255,213,79,0.45)")
+            .put("markColors", markColors())
             .put("speechColor", "rgba(100,181,246,0.45)")
     }
 
@@ -289,6 +305,9 @@ class ContinuousReader(
 
         @JavascriptInterface
         fun onTap() = ui { events.onTap() }
+
+        @JavascriptInterface
+        fun onHighlight(uid: String) = ui { events.onHighlight(uid) }
 
         @JavascriptInterface
         fun onPosition(index: Int, progression: Double) = ui {

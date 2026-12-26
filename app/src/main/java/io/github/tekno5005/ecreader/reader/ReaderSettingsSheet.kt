@@ -99,6 +99,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
     val autoOpen by settings.autoOpenLast.collectAsStateWithLifecycle(initialValue = false)
 
     var screen by remember { mutableStateOf(false) }
+    var textSelection by remember { mutableStateOf(false) }
 
     fun update(change: (ReadingStyle) -> ReadingStyle) {
         scope.launch { settings.updateReadingStyle(change) }
@@ -106,6 +107,10 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
 
     if (screen) {
         ReadingScreenSheet(settings, kind, onDismiss, onBack = { screen = false })
+        return
+    }
+    if (textSelection) {
+        TextSelectionSheet(settings, kind, onDismiss, onBack = { textSelection = false })
         return
     }
 
@@ -126,7 +131,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                 first = true,
             ) { scope.launch { settings.setThemeMode(it) } }
             if (installedTheme == null) {
-                OptionSetting("Vurgu rengi", AccentColor.entries, accent, { it.label }) {
+                OptionSetting("Arayüz rengi", AccentColor.entries, accent, { it.label }) {
                     scope.launch { settings.setAccent(it) }
                 }
             }
@@ -142,6 +147,10 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                 }
             }
             LinkSetting("Okuma ekranı", hint = "Ekran yönü, çubuklar, bilgi satırları, dokunma alanları") { screen = true }
+            // Web roman bölümünde seçim menüsü yoktur; uzun basılan kelimenin çevirisi açılır.
+            if (kind != ReaderKind.PLUGIN) {
+                LinkSetting("Metin seçme", hint = "Seçince ne olacağı, menünün düğmeleri, hızlı vurgu") { textSelection = true }
+            }
 
             if (kind != ReaderKind.PDF) {
                 FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }

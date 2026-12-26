@@ -135,7 +135,7 @@ data class VocabularyEntity(
 data class OpenedBook(val fingerprint: String, val lastOpenedAt: Long)
 
 /**
- * Yer imi veya not. [bookKey] okuma konumuyla aynı anahtardır (parmak izi), böylece
+ * Yer imi, not veya vurgu. [bookKey] okuma konumuyla aynı anahtardır (parmak izi), böylece
  * dosya taşınsa ve başka cihazda açılsa da kitaba bağlı kalır.
  */
 @Entity(
@@ -146,15 +146,18 @@ data class AnnotationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val uid: String,
     val bookKey: String,
-    /** [AnnotationKind] sabitleri. */
+    /** [AnnotationKind] sabitleri; vurguda rengi de söyler ([HighlightColor.kind]). */
     val kind: Int,
-    /** Okuma konumuyla aynı biçim: PDF "pdf:sayfa:oran", EPUB Readium Locator JSON. */
+    /**
+     * Okuma konumuyla aynı biçim: PDF "pdf:sayfa:oran", EPUB Readium Locator JSON. PDF'te metin seçilerek konan
+     * notta ve vurguda oran, [quote]'un sayfa metninin neresinde başladığıdır.
+     */
     val locator: String,
     /** 0..1; listede sıralama için. */
     val progress: Float,
     /** "Sayfa 12" veya bölüm adı. */
     val label: String?,
-    /** Not için seçilen metin (varsa). */
+    /** Not ya da vurgu için seçilen metin (varsa). */
     val quote: String?,
     /** Kullanıcının notu (yer iminde null). */
     val note: String?,
@@ -167,3 +170,20 @@ object AnnotationKind {
     const val BOOKMARK = 0
     const val NOTE = 1
 }
+
+/**
+ * Vurgu renkleri. Renk ayrı bir sütunda değil, kaydın türündedir: vurguyu bilmeyen eski sürüm (0.1.3 ve öncesi)
+ * eşitlemede türü olduğu gibi geri yollar, renk kaybolmaz. Mavi yok; sesli okunan cümle mavidir.
+ */
+enum class HighlightColor(val kind: Int, val label: String, val argb: Int) {
+    YELLOW(2, "Sarı", 0xFFFFD54F.toInt()),
+    GREEN(3, "Yeşil", 0xFF81C784.toInt()),
+    PINK(4, "Pembe", 0xFFF06292.toInt()),
+    PURPLE(5, "Mor", 0xFFBA68C8.toInt()),
+}
+
+/** Vurguysa rengi; yer imi ve notta null. */
+val AnnotationEntity.highlight: HighlightColor? get() = HighlightColor.entries.firstOrNull { it.kind == kind }
+
+/** Metnin arkasındaki renk (ARGB); yer iminde null. */
+val AnnotationEntity.tint: Int? get() = if (kind == AnnotationKind.NOTE) HighlightColor.YELLOW.argb else highlight?.argb

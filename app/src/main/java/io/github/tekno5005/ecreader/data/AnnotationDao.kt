@@ -25,6 +25,9 @@ interface AnnotationDao {
     @Query("UPDATE annotations SET note = :note, updatedAt = :at WHERE id = :id")
     suspend fun setNote(id: Long, note: String, at: Long)
 
+    @Query("UPDATE annotations SET kind = :kind, updatedAt = :at WHERE id = :id")
+    suspend fun setKind(id: Long, kind: Int, at: Long)
+
     /** [at] sıfırdan büyükse değişiklik zamanı da yenilenir: eşitlemede diğer cihazlar da yeni anahtarı alır. */
     @Query("UPDATE annotations SET bookKey = :to, updatedAt = MAX(updatedAt, :at) WHERE bookKey = :from")
     suspend fun moveTo(from: String, to: String, at: Long)

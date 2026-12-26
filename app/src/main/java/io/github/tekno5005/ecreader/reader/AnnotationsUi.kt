@@ -5,7 +5,9 @@
  */
 package io.github.tekno5005.ecreader.reader
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -36,15 +39,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 
-/** Kitabın yer imleri ve notları; dokununca o konuma gidilir. */
+/** Kitabın yer imleri, notları ve vurguları; dokununca o konuma gidilir. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnnotationsSheet(
@@ -59,16 +66,21 @@ fun AnnotationsSheet(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val bookmarks = items.filter { it.kind == AnnotationKind.BOOKMARK }
     val notes = items.filter { it.kind == AnnotationKind.NOTE }
+    val highlights = items.filter { it.highlight != null }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         PrimaryTabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Yer imleri (${bookmarks.size})") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Notlar (${notes.size})") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Vurgular (${highlights.size})") })
         }
-        val list = if (tab == 0) bookmarks else notes
+        val list = listOf(bookmarks, notes, highlights)[tab]
         if (list.isEmpty()) {
             Text(
-                if (tab == 0) "Yer imi yok. Üst çubuktaki yer imi düğmesiyle bu sayfayı işaretleyin."
-                else "Not yok. Metni seçip \"Not al\"ı veya üst çubuktaki not düğmesini kullanın.",
+                when (tab) {
+                    0 -> "Yer imi yok. Üst çubuktaki yer imi düğmesiyle bu sayfayı işaretleyin."
+                    1 -> "Not yok. Metni seçip \"Not al\"ı veya üst çubuktaki not düğmesini kullanın."
+                    else -> "Vurgu yok. Metni seçip \"Vurgula\"ya dokunun ve bir renk seçin."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(24.dp),
             )
@@ -79,6 +91,12 @@ fun AnnotationsSheet(
                         Modifier.fillMaxWidth().clickable { onOpen(item) }.padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        item.highlight?.let { color ->
+                            Box(
+                                Modifier.padding(end = 14.dp).size(16.dp).background(Color(color.argb), MaterialTheme.shapes.extraSmall)
+                                    .semantics { contentDescription = color.label },
+                            )
+                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 placeText(item, pageCount),

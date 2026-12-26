@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.reader
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +29,11 @@ import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.MarkPlace
+import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.vocabulary.WordContext
+import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.launch
 
 /** [ReaderPanels]'ın hangi pencerelerinin açık olduğu. */
@@ -42,9 +46,12 @@ class ReaderPanelState {
 
     /** Çevirisi gösterilen kelime. */
     var word by mutableStateOf<WordContext?>(null)
+
+    /** Kitapta dokunulan vurgu. */
+    var highlight by mutableStateOf<AnnotationEntity?>(null)
 }
 
-/** Kitap okuyucularının ortak pencereleri: ayarlar, yer imleri ve notlar, not yazma, kelime çevirisi. */
+/** Kitap okuyucularının ortak pencereleri: ayarlar, yer imleri ve notlar, not yazma, kelime çevirisi, vurgu çubuğu. */
 @Composable
 fun ReaderPanels(
     state: ReaderPanelState,
@@ -99,6 +106,20 @@ fun ReaderPanels(
             onDismiss = { editNote = null },
         )
     }
+    state.highlight?.let { item ->
+        HighlightBar(
+            color = item.highlight ?: return@let,
+            onRecolor = { color ->
+                state.highlight = null
+                scope.launch { annotations.recolor(item, color) }
+            },
+            onDelete = {
+                state.highlight = null
+                scope.launch { annotations.delete(item) }
+            },
+            onDismiss = { state.highlight = null },
+        )
+    }
     state.word?.let { word ->
         WordSheet(
             context = word,
@@ -108,6 +129,13 @@ fun ReaderPanels(
             onDismiss = { state.word = null },
         )
     }
+}
+
+/** Kelimeyi "Sözlüğüm"e ekler ve sonucu söyler. */
+suspend fun addWord(context: Context, words: WordService, word: WordContext, bookId: Long, bookTitle: String) {
+    val added = words.add(word, bookId, bookTitle)
+    val text = if (added) "“${word.word}” sözlüğe eklendi" else "“${word.word}” zaten sözlükte"
+    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }
 
 /** Kitap açılamadığında ekranın ortasındaki açıklama. */

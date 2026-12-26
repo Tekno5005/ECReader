@@ -5,8 +5,10 @@
  */
 package io.github.tekno5005.ecreader.reader.pdf
 
+import android.graphics.Rect
 import android.graphics.RectF
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,6 +61,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -67,6 +72,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -77,7 +83,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.AnnotationKind
+import io.github.tekno5005.ecreader.data.HighlightColor
 import io.github.tekno5005.ecreader.data.MarkPlace
+import io.github.tekno5005.ecreader.data.highlight
+import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.PageInfo
 import io.github.tekno5005.ecreader.reader.ReaderChrome
@@ -85,8 +94,10 @@ import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderMessage
 import io.github.tekno5005.ecreader.reader.ReaderPanelState
 import io.github.tekno5005.ecreader.reader.ReaderPanels
+import io.github.tekno5005.ecreader.reader.SelectedText
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
+import io.github.tekno5005.ecreader.reader.addWord
 import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.pageColorFilter
 import io.github.tekno5005.ecreader.reader.pagePlaceholder
@@ -95,6 +106,8 @@ import io.github.tekno5005.ecreader.reader.savedWordLine
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.TapAction
 import io.github.tekno5005.ecreader.settings.TapZones
+import io.github.tekno5005.ecreader.settings.TextAction
+import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
@@ -113,6 +126,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val MAX_ZOOM = 4f
@@ -147,6 +161,15 @@ internal class PdfNavigator(page: Int, fraction: Float) {
 
     /** Kaydıran kullanıcı değil sesli okuma; menüler gizlenmesin. */
     var following = false
+
+    /** Seçili metin; aynı anda tek yerde. */
+    var selection by mutableStateOf<PdfPassage?>(null)
+
+    /** [selection]'ın penceredeki yeri. */
+    var selectionArea by mutableStateOf(Rect())
+
+    /** Not ve vurguların kutuları, sayfa numarasına göre. */
+    val markBoxes = mutableStateMapOf<Int, List<Pair<PdfMark, List<RectF>>>>()
 
     suspend fun followed(scroll: suspend () -> Unit) {
         following = true
@@ -221,21 +244,74 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
         nav.turn(forward)
     }
 
-    fun lookUpWord(page: Int, fx: Float, fy: Float) {
-        if (fx !in 0f..1f || fy !in 0f..1f) return
-        if (doc is PdfDocument && !doc.hasText) {
-            Toast.makeText(context, "PDF'te kelime seçmek için Android 15 gerekiyor.", Toast.LENGTH_SHORT).show()
-            return
+    // Not ve vurgular metinde renklidir.
+    val tinted = remember(marks) { pdfMarks(marks) }
+    var selecting by remember { mutableStateOf(false) }
+
+    /** @return seçim başladıysa true */
+    fun selectText(press: TextPress): Boolean {
+        if (!press.from.inside) return false
+        if (!doc.hasText) {
+            val reason = if (doc is PdfDocument) "PDF'te kelime seçmek için Android 15 gerekiyor." else "Burada seçilebilir metin yok."
+            Toast.makeText(context, reason, Toast.LENGTH_SHORT).show()
+            return false
         }
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
-            val hit = doc.wordAt(page, fx, fy)
+            val hit = doc.wordAt(press.from.page, press.from.x, press.from.y)
             if (hit == null) {
                 Toast.makeText(context, "Burada seçilebilir metin yok.", Toast.LENGTH_SHORT).show()
-            } else {
-                panels.word = WordContext(hit.word, hit.sentence, "Sayfa ${page + 1}")
+                return@launch
+            }
+            selecting = true
+            if (hit.range != null) doc.followPress(press, hit.range) { nav.selection = it }
+            // Sürüklenmeden basılan kelimenin çevirisi, araya menü girmeden açılır.
+            if (hit.range == null || (!press.dragged && settings.textAction.first() == null)) {
+                nav.selection = null
+                panels.word = WordContext(hit.word, hit.sentence, "Sayfa ${press.from.page + 1}")
+            }
+            selecting = false
+        }
+        return true
+    }
+
+    fun useSelection(action: TextAction, color: HighlightColor) {
+        val passage = nav.selection ?: return
+        nav.selection = null
+        val label = "Sayfa ${passage.page + 1}"
+        val word = WordContext(TextTools.cleanWord(passage.text), passage.sentence, label)
+        val place = MarkPlace(PdfLocator(passage.page, passage.at).toString(), (passage.page + passage.at) / doc.pageCount, label, passage.text)
+        when (action) {
+            TextAction.TRANSLATE -> panels.word = word
+            TextAction.ADD_WORD -> scope.launch { addWord(context, container.words, word, bookId, ready.title) }
+            TextAction.HIGHLIGHT -> {
+                // Aynı yer yeniden seçildiyse ikinci bir vurgu binmez, rengi değişir.
+                val same = marks.firstOrNull { it.highlight != null && it.locator == place.locator && it.quote == place.quote }
+                scope.launch { annotations.highlight(bookId, color, place, same) }
+            }
+            TextAction.NOTE -> panels.newNote = place
+            TextAction.LISTEN -> readAloud.start(speechSource, passage.page) { sentences ->
+                sentences.indexOfFirst { (it.place as PdfPlace).range.last >= passage.range.first }.coerceAtLeast(0)
             }
         }
+    }
+
+    /** Dokunuş seçimi kapattıysa ya da bir vurguyu açtıysa true; sayfa çevrilmez, menü açılmaz. */
+    fun tapText(at: PagePoint?): Boolean {
+        if (nav.selection != null) {
+            nav.selection = null
+            return true
+        }
+        val mark = at?.let { point ->
+            nav.markBoxes[point.page].orEmpty().lastOrNull { (mark, boxes) -> mark.item.highlight != null && boxes.hit(point) }
+        } ?: return false
+        panels.highlight = mark.first.item
+        return true
+    }
+
+    fun scrolled() {
+        chromeVisible = false
+        nav.selection = null
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -251,10 +327,11 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
                     nav = nav,
                     mark = mark,
                     savedWords = savedWords,
+                    tinted = tinted,
                     onSave = vm::savePosition,
-                    onTap = { chromeVisible = !chromeVisible },
-                    onScrollStart = { chromeVisible = false },
-                    onWord = ::lookUpWord,
+                    onTap = { if (!tapText(it)) chromeVisible = !chromeVisible },
+                    onScrollStart = ::scrolled,
+                    onTextPress = ::selectText,
                 )
             } else {
                 PagedPages(
@@ -264,10 +341,12 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
                     savedWords = savedWords,
                     twoPages = twoPages,
                     tapZones = tapZones,
+                    tinted = tinted,
                     onSave = vm::savePosition,
+                    onTextTap = ::tapText,
                     onTap = { chromeVisible = !chromeVisible },
-                    onScrollStart = { chromeVisible = false },
-                    onWord = ::lookUpWord,
+                    onScrollStart = ::scrolled,
+                    onTextPress = ::selectText,
                 )
             }
         }
@@ -292,6 +371,10 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
             // Çizgi romanda okunacak metin yok.
             if (doc is PdfDocument) ReadAloudControls(readAloud, speech, speechSpeed, onStart = ::readFromHere)
         }
+        nav.selection?.let { passage ->
+            BackHandler { nav.selection = null }
+            SelectedText(settings, passage, nav.selectionArea, ready = !selecting, onAction = ::useSelection)
+        }
     }
 
     ReaderPanels(
@@ -309,16 +392,18 @@ internal fun VerticalPages(
     mark: SpokenMark?,
     savedWords: SavedWords,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
-    onTap: () -> Unit,
+    onTap: (at: PagePoint?) -> Unit,
     onScrollStart: () -> Unit,
-    onWord: (page: Int, fx: Float, fy: Float) -> Unit,
+    onTextPress: (TextPress) -> Boolean,
     gap: Dp = PageGap,
+    tinted: Map<Int, List<PdfMark>> = emptyMap(),
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val aspects by doc.aspects.collectAsStateWithLifecycle()
     // Jest bloğu uzun ömürlüdür; geri çağrıların güncel hâli kullanılsın.
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnTextPress by rememberUpdatedState(onTextPress)
     val currentOnScrollStart by rememberUpdatedState(onScrollStart)
 
     // Kalıcı yakınlaştırma: sayfalar gerçekten bu genişlikte yerleşir ve render edilir.
@@ -363,13 +448,11 @@ internal fun VerticalPages(
             }
         }
 
-        // Uzun basılan noktadaki kelime: görünen sayfalardan hangisine denk geldiği bulunur.
-        fun lookUpWordAt(at: Offset) {
+        /** [at] noktasının sayfadaki karşılığı; [page] null ise altında kalan görünür sayfaya göre. */
+        fun pointAt(at: Offset, page: Int?): PagePoint? {
             val item = listState.layoutInfo.visibleItemsInfo
-                .firstOrNull { at.y >= it.offset && at.y < it.offset + it.size } ?: return
-            val fx = (at.x + hScroll.value) / pageWidthPx
-            val fy = (at.y - item.offset) / item.size.toFloat()
-            onWord(item.index, fx, fy)
+                .firstOrNull { if (page == null) at.y >= it.offset && at.y < it.offset + it.size else it.index == page } ?: return null
+            return PagePoint(item.index, (at.x + hScroll.value) / pageWidthPx, (at.y - item.offset) / item.size.toFloat())
         }
 
         // --- Konum kaydı ---
@@ -476,11 +559,13 @@ internal fun VerticalPages(
                 }
                 .pointerInput(listState, pageWidthPx, maxZoom) {
                     detectTapGestures(
-                        onTap = { currentOnTap() },
-                        onLongPress = { at -> lookUpWordAt(at) },
+                        onTap = { at -> currentOnTap(pointAt(at, null)) },
+                        // Uzun basmayı detectTextPress izler; burada yalnızca dokunuş sayılmasın.
+                        onLongPress = {},
                         onDoubleTap = { at -> commitZoom(if (zoom > 1.2f) 1f else 2f, at) },
                     )
                 }
+                .pointerInput(listState, pageWidthPx, maxZoom) { detectTextPress(::pointAt) { currentOnTextPress(it) } }
                 .graphicsLayer {
                     scaleX = gestureZoom
                     scaleY = gestureZoom
@@ -505,6 +590,8 @@ internal fun VerticalPages(
                             aspect = aspects[index],
                             marks = mark?.on(index).orEmpty(),
                             savedWords = savedWords,
+                            tinted = tinted[index].orEmpty(),
+                            nav = nav,
                         )
                     }
                 }
@@ -526,14 +613,19 @@ private fun PagedPages(
     savedWords: SavedWords,
     twoPages: Boolean,
     tapZones: TapZones,
+    tinted: Map<Int, List<PdfMark>>,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
+    /** true dönerse dokunuşun başka işi yapılmaz. */
+    onTextTap: (at: PagePoint?) -> Boolean,
     onTap: () -> Unit,
     onScrollStart: () -> Unit,
-    onWord: (page: Int, fx: Float, fy: Float) -> Unit,
+    onTextPress: (TextPress) -> Boolean,
 ) {
     val density = LocalDensity.current
     val aspects by doc.aspects.collectAsStateWithLifecycle()
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnTextTap by rememberUpdatedState(onTextTap)
+    val currentOnTextPress by rememberUpdatedState(onTextPress)
     val currentZones by rememberUpdatedState(tapZones)
     val currentOnScrollStart by rememberUpdatedState(onScrollStart)
 
@@ -581,7 +673,8 @@ private fun PagedPages(
                 onSave(page, 0f, if (spread == spreads - 1) 1f else page.toFloat() / doc.pageCount)
             }
 
-            fun lookUp(at: Offset) {
+            /** [at] noktasının sayfadaki karşılığı; [page] null ise altında kalan sayfaya göre. */
+            fun pointAt(at: Offset, page: Int?): PagePoint? {
                 val c = Offset(w / 2f, h / 2f)
                 val p = (at - c - pan) / zoom + c
                 val first = pager.currentPage * per
@@ -590,12 +683,10 @@ private fun PagedPages(
                 for (i in pages) {
                     val pw = pageWidth(i)
                     val ph = pw / aspects[i]
-                    if (p.x >= x && p.x < x + pw) {
-                        onWord(i, (p.x - x) / pw, (p.y - (h - ph) / 2f) / ph)
-                        return
-                    }
+                    if (if (page == null) p.x >= x && p.x < x + pw else i == page) return PagePoint(i, (p.x - x) / pw, (p.y - (h - ph) / 2f) / ph)
                     x += pw
                 }
+                return null
             }
 
             SideEffect {
@@ -662,14 +753,17 @@ private fun PagedPages(
                         fun zone(at: Offset) = if (zoom > 1f) TapAction.MENU else currentZones.at(at.x / w, at.y / h, TAP_EDGE)
                         detectTapGestures(
                             onTap = { at ->
-                                when (zone(at)) {
-                                    TapAction.PREVIOUS -> turn(false)
-                                    TapAction.NEXT -> turn(true)
-                                    TapAction.MENU -> currentOnTap()
-                                    TapAction.NONE -> Unit
+                                if (!currentOnTextTap(pointAt(at, null))) {
+                                    when (zone(at)) {
+                                        TapAction.PREVIOUS -> turn(false)
+                                        TapAction.NEXT -> turn(true)
+                                        TapAction.MENU -> currentOnTap()
+                                        TapAction.NONE -> Unit
+                                    }
                                 }
                             },
-                            onLongPress = { at -> lookUp(at) },
+                            // Uzun basmayı detectTextPress izler; burada yalnızca dokunuş sayılmasın.
+                            onLongPress = {},
                             onDoubleTap = { at ->
                                 val step = when (zone(at)) {
                                     TapAction.PREVIOUS -> -2
@@ -686,7 +780,8 @@ private fun PagedPages(
                                 }
                             },
                         )
-                    },
+                    }
+                    .pointerInput(w, h) { detectTextPress(::pointAt) { currentOnTextPress(it) } },
             ) {
                 HorizontalPager(
                     state = pager,
@@ -718,6 +813,8 @@ private fun PagedPages(
                                     aspect = aspects[i],
                                     marks = mark?.on(i).orEmpty(),
                                     savedWords = savedWords,
+                                    tinted = tinted[i].orEmpty(),
+                                    nav = nav,
                                 )
                             }
                         }
@@ -736,6 +833,8 @@ private fun PdfPage(
     aspect: Float,
     marks: List<RectF>,
     savedWords: SavedWords,
+    tinted: List<PdfMark>,
+    nav: PdfNavigator,
 ) {
     val theme = LocalPageTheme.current
     // Anahtar yalnızca sayfa: yakınlaştırınca yeni render gelene kadar eskisi görünür.
@@ -747,11 +846,22 @@ private fun PdfPage(
     val shown = image != null
     var wordBounds by remember(index) { mutableStateOf<List<RectF>>(emptyList()) }
     LaunchedEffect(index, savedWords, shown) { if (shown) wordBounds = doc.savedWordBounds(index, savedWords) }
+    LaunchedEffect(index, tinted, shown) {
+        if (shown) nav.markBoxes[index] = tinted.zip(doc.quoteBounds(index, tinted.map { it.quote to it.at }))
+    }
+    val tints = nav.markBoxes[index].orEmpty()
+    val selected = nav.selection?.takeIf { it.page == index }?.boxes.orEmpty()
     Box(
         Modifier
             .fillMaxWidth()
             .aspectRatio(aspect)
-            .background(pagePlaceholder(theme)),
+            .background(pagePlaceholder(theme))
+            .onGloballyPositioned { page ->
+                if (selected.isEmpty()) return@onGloballyPositioned
+                val start = page.localToWindow(Offset(selected.minOf { it.left } * page.size.width, selected.minOf { it.top } * page.size.height))
+                val end = page.localToWindow(Offset(selected.maxOf { it.right } * page.size.width, selected.maxOf { it.bottom } * page.size.height))
+                nav.selectionArea = Rect(start.x.roundToInt(), start.y.roundToInt(), end.x.roundToInt(), end.y.roundToInt())
+            },
     ) {
         image?.let {
             Image(
@@ -762,18 +872,24 @@ private fun PdfPage(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (marks.isNotEmpty() || wordBounds.isNotEmpty()) {
+        if (marks.isNotEmpty() || wordBounds.isNotEmpty() || tints.isNotEmpty() || selected.isNotEmpty()) {
             Canvas(Modifier.fillMaxSize()) {
+                // Renk yalnızca zemine işler; üst üste binse de yazı soluklaşmaz.
+                val blend = if (theme == ThemeMode.NIGHT) BlendMode.Screen else BlendMode.Multiply
+                fun tint(boxes: List<RectF>, color: Color) = boxes.forEach { box ->
+                    drawRect(
+                        color.copy(alpha = 0.4f),
+                        topLeft = Offset(box.left * size.width, box.top * size.height),
+                        size = Size(box.width() * size.width, box.height() * size.height),
+                        blendMode = blend,
+                    )
+                }
                 for (box in wordBounds) {
                     savedWordLine(box.left * size.width, box.right * size.width, box.bottom * size.height + 2.dp.toPx())
                 }
-                for (box in marks) {
-                    drawRect(
-                        SpeechTint.copy(alpha = 0.4f),
-                        topLeft = Offset(box.left * size.width, box.top * size.height),
-                        size = Size(box.width() * size.width, box.height() * size.height),
-                    )
-                }
+                tints.forEach { (mark, boxes) -> tint(boxes, Color(mark.tint)) }
+                tint(marks, SpeechTint)
+                tint(selected, SpeechTint)
             }
         }
     }

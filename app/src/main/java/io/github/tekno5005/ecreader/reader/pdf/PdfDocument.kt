@@ -51,10 +51,17 @@ class PdfDocument private constructor(private val renderer: PdfRenderer) :
 
     override suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? = withText(index) { PdfText.wordAt(it, fx, fy) }
 
+    override suspend fun wordBefore(index: Int, fx: Float, fy: Float): IntRange? = withText(index) { PdfText.wordBefore(it, fx, fy) }
+
     override suspend fun pageText(index: Int): String = withText(index) { PdfText.pageText(it) }.orEmpty()
 
     override suspend fun textBounds(index: Int, range: IntRange): List<RectF> =
         withText(index) { PdfText.bounds(it, range) }.orEmpty()
+
+    override suspend fun passage(index: Int, range: IntRange): PdfPassage? = withText(index) { PdfText.passage(it, range) }
+
+    override suspend fun quoteBounds(index: Int, quotes: List<Pair<String, Float>>): List<List<RectF>> =
+        if (quotes.isEmpty()) emptyList() else withText(index) { PdfText.quoteBounds(it, quotes) }.orEmpty()
 
     override suspend fun savedWordBounds(index: Int, words: SavedWords): List<RectF> =
         if (words.isEmpty) emptyList() else withText(index) { PdfText.savedWordBounds(it, words) }.orEmpty()

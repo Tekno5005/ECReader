@@ -104,7 +104,7 @@ fun ImageChapterScreen(
                     onSave = { _, _, _ -> },
                     onTap = { chromeVisible = !chromeVisible },
                     onScrollStart = { chromeVisible = false },
-                    onWord = { _, _, _ -> },
+                    onTextPress = { false },
                     gap = 0.dp,
                 )
             }

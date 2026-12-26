@@ -602,7 +602,7 @@ private fun LibraryTopBar(
                         Item("Eşitleme", Icons.Filled.Sync, onSync)
                         Item("Tema", Icons.Filled.Contrast) { themeMenu = true }
                         // Kurulu tema vurgu rengini kendisi belirler.
-                        if (look is BuiltInLook) Item("Vurgu rengi", Icons.Filled.Palette) { accentMenu = true }
+                        if (look is BuiltInLook) Item("Arayüz rengi", Icons.Filled.Palette) { accentMenu = true }
                         Item("Tema kur", Icons.Filled.Brush, onThemes)
                         Item(
                             if (state.showContinueReading) "Son okunanları gizle" else "Son okunanları göster",
