@@ -1,0 +1,64 @@
+name: Emulator denemesi (gecici)
+on:
+  push:
+    branches: [wifi-esitleme-deneme]
+permissions:
+  contents: read
+concurrency: {group: emulator-wifi, cancel-in-progress: true}
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: {distribution: temurin, java-version: 17, cache: gradle}
+      - run: ./gradlew --no-daemon :app:lintVitalRelease :app:compileReleaseKotlin --rerun-tasks 2>&1 | grep -v "^> Task" | grep -i "sync/\|BookNetwork\|error\|BUILD\|lint" | head -60
+  dene:
+    strategy:
+      fail-fast: false
+      matrix:
+        cift: ["29 35", "29 36"]
+        bolum: [esitle, saldiri]
+        exclude: [{cift: "29 35", bolum: saldiri}]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: {distribution: temurin, java-version: 17, cache: gradle}
+      - run: |
+          D=saldirgan/src/main/java/io/github/tekno5005/ecreader/sync; mkdir -p $D
+          cp app/src/main/java/io/github/tekno5005/ecreader/sync/{DeviceIdentity,PairingTalk}.kt $D/
+          ./gradlew --no-daemon -q :app:assembleDebug :saldirgan:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/yeni.apk; cp saldirgan/build/outputs/apk/debug/saldirgan-debug.apk /tmp/saldirgan.apk
+          git fetch -q --depth 1 origin 1780e0da6fdbd827a3d87a5cf25238b3aec6fcff; git rm -rq --cached app; rm -rf app; git checkout FETCH_HEAD -- app gradle
+          ./gradlew --no-daemon -q :app:assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk /tmp/eski.apk
+      - name: emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          (which convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)) >/dev/null
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          (yes || true) | $S/sdkmanager --licenses >/dev/null || true
+          export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          set -- ${{ matrix.cift }}
+          $S/sdkmanager --install "system-images;android-$1;google_apis;x86_64" "system-images;android-$2;google_apis;x86_64" emulator platform-tools >/dev/null
+          (sudo apt-get install -y -qq dnsmasq-base; sudo ip link add br0 type bridge; sudo ip addr add 10.0.2.2/24 dev br0; sudo ip link set br0 up
+          for n in 0 1; do sudo ip tuntap add dev tap$n mode tap user $USER; sudo ip link set tap$n master br0 up; done
+          sudo iptables -P FORWARD ACCEPT; sudo dnsmasq --interface=br0 --bind-interfaces --dhcp-range=10.0.2.100,10.0.2.150 --port=0) >/dev/null 2>&1
+          bas() {
+            if [ $2 -ge 31 ]; then X="-feature -WiFiPacketStream -wifi-tap tap$3"; else X="-net-tap tap$3"; fi
+            echo no | $S/avdmanager create avd -n t$1 -k "system-images;android-$2;google_apis;x86_64" -d pixel_5 >/dev/null
+            nohup emulator -avd t$1 -port $1 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2560 -cores 2 $X > /tmp/emu$1.log 2>&1 &
+          }
+          bas 5554 $1 0; bas 5556 $2 1
+          for P in 5554 5556; do
+            timeout 400 adb -s emulator-$P wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu$P.log; exit 1; }
+          done
+          sleep 15; for P in 5554 5556; do
+            for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb -s emulator-$P shell settings put global $s 0; done
+            adb -s emulator-$P install -r /tmp/eski.apk; adb -s emulator-$P install -r /tmp/saldirgan.apk
+          done
+          python3 saldirgan/surucu.py ek
+          for P in 5554 5556; do adb -s emulator-$P install -r /tmp/yeni.apk; done
+          python3 saldirgan/surucu.py ${{ matrix.bolum }}

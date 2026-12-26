@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <queries><intent><action android:name="android.intent.action.VIEW"/><data android:mimeType="*/*"/></intent></queries>
+    <application android:label="Saldirgan">
+        <activity android:name=".Attack" android:exported="true" android:launchMode="singleTask"/>
+        <activity android:name=".SendBook" android:exported="true"/>
+        <activity android:name=".OpenWeb" android:exported="true"/>
+        <provider android:name=".Books" android:authorities="test.saldirgan.media" android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>
