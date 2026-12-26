@@ -19,6 +19,11 @@ def surukle(x1,y1,x2,y2,bekle=.9,birak=True):
     if api<30: sh(f'input draganddrop {int(x1)} {int(y1)} {int(x2)} {int(y2)} 700' if bekle>.5 else f'input swipe {int(x1)} {int(y1)} {int(x2)} {int(y2)} 700')
     else: sh(f'input motionevent DOWN {int(x1)} {int(y1)}; sleep {bekle}; '+' '.join(f'input motionevent MOVE {int(x1+(x2-x1)*i/6)} {int(y1+(y2-y1)*i/6)};' for i in range(1,7))+(f' input motionevent UP {int(x2)} {int(y2)}' if birak else '')); time.sleep(1.8)
     print('   log',re.findall(r'SECIM *: (.*)',sh('logcat -d -s SECIM'))[-14:]); sh('logcat -c')
+def kapat():
+    """Alt paneli kapatir; tam acik panel ilk geri tusunda yalnizca yariya iner."""
+    for _ in range(4):
+        if len(sh(f'dumpsys window windows | grep -E "Window #.*{P}"').splitlines())<2: break
+        geri(); time.sleep(1.5)
 def cek(ad):
     for _ in range(3):
         try: return shot(ad,430)
