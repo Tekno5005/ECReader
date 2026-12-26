@@ -112,8 +112,13 @@ def pages():
     except Exception as e: print('cdp',e); return []
     for p in r: p['d']=json.loads(p.get('description') or '{}')
     return [p for p in r if p.get('type')=='page' and p['d'].get('attached')]
-def current():
+def _current():
     ps=pages(); return next((p for p in ps if p['d'].get('visible') and 0<=p['d'].get('screenX',0)<W and p['d'].get('screenX',0)+p['d'].get('width',0)<=W+2),None)
+def current():
+    t=time.time(); p=_current()
+    if p: return p
+    shot('bekleme-%d'%t); print('   sayfa hemen yok:',[(q['url'][-30:],q['d']) for q in pages()],texts()[:8])
+    p=wait(_current,25); print('   sayfa %.1f sn sonra: %s'%(time.time()-t,bool(p))); return p
 def ev(p,js):
     ws=websocket.create_connection(p['webSocketDebuggerUrl'].replace('localhost','127.0.0.1'),suppress_origin=True,timeout=60)
     ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':js,'returnByValue':True,'awaitPromise':True}}))
