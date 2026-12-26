@@ -7,8 +7,8 @@ for f,at in (('alice.epub',loc(A%2,0.3)),('metin.txt',None),('word.docx',None)):
     for turn in ('HORIZONTAL','CONTINUOUS'):
         ad=f+' '+turn; print('\n#',ad); stop(); temizle(); p=ac(f,turn,at=at,text_action='HIGHLIGHT',quick_highlight='PINK')
         if not p: ok(ad+' acildi',False,texts()); continue
-        w=orta(p,'[a-z]{5,}',.4); press(w); c=cubuk(); n=canli(); ok(ad+' tek kelime hemen',n==[(4,w[0])] and not c,(w[0],n,c))
-        v=visible(p,'[a-z]{4,}'); a=min([x for x in v if x[2]>w[2]+150],key=lambda x:x[2]*10+x[1]); s=[x for x in v if abs(x[2]-a[2])<5 and x[1]>a[1]]; b=s[-1] if s else a; surukle(*m(a),*m(b)); time.sleep(1); n=canli(); cek(ad.replace(' ','-')); ok(ad+' surukleyerek',len(n)==2 and any(q.startswith(a[0]) and b[0] in q and len(q)>len(a[0])+2 for _,q in n),(a[0],b[0],n)); ok(ad+' secim kalmadi',not selected(p) and not cubuk())
+        w=orta(p,'(?<![A-Za-z])[a-z]{5,}(?![a-z])',.4); press(w); c=cubuk(); n=canli(); ok(ad+' tek kelime hemen',n==[(4,w[0])] and not c,(w[0],n,c))
+        v=visible(p,'(?<![A-Za-z])[a-z]{4,}(?![a-z])'); a=min([x for x in v if x[2]>w[2]+150],key=lambda x:x[2]*10+x[1]); s=[x for x in v if abs(x[2]-a[2])<5 and x[1]>a[1]]; b=s[-1] if s else a; surukle(*m(a),*m(b)); time.sleep(1); n=canli(); cek(ad.replace(' ','-')); ok(ad+' surukleyerek',len(n)==2 and any(q.startswith(a[0]) and len(q)>len(a[0])+2 for _,q in n),(a[0],b[0],n)); ok(ad+' secim kalmadi',not selected(p) and not cubuk())
         k=min([x for x in v if x[2]>b[2]+200],key=lambda x:x[2]*10+x[1],default=None)
         if k: surukle(k[1]+k[3]/2,k[2]+k[4]/2,O.W*.7,k[2]+k[4]*3.6); time.sleep(1); n=canli(); ok(ad+' birkac satir',len(n)==3,n); cek(ad.replace(' ','-')+'-satirlar')
         print('  ',canli())

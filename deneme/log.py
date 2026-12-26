@@ -9,3 +9,12 @@ r('PdfReaderScreen.kt','            selecting = false\n','            selecting 
 r('PdfReaderScreen.kt','    fun scrolled() {\n','    fun scrolled() {\n        '+L+'"kaydi")\n')
 r('PdfReaderScreen.kt','    fun tapText(at: PagePoint?): Boolean {\n','    fun tapText(at: PagePoint?): Boolean {\n        '+L+'"dokunus $at ${nav.selection?.range}")\n')
 r('PdfSelection.kt','        if (!heldStill(down)) return@awaitEachGesture\n','        '+L+'"parmak ${down.position}")\n        if (!heldStill(down)) { '+L+'"uzun degil"); return@awaitEachGesture }\n')
+B='app/src/main/java/io/github/tekno5005/ecreader/reader/'
+r('SelectionBar.kt','        touching = event.actionMasked','        if (event.actionMasked != MotionEvent.ACTION_MOVE) '+L+'"parmak ${event.actionMasked}")\n        touching = event.actionMasked')
+r('SelectionBar.kt','        LaunchedEffect(key, ready) { if (ready)','        LaunchedEffect(key, ready) { '+L+'"hazir=$ready"); if (ready)')
+r('SelectionBar.kt','        current = mode\n','        current = mode\n        '+L+'"mod acildi")\n')
+r('SelectionBar.kt','        finished = true\n','        finished = true\n        '+L+'"mod kapandi")\n')
+r('SelectionBar.kt','    override fun hide(duration: Long) =\n','    override fun hide(duration: Long) =\n        '+L+'"gizle $duration").let {\n')
+r('SelectionBar.kt','ViewConfiguration.getDefaultActionModeHideDuration() else duration)\n','ViewConfiguration.getDefaultActionModeHideDuration() else duration) }\n')
+r('epub/EpubReaderScreen.kt','            val selected = flow?.currentSelection()','            '+L+'"istek ${request.action}")\n            val selected = flow?.currentSelection()')
+r('epub/EpubReaderScreen.kt','            request.mode.finish()\n','            '+L+'"secili ${selected?.text?.highlight}")\n            request.mode.finish()\n')
