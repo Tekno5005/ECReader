@@ -97,7 +97,8 @@ class BookActions(
 fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modifier) {
     val book = item.book
     ReadableCard(
-        cover = book,
+        cover = { BookCover(book, it) },
+        title = book.title,
         author = book.author,
         detail = listOfNotNull(book.format.name, formatSize(book.sizeBytes)).joinToString(", "),
         clickLabel = "Kitabı aç",
@@ -112,7 +113,8 @@ fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modif
 @Composable
 fun SeriesCard(series: LibraryEntry.Series, actions: BookActions, modifier: Modifier = Modifier) {
     ReadableCard(
-        cover = series.cover,
+        cover = { SeriesCover(series, it, titled = false) },
+        title = series.title,
         author = series.books.map { it.book.author }.distinct().singleOrNull(),
         detail = "Seri, ${series.books.size} kitap",
         clickLabel = "Serinin kitaplarını göster",
@@ -130,7 +132,8 @@ fun SeriesCard(series: LibraryEntry.Series, actions: BookActions, modifier: Modi
 
 @Composable
 private fun ReadableCard(
-    cover: BookEntity,
+    cover: @Composable (Modifier) -> Unit,
+    title: String,
     author: String?,
     detail: String,
     clickLabel: String,
@@ -146,11 +149,11 @@ private fun ReadableCard(
     ) {
         Column(Modifier.clickable(onClickLabel = clickLabel, onClick = onClick)) {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-                BookCover(cover, Modifier.width(72.dp))
+                cover(Modifier.width(72.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).heightIn(min = 108.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        cover.title,
+                        title,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -180,13 +183,22 @@ fun ShelfCard(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Rafı aç", onClick = onClick).padding(12.dp)) {
-            CoverStack(shelf.items.map { it.cover }, Modifier.width(72.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(shelf.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(
+            Modifier.clickable(onClickLabel = "Rafı aç", onClick = onClick).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    shelf.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(14.dp))
                 BookCount(shelf)
             }
+            ShelfRow(shelf)
         }
     }
 }
