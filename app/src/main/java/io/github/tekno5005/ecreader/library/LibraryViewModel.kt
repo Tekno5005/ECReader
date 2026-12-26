@@ -251,7 +251,12 @@ class LibraryViewModel(
                 it.copy(
                     customTitle = title.takeIf { t -> t.isNotEmpty() && t != item.originalTitle },
                     customAuthor = author.takeIf { a -> a != item.originalAuthor.orEmpty() },
-                    customSeriesIndex = seriesIndex.takeIf { i -> i != item.originalSeriesIndex },
+                    // Değiştirilmeyen sıra, dosyadakiyle aynı olsa da verilmiş kalır (bkz. orderSeries).
+                    customSeriesIndex = if (seriesIndex == item.book.seriesIndex) {
+                        it.customSeriesIndex
+                    } else {
+                        seriesIndex.takeIf { i -> i != item.originalSeriesIndex }
+                    },
                     toRead = toRead,
                     coverHidden = coverHidden,
                 )
@@ -288,6 +293,11 @@ class LibraryViewModel(
 
     fun removeFromSeries(item: LibraryBook, series: String) =
         saveSeries(series, series, add = emptySet(), remove = setOf(item.id))
+
+    /** @param bookIds serinin görünen kitapları, yeni sırasıyla */
+    fun orderSeries(bookIds: List<Long>) {
+        viewModelScope.launch { repo.orderSeries(bookIds) }
+    }
 
     fun dissolveSeries(series: String) {
         viewModelScope.launch { repo.dissolveSeries(series) }

@@ -81,7 +81,7 @@ private val numericCollator = (Collator.getInstance(Turkish) as RuleBasedCollato
 internal fun <T : LibraryEntry.Readable> List<T>.inOrder(): List<T> {
     val oneSeries = flatMap { it.books }.mapNotNull { it.book.series?.lowercase(Locale.ROOT) }.distinct().size <= 1
     fun index(entry: T) = (entry as? LibraryEntry.Book)?.item?.let { item ->
-        item.book.seriesIndex.takeIf { oneSeries || it != item.originalSeriesIndex }
+        item.book.seriesIndex.takeIf { oneSeries || item.seriesIndexGiven }
     }
     return sortedWith(compareBy<T, Double?>(nullsLast(), ::index).thenBy(numericCollator) { it.title })
 }
