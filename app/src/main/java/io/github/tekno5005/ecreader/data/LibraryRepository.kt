@@ -68,6 +68,7 @@ class LibraryRepository(
                     originalTitle = book.title,
                     originalAuthor = book.author,
                     originalSeriesIndex = book.seriesIndex,
+                    seriesIndexGiven = m?.customSeriesIndex != null,
                     coverHidden = m?.coverHidden == true,
                     favorite = m?.favorite == true,
                     toRead = m?.toRead == true,
@@ -138,6 +139,17 @@ class LibraryRepository(
                 if (books.isEmpty()) emptyList() else db.putInSeries(books)
             }
         }
+
+    /** Kitaplara verilen sırayla 1, 2, 3… yazar; sıra bir bütün olarak eşitlensin diye hepsinin seri kaydı tazelenir. */
+    suspend fun orderSeries(bookIds: List<Long>) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val now = System.currentTimeMillis()
+            bookIds.mapNotNull { dao.book(it) }.forEachIndexed { i, book ->
+                updateMarks(book.id) { it.copy(customSeriesIndex = i + 1.0) }
+                seriesDao.touch(computeKey(book), now)
+            }
+        }
+    }
 
     /** Kitaplar kütüphanede tek tek görünür; dosyalara dokunulmaz. */
     suspend fun dissolveSeries(series: String) = seriesDao.rename(series, null, System.currentTimeMillis())

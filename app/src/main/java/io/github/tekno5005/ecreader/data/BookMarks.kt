@@ -71,6 +71,8 @@ data class LibraryBook(
     val originalTitle: String,
     val originalAuthor: String?,
     val originalSeriesIndex: Double?,
+    /** Sırayı kullanıcı verdi; dosyadakiyle aynı olabilir. */
+    val seriesIndexGiven: Boolean,
     val coverHidden: Boolean,
     val favorite: Boolean,
     val toRead: Boolean,
