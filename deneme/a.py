@@ -16,7 +16,7 @@ if VAR:
     print('\n# yerlesim degismiyor')
     for turn in ('HORIZONTAL','CONTINUOUS'):
         open_book('alice.epub','LIGHT',turn,V,loc(A%1)); p=current()
-        r=ev(p,"(function(){"+DOCS+"var d=DOCS.length>1?DOCS[0][0]:DOCS[0][0];function m(){return JSON.stringify([d.scrollingElement.scrollWidth,d.scrollingElement.scrollHeight,[...d.querySelectorAll('p')].map(e=>{var r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]})])}var h=d.defaultView.CSS.highlights,k=h.get('ecr-word'),a=m();h.delete('ecr-word');var b=m();h.set('ecr-word',k);return [a===b,k.size,a.length]})()"); print(r); ok(turn+' yerlesim ayni',r and r[0] and r[1]>5,r)
+        r=ev(p,"(function(){"+DOCS+"var d=DOCS.map(x=>x[0]).sort((x,y)=>(y.defaultView.CSS.highlights.get('ecr-word')||{size:0}).size-(x.defaultView.CSS.highlights.get('ecr-word')||{size:0}).size)[0];function m(){return JSON.stringify([d.scrollingElement.scrollWidth,d.scrollingElement.scrollHeight,[...d.querySelectorAll('p')].map(e=>{var r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]})])}var h=d.defaultView.CSS.highlights,k=h.get('ecr-word'),a=m();h.delete('ecr-word');var b=m();h.set('ecr-word',k);return [a===b,k.size,a.length]})()"); print(r); ok(turn+' yerlesim ayni',r and r[0] and r[1]>5,r)
     print('\n# komsu bolumler onceden cizili')
     open_book('alice.epub','LIGHT','HORIZONTAL',V,loc(A%2)); ps=pages(); r=[(q['url'][-25:],q['d'].get('screenX'),len(marked(q) or [])) for q in ps]; print(r); ok('en az 3 bolum yuklu ve cizili',len(r)>=3 and all(n>0 for *_,n in r),r)
     print('\n# okurken ekleme')

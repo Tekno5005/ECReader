@@ -6,6 +6,7 @@ def adb(*a, bin=False):
     r=subprocess.run(['adb',*a],capture_output=True,timeout=180)
     return r.stdout if bin else (r.stdout+r.stderr).decode(errors='replace')
 def sh(c): return adb('shell',c)
+def ekran(): return W,H
 def dump():
     for _ in range(5):
         sh('uiautomator dump /sdcard/d.xml'); x=adb('exec-out','cat','/sdcard/d.xml',bin=True)
@@ -130,7 +131,7 @@ def counts(l):
     return r
 def visible(p,rx="[A-Za-z]{5,}"):
     """Ekranda gorunen kelimeler: [kelime, x, y, w, h] pencere pikseli."""
-    r=ev(p,"(function(){"+DOCS+"var o=[],k=devicePixelRatio,W=innerWidth,H=innerHeight;DOCS.forEach(d=>{var w=d[0].createTreeWalker(d[0].body,4),n;while(n=w.nextNode()){var e=n.parentElement.getBoundingClientRect();if(e.bottom+d[2]<0||e.top+d[2]>H)continue;for(var m of n.data.matchAll(/"+rx+"/g)){var g=d[0].createRange();g.setStart(n,m.index);g.setEnd(n,m.index+m[0].length);var b=g.getBoundingClientRect(),x=b.left+d[1],y=b.top+d[2];if(b.width&&x>=0&&x+b.width<=W&&y>=0&&y+b.height<=H)o.push([m[0],x*k,y*k,b.width*k,b.height*k])}}});return o})()") or []
+    r=ev(p,"(function(){"+DOCS+"var o=[],k=devicePixelRatio,W=innerWidth,H=innerHeight;DOCS.forEach(d=>{var w=d[0].createTreeWalker(d[0].body,4),n;while(n=w.nextNode()){var e=n.parentElement.getBoundingClientRect();if(e.bottom+d[2]<0||e.top+d[2]>H)continue;for(var m,R=/"+rx+"/g;m=R.exec(n.data);){var g=d[0].createRange();g.setStart(n,m.index);g.setEnd(n,m.index+m[0].length);var b=g.getBoundingClientRect(),x=b.left+d[1],y=b.top+d[2];if(b.width&&x>=0&&x+b.width<=W&&y>=0&&y+b.height<=H)o.push([m[0],x*k,y*k,b.width*k,b.height*k])}}});return o})()") or []
     ox,oy=p['d'].get('screenX',0),p['d'].get('screenY',0)
     return [[w,x+ox,y+oy,a,b] for w,x,y,a,b in r]
 def selected(p):

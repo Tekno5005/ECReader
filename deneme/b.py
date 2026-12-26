@@ -3,15 +3,15 @@ from ortak import *
 import shutil; shutil.copy('samples/alice.epub','/tmp/k/alice.epub'); api=setup(['/tmp/k/alice.epub'])
 DP=int(re.findall(r'\d+',sh('wm density'))[-1])/160
 def dene(ad,w,cek=True):
-    p=current(); press(w); s=selected(p); b=bar()
+    W,H=ekran(); p=current(); sh('logcat -c'); press(w); s=selected(p); b=bar()
     if cek: shot('b-'+ad)
-    if not s or not b: ok(ad,False,(w,s,b)); return
+    if not s or not b: ok(ad,False,(w,s,b)); print(sh('logcat -d -s CUBUK')[-3500:]); return
     t,(l,tp,r,bt)=s; ust=b[3]<=tp+2; gap=(tp-b[3]) if ust else (b[1]-bt)
     print(f'  {ad}: secim={t!r} {l,tp,r,bt} cubuk={b} {"ustte" if ust else "altta"} aralik={gap/DP:.0f}dp ortalama farki={((b[0]+b[2])-(l+r))/2/DP:.0f}dp')
-    ok(ad,(b[3]<=tp+2 or b[1]>=bt-2) and gap/DP<60 and b[0]>=0 and b[2]<=W and b[1]>=0 and b[3]<=H,(s,b)); return s,b,ust
+    ok(ad,(b[3]<=tp+2 or b[1]>=bt-2) and gap/DP<60 and b[0]>=0 and b[2]<=W and b[1]>=0 and b[3]<=H,(s,b)) or print(sh('logcat -d -s CUBUK')[-3500:]); return s,b,ust
 def kapat(): sh('input keyevent 4'); time.sleep(1)
 def yerler(ad,sade=False):
-    p=current(); v=visible(p); print(ad,len(v),p['d'])
+    W,H=ekran(); p=current(); v=visible(p); print(ad,len(v),p['d'])
     v=[x for x in v if x[2]>60]
     M=min(v,key=lambda x:abs(x[2]-H/2)+abs(x[1]+x[3]/2-W/2)); T=min(v,key=lambda x:(x[2],x[1])); B=max(v,key=lambda x:(x[2],x[1]))
     r=dene(ad+'-orta',M); r and ok(ad+' orta: ustte',r[2]); kapat(); r=dene(ad+'-ust',T); kapat()
