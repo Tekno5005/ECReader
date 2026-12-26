@@ -8,7 +8,7 @@ def dene(ad,w,cek=True):
     if not s or not b: ok(ad,False,(w,s,b)); print(sh('logcat -d -s CUBUK')[-3500:]); return
     t,(l,tp,r,bt)=s; ust=b[3]<=tp+2; gap=(tp-b[3]) if ust else (b[1]-bt)
     print(f'  {ad}: secim={t!r} {l,tp,r,bt} cubuk={b} {"ustte" if ust else "altta"} aralik={gap/DP:.0f}dp ortalama farki={((b[0]+b[2])-(l+r))/2/DP:.0f}dp')
-    ok(ad,(b[3]<=tp+2 or b[1]>=bt-2) and gap/DP<60 and b[0]>=0 and b[2]<=W and b[1]>=0 and b[3]<=H,(s,b)) or print(sh('logcat -d -s CUBUK')[-3500:]); return s,b,ust
+    ok(ad,(b[3]<=tp+2 or b[1]>=bt+32*DP) and gap/DP<60 and b[0]>=0 and b[2]<=W and b[1]>=0 and b[3]<=H,(s,b)) or print(sh('logcat -d -s CUBUK')[-3500:]); return s,b,ust
 def kapat(): sh('input keyevent 4'); time.sleep(1)
 def yerler(ad,sade=False):
     W,H=ekran(); p=current(); v=visible(p); print(ad,len(v),p['d'])

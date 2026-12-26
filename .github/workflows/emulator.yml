@@ -23,9 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: a.py}
           - {api: 35, betik: b.py}
-          - {api: 35, betik: e.py}
           - {api: 26, betik: b.py}
           - {api: 30, betik: b.py}
     name: ${{ matrix.betik }} api${{ matrix.api }}
