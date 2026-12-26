@@ -1,0 +1,336 @@
+{
+  "ecreaderTheme": 1,
+  "name": "Neo Skeuo",
+  "colors": {
+    "background": "#F4F0E6",
+    "surface": "#FCFAF4",
+    "text": "#1C1A17",
+    "mutedText": "#3F3B35",
+    "accent": "#2F2B26",
+    "onAccent": "#FCFAF4",
+    "selected": "#D3CDBF",
+    "border": "#2F2B26",
+    "danger": "#A8321F"
+  },
+  "font": "rounded",
+  "corners": {
+    "style": "round",
+    "size": 8
+  },
+  "borderWidth": 2,
+  "scene": {
+    "pixel": 0,
+    "sky": [
+      "#F4F0E6"
+    ],
+    "layers": [
+      {
+        "type": "sprite",
+        "pixels": [
+          "hhhh....hhhh....hhhh....hhhh...."
+        ],
+        "colors": {
+          "h": "#B9B3A6"
+        },
+        "scale": 2,
+        "at": [
+          [0, 0.2],
+          [0, 0.36],
+          [0, 0.52],
+          [0, 0.68],
+          [0, 0.84]
+        ],
+        "repeat": true
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          ".",
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          ".",
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          ".",
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          ".",
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          ".",
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          ".",
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          ".",
+          "h",
+          "h",
+          "h",
+          "h",
+          ".",
+          ".",
+          ".",
+          "."
+        ],
+        "colors": {
+          "h": "#B9B3A6"
+        },
+        "scale": 2,
+        "at": [
+          [0.013, 0.16],
+          [0.013, 0.32],
+          [0.013, 0.48],
+          [0.013, 0.64],
+          [0.013, 0.8],
+          [0.013, 0.96],
+          [0.987, 0.16],
+          [0.987, 0.32],
+          [0.987, 0.48],
+          [0.987, 0.64],
+          [0.987, 0.8],
+          [0.987, 0.96]
+        ]
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          "hhhhhhhhhhhh",
+          "hfhffhffhffh",
+          "hhffhffhffhh",
+          "hffhffhffhfh",
+          "hfhffhffhffh",
+          "hhffhffhffhh",
+          "hffhffhffhfh",
+          "hfhffhffhffh",
+          "hhffhffhffhh",
+          "hffhffhffhfh",
+          "hfhffhffhffh",
+          "hhhhhhhhhhhh"
+        ],
+        "colors": {
+          "h": "#B9B3A6",
+          "f": "#FBF8F0"
+        },
+        "scale": 2,
+        "at": [
+          [0.97, 0.205],
+          [0.97, 0.525],
+          [0.97, 0.845],
+          [0.03, 0.845]
+        ]
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          ".",
+          "..........................i",
+          "......................iiiifiiii",
+          "....................iifffffffffii",
+          "...................ifffffffffffffi",
+          "..................ifffffffffffffffi",
+          ".................ifffffffffffffffffi",
+          ".................ifffffffffffffffffi...i",
+          "................ifffffffffffffffffffiiifiiii",
+          "................ifffffffffffffffffffffffffffii",
+          "..............i.ifffffffffffffffffffffffffffffi",
+          "..........iiiififffffffffffffffffffffffffffffffi",
+          ".........ifffffffffffffffffffffffffffffffffffffi",
+          "........ifffffffffffffffffffffffffffffffffffffffi",
+          ".......iffffffffffffffffffffffffffffffffffffffffi",
+          "......ifffffffffffffffffffffffffffffffffffffffffi",
+          "......ifffffffffffffffffffffffffffffffffffffffffi",
+          "......iffffffffffffffffffffffffffffffffffffffffffi",
+          "......ifffffffffffffffffffffffffffffffffffffffffi",
+          ".....iffffffffffffffffffffffffffffffffffffffffffi",
+          "......ifffffffffffffffffffffffffffffffffffffffffi",
+          "......iffhffhffhffhffhffhffhffhffhffhffhffhffhffi",
+          "......ifhffhffhffhffhffhffhffhffhffhffhffhffhffi",
+          "......ihffhffhffhffhffhffhffhffhffhffhffhffhffhi",
+          ".......ifhffhffhffhffhffhffhffhffhffhffhffhffhi",
+          "........iffhffhffhffhffhffhffhffhffhffhffhffhfi",
+          "........ifhffhffhffhffhffhffhffhffhffhffhffhffi",
+          "........iiiiiifiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "..............i",
+          "."
+        ],
+        "colors": {
+          "i": "#8A857B",
+          "h": "#B9B3A6",
+          "f": "#FBF8F0"
+        },
+        "scale": 2,
+        "at": [
+          [0.25, 0.33],
+          [0.8, 0.6]
+        ],
+        "drift": 3,
+        "bob": 2
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          ".",
+          ".",
+          ".",
+          "....................iiiiiiiiiii",
+          "...................iffffffffffhi..iii",
+          "..................ifffffffffhfhfiifffi",
+          "..................ifffffffffffhfiiiiifi",
+          "..................ifffffffffhfhfssssifi",
+          "..................ifffffffffffhfssssifi",
+          "..................ifffffffffhfhfiiiiifi",
+          "..................ifffffffffffhfiifffi",
+          "..................ifffffffffhfhfi.iii",
+          "...................iffffffffffhi",
+          "....................iiiiiiiiiii",
+          "......iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          ".....ifffifffffffffffffffffffffffffffffffffffffififfi",
+          "....iffffifffffffffffffffffffffffffffffffffffffififffi",
+          "....iffffifffffffffffffffffffffffffffffffffffffififffih",
+          "....iffffifffffffffffffffffffffffffffffffffffffififffihh",
+          "....iffffifffffffffffffffffffffffffffffffffffffififffihh",
+          "....iffffifffffffffffffffffffffffffffffffffffffififffihh",
+          ".....ifffifffffffffffffffffffffffffffffffffffffififfihhh",
+          "......iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiihhhh",
+          ".......hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "........hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "........ihffhfihffhffhffhffhffhffhffhffhffhffiffhffi",
+          ".......ihffhffiffhffhffhffhffhffhffhffhffhffhifhffhfi",
+          ".......iffhffhifhffhffhffhffhffhffhffhffhffhfihffhffih",
+          ".......ifhffhfihffhffhffhffhffhffhffhffhffhffiffhffhihh",
+          ".......ihffhffiffhffhffhffhffhffhffhffhffhffhifhffhfihh",
+          ".......iffhffhifhffhffhffhffhffhffhffhffhffhfihffhffihh",
+          "........ihffhfihffhffhffhffhffhffhffhffhffhffiffhffihhh",
+          ".........iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiihhhh",
+          "..........hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "....iiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhi",
+          "...iffffififfffffffffffffffffffffffffffffffffffififfffi",
+          "..ifffffififfffffffffffffffffffffffffffffffffffififffffi",
+          "..ifffffififfffffffffffffffffffffffffffffffffffififffffih",
+          "..ifffffififfffffffffffffffffffffffffffffffffffififffffihh",
+          "..ifffffififfffffffffffffffffffffffffffffffffffififffffihh",
+          "..ifffffififfffffffffffffffffffffffffffffffffffififffffihh",
+          "...iffffififfffffffffffffffffffffffffffffffffffififfffihhh",
+          "....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiihhhh",
+          ".....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "......hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "."
+        ],
+        "colors": {
+          "i": "#8A857B",
+          "h": "#B9B3A6",
+          "f": "#FBF8F0",
+          "s": "#DDD7C9"
+        },
+        "scale": 3,
+        "at": [
+          [0.27, 0.955]
+        ]
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          ".",
+          ".iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "ihhhhiffffffffffffffffffffffffffffffffiffii",
+          "ihhhhihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiffffii",
+          "ihhhhiffffffffffffffffffffffffffffffffiffffffii",
+          "ihhhhihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiffffii",
+          "ihhhhiffffffffffffffffffffffffffffffffiffii",
+          ".iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "."
+        ],
+        "colors": {
+          "i": "#8A857B",
+          "h": "#B9B3A6",
+          "f": "#FBF8F0"
+        },
+        "scale": 2,
+        "at": [
+          [0.6, 0.955]
+        ]
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "ssssshssssshssssshssssshssssshssssshssssshsssssh",
+          "sssshssssshssssshssssshssssshssssshssssshssssshs",
+          "ssshssssshssssshssssshssssshssssshssssshssssshss",
+          "sshssssshssssshssssshssssshssssshssssshssssshsss",
+          "shssssshssssshssssshssssshssssshssssshssssshssss",
+          "hssssshssssshssssshssssshssssshssssshssssshsssss",
+          "ssssshssssshssssshssssshssssshssssshssssshsssssh",
+          "sssshssssshssssshssssshssssshssssshssssshssssshs",
+          "ssshssssshssssshssssshssssshssssshssssshssssshss",
+          "sshssssshssssshssssshssssshssssshssssshssssshsss",
+          "shssssshssssshssssshssssshssssshssssshssssshssss",
+          "hssssshssssshssssshssssshssssshssssshssssshsssss",
+          "ssssshssssshssssshssssshssssshssssshssssshsssssh",
+          "sssshssssshssssshssssshssssshssssshssssshssssshs",
+          "ssshssssshssssshssssshssssshssssshssssshssssshss",
+          "sshssssshssssshssssshssssshssssshssssshssssshsss",
+          "shssssshssssshssssshssssshssssshssssshssssshssss",
+          "hssssshssssshssssshssssshssssshssssshssssshsssss",
+          "ssssshssssshssssshssssshssssshssssshssssshsssssh"
+        ],
+        "colors": {
+          "i": "#8A857B",
+          "h": "#B9B3A6",
+          "s": "#DDD7C9"
+        },
+        "scale": 2,
+        "at": [
+          [0, 0.99]
+        ],
+        "repeat": true
+      },
+      {
+        "type": "waves",
+        "color": "#DDD7C9",
+        "level": 0.012,
+        "height": 0,
+        "length": 400,
+        "speed": 0
+      }
+    ]
+  }
+}
