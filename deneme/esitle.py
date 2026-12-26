@@ -103,7 +103,7 @@ def surukle(d,ad,hedef,ek):
     for n in d.dump().iter():
         if n.get('text') in (ad,hedef): b=list(map(int,re.findall(r'\d+',n.get('bounds')))); y[n.get('text')]=b[1]+45
     say(d.ad,y); d.sh(f'input swipe 1006 {y[ad]} 1006 {y[hedef]+ek} 1500'); time.sleep(2); d.shot('90-sirala')
-surukle(A,'Dörtlerin İmzası','Alice Harikalar Diyarında',-50); a=A.sql(SIRA); say(a); ok('A\'da siralandi',a.split()[0]=='holmes-2.epub|1.0' and a.count('|')==4 and '-' not in a.replace('holmes-',''),a)
+surukle(A,'Dörtlerin İmzası','Kızıl Dosya',-50); a=A.sql(SIRA); say(a); ok('A\'da siralandi',a.split()[0]=='holmes-2.epub|1.0' and a.count('|')==4 and '-' not in a.replace('holmes-',''),a)
 B.stop(); B.start(); ok('sira B\'ye gitti',bool(wait(lambda:B.sql(SIRA)==a,45)),(a,B.sql(SIRA)))
 surukle(B,'Dörtlerin İmzası',{'alice.epub':'Alice Harikalar Diyarında','holmes-1.epub':'Kızıl Dosya','holmes-3.epub':'Baskerville Tazısı'}[a.split()[3].split('|')[0]],60); b=B.sql(SIRA); say(b); ok('B\'de sona alindi',b.split()[3]=='holmes-2.epub|4.0',b)
 A.stop(); A.start(); ok('sira A\'ya geri geldi',bool(wait(lambda:A.sql(SIRA)==b,45)),(b,A.sql(SIRA)))
