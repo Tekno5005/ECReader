@@ -26,3 +26,4 @@ include(":sample-plugin")
 include(":lncrawl-plugin")
 // Mihon site eklentileriyle telefondan manga okuma eklentisi (ayrı APK).
 include(":manga-plugin")
+include(":izleyici")
