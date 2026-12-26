@@ -28,5 +28,5 @@ print('# dinle'); ac(); menuyu_kapat(); surukle(X,Y+150,X+200,Y+150); tap('Dinle
 i=tema('ai1'); ac(installed_theme=i); menuyu_kapat(); surukle(X,Y,X+260,Y); cek('pdf-tema')
 O.EK={}; tap('Vurgula',True); tap('Mor',True); xy(O.W/2,O.H*.9 if turn=='VERTICAL' else O.H/2); 
 if not menude(): xy(O.W/2,O.H*.5)
-tap('Görünüm ayarları'); tap('Metin seçme',True); cek('pdf-panel')
+tap('Görünüm ayarları'); sh(f'input swipe {O.W//2} {int(O.H*.85)} {O.W//2} {int(O.H*.45)} 500'); time.sleep(1); tap('Metin seçme',True); cek('pdf-panel')
 end()
