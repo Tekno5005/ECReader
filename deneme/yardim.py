@@ -19,7 +19,10 @@ def surukle(x1,y1,x2,y2,bekle=.9,birak=True):
     if api<30: sh(f'input draganddrop {int(x1)} {int(y1)} {int(x2)} {int(y2)} 700' if bekle>.5 else f'input swipe {int(x1)} {int(y1)} {int(x2)} {int(y2)} 700')
     else: sh(f'input motionevent DOWN {int(x1)} {int(y1)}; sleep {bekle}; '+' '.join(f'input motionevent MOVE {int(x1+(x2-x1)*i/6)} {int(y1+(y2-y1)*i/6)};' for i in range(1,7))+(f' input motionevent UP {int(x2)} {int(y2)}' if birak else '')); time.sleep(1.8)
     print('   log',re.findall(r'SECIM *: (.*)',sh('logcat -d -s SECIM'))[-14:]); sh('logcat -c')
-def cek(ad): shot(ad,430)
+def cek(ad):
+    for _ in range(3):
+        try: return shot(ad,430)
+        except FileNotFoundError: time.sleep(1)
 def tema(t):
     f=f'deneme/tema/{t}.json'; d=bytearray(hashlib.md5(json.load(open(f))['name'].encode()).digest()); d[6]=d[6]&0x0f|0x30; d[8]=d[8]&0x3f|0x80; i=str(uuid.UUID(bytes=bytes(d)))
     stop(); adb('push',f,'/data/local/tmp/t'); sh('chmod 644 /data/local/tmp/t'); sh(f"run-as {P} sh -c 'mkdir -p files/themes; cp /data/local/tmp/t files/themes/{i}'"); return i
