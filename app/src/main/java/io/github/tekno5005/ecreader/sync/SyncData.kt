@@ -9,9 +9,12 @@ import android.os.Build
 import androidx.room.withTransaction
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AppDatabase
+import io.github.tekno5005.ecreader.data.BookMarksEntity
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
+import io.github.tekno5005.ecreader.data.SeriesBookEntity
 import io.github.tekno5005.ecreader.data.VocabularyEntity
+import io.github.tekno5005.ecreader.data.putInSeries
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -21,7 +24,7 @@ import org.json.JSONObject
  * biçimi kullanır. Birleştirmede kayıt başına en son değişiklik kazanır.
  *
  * Eşitlenen: okuma konumları ve ilerleme (parmak izine göre), kelime defteri, yer imleri ve
- * notlar (silmeler dahil), kitapların son açılma zamanı. Kitap dosyalarının kendisi eşitlenmez.
+ * notlar (silmeler dahil), kitapların son açılma zamanı, seriler. Kitap dosyalarının kendisi eşitlenmez.
  */
 class SyncData(private val db: AppDatabase) {
     // --- Dışa aktarma ---
@@ -54,6 +57,10 @@ class SyncData(private val db: AppDatabase) {
             }))
             .put("books", JSONArray(dao.openedByFingerprint().map {
                 JSONObject().put("fingerprint", it.fingerprint).put("lastOpenedAt", it.lastOpenedAt)
+            }))
+            .put("series", JSONArray(db.seriesDao().allForSync().map {
+                JSONObject().put("bookKey", it.bookKey).put("series", it.series).put("updatedAt", it.updatedAt)
+                    .put("index", db.bookMarksDao().marks(it.bookKey)?.customSeriesIndex)
             }))
     }
 
@@ -140,9 +147,31 @@ class SyncData(private val db: AppDatabase) {
             json.optJSONArray("books")?.forEachObject { o ->
                 dao.raiseLastOpened(o.getString("fingerprint"), o.getLong("lastOpenedAt"))
             }
+            json.optJSONArray("series")?.let { mergeSeries(it) }
             dao.refreshProgressFromPositions()
         }
         return positions to words
+    }
+
+    private suspend fun mergeSeries(records: JSONArray) {
+        val dao = db.seriesDao()
+        val marksDao = db.bookMarksDao()
+        val newer = mutableListOf<SeriesBookEntity>()
+        records.forEachObject { o ->
+            val remote = SeriesBookEntity(o.getString("bookKey"), o.optStr("series"), o.getLong("updatedAt"))
+            val local = dao.find(remote.bookKey)
+            if (local != null && local.updatedAt >= remote.updatedAt) return@forEachObject
+            val index = if (o.has("index")) o.getDouble("index") else null
+            // İlk kez paketlenen kitapta diğer cihaz sıra vermediyse burada verilmiş olan kalır.
+            if (local != null || index != null) {
+                val marks = marksDao.marks(remote.bookKey) ?: BookMarksEntity(bookKey = remote.bookKey)
+                marksDao.upsertMarks(marks.copy(customSeriesIndex = index))
+            }
+            newer += remote
+        }
+        newer.groupBy { it.series }.forEach { (series, books) ->
+            if (series == null) books.forEach { dao.upsert(it) } else db.putInSeries(books)
+        }
     }
 
     private inline fun JSONArray.forEachObject(block: (JSONObject) -> Unit) {

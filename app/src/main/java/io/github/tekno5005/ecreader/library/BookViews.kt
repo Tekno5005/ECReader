@@ -38,9 +38,13 @@ private val PlaceholderColors = listOf(
     Color(0xFF7D3C4A), Color(0xFF4B4A6B), Color(0xFF6B5B3E),
 )
 
-/** Kapak varsa resmi, yoksa başlıklı renkli bir kart gösterir (2:3 oran). */
+/**
+ * Kapak varsa resmi, yoksa başlıklı renkli bir kart gösterir (2:3 oran).
+ *
+ * @param badge köşedeki yazı; null = yok
+ */
 @Composable
-fun BookCover(book: BookEntity, modifier: Modifier = Modifier, showFormat: Boolean = true) {
+fun BookCover(book: BookEntity, modifier: Modifier = Modifier, badge: String? = null) {
     Box(modifier.aspectRatio(2f / 3f).clip(RectangleShape)) {
         if (book.coverPath != null) {
             AsyncImage(
@@ -64,7 +68,7 @@ fun BookCover(book: BookEntity, modifier: Modifier = Modifier, showFormat: Boole
                 )
             }
         }
-        if (showFormat) FormatBadge(book, Modifier.align(Alignment.TopEnd).padding(4.dp))
+        if (badge != null) CoverBadge(badge, Modifier.align(Alignment.TopEnd).padding(4.dp))
     }
 }
 
@@ -85,22 +89,21 @@ fun CoverStack(books: List<BookEntity>, modifier: Modifier = Modifier) {
                 books[i],
                 // Zemin, soluk kapağın altından daha arkadakinin görünmesini önler.
                 cover.align(BiasAlignment(shift - 1f, 1f - shift)).background(MaterialTheme.colorScheme.background).alpha(StackFade[i - 1]),
-                showFormat = false,
             )
         }
-        BookCover(books[0], cover.align(Alignment.BottomStart), showFormat = false)
+        BookCover(books[0], cover.align(Alignment.BottomStart))
     }
 }
 
 @Composable
-private fun FormatBadge(book: BookEntity, modifier: Modifier = Modifier) {
+private fun CoverBadge(text: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         color = Color.Black.copy(alpha = 0.55f),
         shape = RectangleShape,
     ) {
         Text(
-            book.format.name,
+            text,
             color = Color.White,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
@@ -109,10 +112,10 @@ private fun FormatBadge(book: BookEntity, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ProgressBar(book: BookEntity, modifier: Modifier = Modifier) {
-    if (book.progress > 0f) {
+private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
+    if (progress > 0f) {
         LinearProgressIndicator(
-            progress = { book.progress.coerceIn(0f, 1f) },
+            progress = { progress.coerceIn(0f, 1f) },
             modifier = modifier.fillMaxWidth().height(3.dp),
         )
     }
@@ -120,12 +123,29 @@ private fun ProgressBar(book: BookEntity, modifier: Modifier = Modifier) {
 
 /** Dokununca açar, uzun basınca kartı (işlemleri) gösterir. */
 @Composable
-fun BookGridItem(book: BookEntity, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.combinedClickable(onLongClickLabel = "Kitap işlemleri", onLongClick = onLongClick, onClick = onClick)) {
-        BookCover(book, Modifier.fillMaxWidth())
-        ProgressBar(book, Modifier.padding(top = 4.dp))
+fun BookGridItem(book: BookEntity, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) =
+    ReadableGridItem(book, book.format.name, book.progress, "Kitap işlemleri", onClick, onLongClick, modifier)
+
+/** Kapak ızgarasında seri: tek kitap gibi durur, köşesinde kitap sayısı yazar. */
+@Composable
+fun SeriesGridItem(series: LibraryEntry.Series, onClick: () -> Unit, onLongClick: () -> Unit) =
+    ReadableGridItem(series.cover, "${series.books.size} kitap", series.progress, "Seri işlemleri", onClick, onLongClick)
+
+@Composable
+private fun ReadableGridItem(
+    cover: BookEntity,
+    badge: String,
+    progress: Float,
+    longClickLabel: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.combinedClickable(onLongClickLabel = longClickLabel, onLongClick = onLongClick, onClick = onClick)) {
+        BookCover(cover, Modifier.fillMaxWidth(), badge)
+        ProgressBar(progress, Modifier.padding(top = 4.dp))
         Text(
-            book.title,
+            cover.title,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -138,7 +158,7 @@ fun BookGridItem(book: BookEntity, onClick: () -> Unit, onLongClick: () -> Unit,
 @Composable
 fun ShelfGridItem(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
     Column(Modifier.clickable(onClickLabel = "Rafı aç", onClick = onClick)) {
-        CoverStack(shelf.books.map { it.book }, Modifier.fillMaxWidth())
+        CoverStack(shelf.items.map { it.cover }, Modifier.fillMaxWidth())
         Text(
             shelf.title,
             style = MaterialTheme.typography.bodySmall,
@@ -153,7 +173,7 @@ fun ShelfGridItem(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
 @Composable
 fun BookCount(shelf: LibraryEntry.Shelf) {
     Text(
-        "${shelf.books.size} kitap",
+        "${shelf.items.sumOf { it.books.size }} kitap",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

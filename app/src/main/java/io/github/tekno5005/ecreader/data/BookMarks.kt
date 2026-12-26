@@ -64,7 +64,7 @@ data class ShelfEntity(
 )
 data class ShelfBookEntity(val shelfId: Long, val bookKey: String)
 
-/** Kütüphanede gösterilen kitap: dosya bilgisi, işaretler ve raflar bir arada. */
+/** Kütüphanede gösterilen kitap: dosya bilgisi, işaretler, raflar ve seri bir arada. */
 data class LibraryBook(
     /** Kullanıcının verdiği başlık, yazar ve sıra uygulanmış hâli; kapağı gizliyse coverPath null. */
     val book: BookEntity,
@@ -77,6 +77,8 @@ data class LibraryBook(
     val finished: Boolean,
     val hidden: Boolean,
     val shelfIds: Set<Long>,
+    /** Kitabın paketlendiği seri; null = seride değil. */
+    val series: String?,
 ) {
     val id: Long get() = book.id
 }
@@ -118,6 +120,22 @@ interface BookMarksDao {
 
     @Query("DELETE FROM shelves WHERE id = :id")
     suspend fun deleteShelf(id: Long)
+
+    @Query("SELECT shelfId FROM shelf_books WHERE bookKey = :key")
+    suspend fun shelvesOf(key: String): List<Long>
+
+    @Query("SELECT name FROM shelves WHERE id = :id")
+    suspend fun shelfName(id: Long): String
+
+    @Query("SELECT EXISTS(SELECT 1 FROM books WHERE COALESCE(NULLIF(fingerprint, ''), 'uri:' || documentUri) = :key)")
+    suspend fun isInLibrary(key: String): Boolean
+
+    /** Dosyası artık kütüphanede olmayan kayıtlar sayılmaz. */
+    @Query(
+        "SELECT COUNT(*) FROM shelf_books WHERE shelfId = :id AND " +
+            "bookKey IN (SELECT COALESCE(NULLIF(fingerprint, ''), 'uri:' || documentUri) FROM books)",
+    )
+    suspend fun countOnShelf(id: Long): Int
 
     @Query("SELECT * FROM shelf_books")
     fun observeShelfBooks(): Flow<List<ShelfBookEntity>>

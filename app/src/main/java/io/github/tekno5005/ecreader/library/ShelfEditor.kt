@@ -50,11 +50,10 @@ import java.text.Collator
 import java.util.Locale
 
 /**
- * Rafın adı ve kitapları tek ekranda seçilir.
+ * Rafın adı ve kitapları tek ekranda seçilir; seri tek satırdır, bütün kitaplarıyla girer.
  *
  * @param shelf null = yeni raf
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShelfEditor(
     shelf: ShelfEntity?,
@@ -64,14 +63,77 @@ fun ShelfEditor(
     onClose: () -> Unit,
 ) {
     val before = remember { books.filter { shelf != null && shelf.id in it.shelfIds }.map { it.id }.toSet() }
-    var chosen by remember { mutableStateOf(before) }
-    var name by remember { mutableStateOf(shelf?.name.orEmpty()) }
+    BookPicker(
+        title = if (shelf == null) "Yeni raf" else "Rafı düzenle",
+        nameLabel = "Raf adı",
+        startName = shelf?.name.orEmpty(),
+        nameProblem = { name ->
+            "Bu adda bir raf var.".takeIf { shelves.any { it.id != shelf?.id && it.name.equals(name, ignoreCase = true) } }
+        },
+        choices = remember(books) { books.withSeries(books) },
+        start = before,
+        onSave = { name, chosen -> onSave(name, chosen - before, before - chosen) },
+        onClose = onClose,
+    )
+}
+
+/**
+ * Serinin adı ve kitapları tek ekranda seçilir. Başka serideki kitap seçilirse o seriden çıkar.
+ *
+ * @param series null = yeni seri
+ * @param first yeni seriyi başlatan kitap; dosyasında aynı seri yazan kitaplarla birlikte seçili gelir
+ */
+@Composable
+fun SeriesEditor(
+    series: String?,
+    first: LibraryBook?,
+    names: List<String>,
+    books: List<LibraryBook>,
+    onSave: (name: String, add: Set<Long>, remove: Set<Long>) -> Unit,
+    onClose: () -> Unit,
+) {
+    val before = remember { books.filter { series != null && it.series == series }.map { it.id }.toSet() }
+    val start = remember {
+        val inFile = first?.book?.series
+        val same = books.filter { inFile != null && it.series == null && it.book.series.equals(inFile, ignoreCase = true) }
+        before + same.map { it.id } + listOfNotNull(first?.id)
+    }
+    BookPicker(
+        title = if (series == null) "Yeni seri" else "Seriyi düzenle",
+        nameLabel = "Seri adı",
+        startName = series ?: first?.book?.series.orEmpty(),
+        nameProblem = { name ->
+            "Bu adda bir seri var.".takeIf { names.any { it != series && it.equals(name, ignoreCase = true) } }
+        },
+        choices = remember(books) { books.map(LibraryEntry::Book) },
+        start = start,
+        onSave = { name, chosen -> onSave(name, chosen - before, before - chosen) },
+        onClose = onClose,
+    )
+}
+
+/** @param nameProblem ad kullanılamıyorsa nedeni */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BookPicker(
+    title: String,
+    nameLabel: String,
+    startName: String,
+    nameProblem: (String) -> String?,
+    choices: List<LibraryEntry.Readable>,
+    start: Set<Long>,
+    onSave: (name: String, chosen: Set<Long>) -> Unit,
+    onClose: () -> Unit,
+) {
+    var chosen by remember { mutableStateOf(start) }
+    var name by remember { mutableStateOf(startName) }
     var query by remember { mutableStateOf("") }
-    val nameTaken = shelves.any { it.id != shelf?.id && it.name.equals(name.trim(), ignoreCase = true) }
-    // Raftakiler üsttedir; seçim değişince satırlar yer değiştirmez.
-    val sorted = remember(books) {
+    val problem = nameProblem(name.trim())
+    fun Set<Long>.has(entry: LibraryEntry.Readable) = entry.books.first().id in this
+    // Baştan seçili olanlar üsttedir; seçim değişince satırlar yer değiştirmez.
+    val sorted = remember(choices) {
         val collator = Collator.getInstance(Locale.forLanguageTag("tr"))
-        books.sortedWith(compareByDescending<LibraryBook> { it.id in before }.thenBy(collator) { it.book.title })
+        choices.sortedWith(compareByDescending<LibraryEntry.Readable> { start.has(it) }.thenBy(collator) { it.title })
     }
 
     BackHandler(onBack = onClose)
@@ -81,11 +143,11 @@ fun ShelfEditor(
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Vazgeç") }
                 },
-                title = { Text(if (shelf == null) "Yeni raf" else "Rafı düzenle") },
+                title = { Text(title) },
                 actions = {
                     TextButton(
-                        enabled = name.isNotBlank() && !nameTaken && chosen.isNotEmpty(),
-                        onClick = { onSave(name.trim(), chosen - before, before - chosen) },
+                        enabled = name.isNotBlank() && problem == null && chosen.isNotEmpty(),
+                        onClick = { onSave(name.trim(), chosen) },
                     ) { Text("Kaydet") }
                 },
             )
@@ -94,10 +156,10 @@ fun ShelfEditor(
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             OutlinedTextField(
                 name, { name = it },
-                label = { Text("Raf adı") },
+                label = { Text(nameLabel) },
                 singleLine = true,
-                isError = nameTaken,
-                supportingText = { Text(if (nameTaken) "Bu adda bir raf var." else "${chosen.size} kitap seçildi") },
+                isError = problem != null,
+                supportingText = { Text(problem ?: "${chosen.size} kitap seçildi") },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
             OutlinedTextField(
@@ -112,8 +174,10 @@ fun ShelfEditor(
                 contentPadding = PaddingValues(bottom = 16.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                items(sorted.filter { it.matches(query) }, key = { it.id }) { item ->
-                    BookChoice(item, item.id in chosen) { on -> chosen = if (on) chosen + item.id else chosen - item.id }
+                val shown = sorted.filter { entry -> entry.books.any { it.matches(query) } }
+                items(shown, key = { it.books.first().id }) { entry ->
+                    val ids = entry.books.map { it.id }.toSet()
+                    BookChoice(entry, chosen.has(entry)) { on -> chosen = if (on) chosen + ids else chosen - ids }
                 }
             }
         }
@@ -121,7 +185,7 @@ fun ShelfEditor(
 }
 
 @Composable
-private fun BookChoice(item: LibraryBook, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun BookChoice(entry: LibraryEntry.Readable, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -130,10 +194,14 @@ private fun BookChoice(item: LibraryBook, checked: Boolean, onChange: (Boolean) 
         Checkbox(checked = checked, onCheckedChange = null)
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(item.book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            item.book.author?.let {
+            Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val detail = when (entry) {
+                is LibraryEntry.Book -> listOfNotNull(entry.item.book.author, entry.item.series?.let { "$it serisinde" }).joinToString(", ")
+                is LibraryEntry.Series -> "Seri, ${entry.books.size} kitap"
+            }
+            if (detail.isNotEmpty()) {
                 Text(
-                    it,
+                    detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

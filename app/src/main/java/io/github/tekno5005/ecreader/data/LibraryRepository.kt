@@ -49,12 +49,16 @@ class LibraryRepository(
     private val openedDir = openedFilesDir(context)
     private val dao = db.libraryDao()
     private val marksDao = db.bookMarksDao()
+    private val seriesDao = db.seriesDao()
     private val scanMutex = Mutex()
     private val enrichMutex = Mutex()
 
     val books: Flow<List<LibraryBook>> =
-        combine(dao.observeBooks(), marksDao.observeMarks(), marksDao.observeShelfBooks()) { books, marks, shelfBooks ->
+        combine(
+            dao.observeBooks(), marksDao.observeMarks(), marksDao.observeShelfBooks(), seriesDao.observe(),
+        ) { books, marks, shelfBooks, seriesBooks ->
             val marksByKey = marks.associateBy { it.bookKey }
+            val seriesByKey = seriesBooks.associate { it.bookKey to it.series }
             val shelvesByKey = shelfBooks.groupBy({ it.bookKey }, { it.shelfId })
             books.map { book ->
                 val key = book.knownKey()
@@ -70,6 +74,7 @@ class LibraryRepository(
                     finished = m?.finished == true,
                     hidden = m?.hidden == true,
                     shelfIds = shelvesByKey[key]?.toSet().orEmpty(),
+                    series = seriesByKey[key],
                 )
             }
         }
@@ -95,7 +100,7 @@ class LibraryRepository(
         coverPath = if (m.coverHidden) null else coverPath,
     )
 
-    // --- İşaretler ve raflar ---
+    // --- İşaretler, raflar ve seriler ---
 
     /** Kitabın işaretlerini değiştirir (favori, okunacak, okundu, gizli, kitap bilgisi). */
     suspend fun updateMarks(bookId: Long, change: (BookMarksEntity) -> BookMarksEntity) = withContext(Dispatchers.IO) {
@@ -107,17 +112,54 @@ class LibraryRepository(
         }
     }
 
+    /** Kitap bilgisini değiştirir; sıra serinin diğer cihazdaki kaydına da geçer. */
+    suspend fun updateInfo(bookId: Long, change: (BookMarksEntity) -> BookMarksEntity) = withContext(Dispatchers.IO) {
+        val key = computeKey(dao.book(bookId) ?: return@withContext)
+        db.withTransaction {
+            val index = marksDao.marks(key)?.customSeriesIndex
+            updateMarks(bookId, change)
+            if (marksDao.marks(key)?.customSeriesIndex != index) seriesDao.touch(key, System.currentTimeMillis())
+        }
+    }
+
+    /**
+     * Serinin adını ve kitaplarını birlikte kaydeder.
+     *
+     * @param series null = yeni seri
+     * @return yerini seriye bırakıp silinen rafların adları
+     */
+    suspend fun saveSeries(series: String?, name: String, add: Set<Long>, remove: Set<Long>): List<String> =
+        withContext(Dispatchers.IO) {
+            db.withTransaction {
+                val now = System.currentTimeMillis()
+                if (series != null && series != name) seriesDao.rename(series, name, now)
+                remove.mapNotNull { dao.book(it) }.forEach { seriesDao.upsert(SeriesBookEntity(computeKey(it), null, now)) }
+                val books = add.mapNotNull { dao.book(it) }.map { SeriesBookEntity(computeKey(it), name, now) }
+                if (books.isEmpty()) emptyList() else db.putInSeries(books)
+            }
+        }
+
+    /** Kitaplar kütüphanede tek tek görünür; dosyalara dokunulmaz. */
+    suspend fun dissolveSeries(series: String) = seriesDao.rename(series, null, System.currentTimeMillis())
+
+    /** Serideki kitapla birlikte rafa giren ve çıkanlar: serinin bütün kitapları. */
+    private suspend fun packedWith(key: String): List<String> =
+        seriesDao.find(key)?.series?.let { seriesDao.keysOf(it) } ?: listOf(key)
+
     suspend fun setOnShelf(bookId: Long, shelfId: Long, on: Boolean) = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext
         val key = computeKey(book)
-        db.withTransaction { place(key, shelfId, on) }
+        db.withTransaction { packedWith(key).forEach { place(it, shelfId, on) } }
     }
 
     /** Rafı oluşturur (aynı ad varsa onu kullanır) ve kitabı ekler. */
     suspend fun addToNewShelf(bookId: Long, name: String) = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext
         val key = computeKey(book)
-        db.withTransaction { place(key, shelfNamed(name), on = true) }
+        db.withTransaction {
+            val shelfId = shelfNamed(name)
+            packedWith(key).forEach { place(it, shelfId, on = true) }
+        }
     }
 
     /**
@@ -129,8 +171,9 @@ class LibraryRepository(
         db.withTransaction {
             if (shelfId != null) marksDao.renameShelf(shelfId, name)
             val id = shelfId ?: shelfNamed(name)
-            add.mapNotNull { dao.book(it) }.forEach { place(computeKey(it), id, on = true) }
-            remove.mapNotNull { dao.book(it) }.forEach { place(computeKey(it), id, on = false) }
+            suspend fun keysOf(ids: Set<Long>) = ids.mapNotNull { dao.book(it) }.flatMap { packedWith(computeKey(it)) }.distinct()
+            keysOf(add).forEach { place(it, id, on = true) }
+            keysOf(remove).forEach { place(it, id, on = false) }
         }
     }
 
@@ -147,10 +190,14 @@ class LibraryRepository(
         marksDao.upsertMarks(marks.copy(shelfDecided = true))
     }
 
-    /** Aynı serinin en az iki kitabını seri adındaki rafa toplar; o adda raf varsa tek kitap da ona girer. */
+    /**
+     * Aynı serinin en az iki kitabını seri adındaki rafa toplar; o adda raf varsa tek kitap da ona girer. Kullanıcı o adda
+     * bir seri paketlediyse yanına raf açılmaz.
+     */
     private suspend fun groupSeries() = db.withTransaction {
         dao.booksAwaitingShelf().groupBy { it.series.orEmpty().lowercase(Locale.ROOT) }.values.forEach { books ->
             val name = books.first().series.orEmpty()
+            if (seriesDao.exists(name)) return@forEach
             val keys = books.map { it.knownKey() }.distinct()
             if (keys.size > 1 || marksDao.shelfByName(name) != null) {
                 val shelfId = shelfNamed(name)
@@ -216,7 +263,7 @@ class LibraryRepository(
 
     /**
      * [write] ile dosyanın içeriğini değiştirir. İçerik değişince parmak izi de değiştiğinden konum, notlar,
-     * işaretler ve raflar yeni anahtara taşınır.
+     * işaretler, raflar ve seri yeni anahtara taşınır.
      *
      * @param knownKey dosyanın son yazılıştaki parmak izi; kitap kütüphanede olmasa da eşitlemeden konumu olabilir
      * @return yeni parmak izi (hesaplanamadıysa ""); kitap okuyucuda açıksa null, dosyaya dokunulmaz
@@ -237,7 +284,7 @@ class LibraryRepository(
     }
 
     /**
-     * Konumu, notları, işaretleri ve rafları yeni anahtara taşır.
+     * Konumu, notları, işaretleri, rafları ve seriyi yeni anahtara taşır.
      *
      * @param notesChangedAt notların yeni değişiklik zamanı. Verilmezse notlar diğer cihazlarda taşınmaz; orada
      * dosyanın eski kopyası duruyor olabilir.
@@ -256,6 +303,11 @@ class LibraryRepository(
         }
         marksDao.moveShelves(from, to)
         marksDao.deleteShelves(from)
+        seriesDao.find(from)?.let { old ->
+            val current = seriesDao.find(to)
+            if (current == null || current.updatedAt < old.updatedAt) seriesDao.upsert(old.copy(bookKey = to))
+            seriesDao.delete(from)
+        }
     }
 
     // --- Başka uygulamadan açılan dosya ---

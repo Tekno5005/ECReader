@@ -104,11 +104,11 @@ interface LibraryDao {
     )
     suspend fun setMetadata(id: Long, title: String?, author: String?, series: String?, seriesIndex: Double?)
 
-    /** Serisi bilinen, kütüphaneden kaldırılmamış ve rafı henüz belli olmayan kitaplar. */
+    /** Dosyasında serisi yazan, kütüphaneden kaldırılmamış, rafı henüz belli olmayan ve seri olarak paketlenmemiş kitaplar. */
     @Query(
         "SELECT * FROM books WHERE series IS NOT NULL AND " +
             "COALESCE(NULLIF(fingerprint, ''), 'uri:' || documentUri) NOT IN " +
-            "(SELECT bookKey FROM book_marks WHERE shelfDecided = 1 OR hidden = 1) ORDER BY id",
+            "(SELECT bookKey FROM book_marks WHERE shelfDecided = 1 OR hidden = 1 UNION SELECT bookKey FROM series_books) ORDER BY id",
     )
     suspend fun booksAwaitingShelf(): List<BookEntity>
 

@@ -18,9 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class,
         AnnotationEntity::class, BookMarksEntity::class, ShelfEntity::class, ShelfBookEntity::class,
-        ReadingDayEntity::class,
+        ReadingDayEntity::class, SeriesBookEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
@@ -35,6 +35,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 6, to = 7, spec = AppDatabase.SeriesMigration::class),
         // v8: reading_days (günlük okuma süresi) tablosu eklendi.
         AutoMigration(from = 7, to = 8),
+        // v9: series_books (seri olarak paketlenen kitaplar) tablosu eklendi.
+        AutoMigration(from = 8, to = 9),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun annotationDao(): AnnotationDao
     abstract fun bookMarksDao(): BookMarksDao
     abstract fun readingDaysDao(): ReadingDaysDao
+    abstract fun seriesDao(): SeriesDao
 
     /** Elle rafa konmuş kitaplar yerinde kalır; serileri bulunsun diye EPUB'lar bir kez yeniden okunur. */
     class SeriesMigration : AutoMigrationSpec {
