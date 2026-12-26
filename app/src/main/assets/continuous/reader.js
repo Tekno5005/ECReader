@@ -12,7 +12,7 @@ var ECR = (function () {
   var AHEAD = 3, BEHIND = 2, KEEP = 4; // ekran yüksekliği cinsinden
   var XHTML = 'http://www.w3.org/1999/xhtml';
   var BOOK = location.origin + '/book/';
-  var order = [], css = null, look = null, notes = [];
+  var order = [], css = null, look = null, marks = [];
   var speech = null;       // sesli okunan cümle
   var items = [];          // yüklü, art arda gelen bölümler
   var pending = {};        // 'up' / 'down' yönünde süren yükleme
@@ -34,7 +34,7 @@ var ECR = (function () {
     frame.setAttribute('sandbox', 'allow-same-origin');
     frame.style.height = vh() + 'px';
     wrap.appendChild(frame);
-    var item = { i: i, wrap: wrap, frame: frame, doc: null, height: 0, observer: null };
+    var item = { i: i, wrap: wrap, frame: frame, doc: null, height: 0, observer: null, tappable: [] };
     frame.addEventListener('load', function () {
       if (gen !== generation || item.doc) return;
       item.doc = frame.contentDocument;
@@ -63,7 +63,9 @@ var ECR = (function () {
     head.appendChild(style(doc,
       'html,body{height:auto!important;min-height:0!important;max-height:none!important}' +
       'html{overflow-x:auto;overflow-y:hidden}' +
-      '::highlight(ecr-note){background-color:' + css.noteColor + '}' +
+      Object.keys(css.markColors).map(function (kind) {
+        return '::highlight(ecr-mark-' + kind + '){background-color:' + css.markColors[kind] + '}';
+      }).join('') +
       '::highlight(ecr-speech){background-color:' + css.speechColor + '}'));
     if (css.rtl && !root.hasAttribute('dir')) root.setAttribute('dir', 'rtl');
     applyLook(item);
@@ -254,12 +256,11 @@ var ECR = (function () {
     ensure();
   }
 
-  // ---------------------------------------------------------------- metin arama, notlar, seçim
+  // ---------------------------------------------------------------- metin arama, notlar, vurgular, seçim
 
-  /** Alıntıyı boşluklara bakmadan arar; birden çoksa öncesi en çok uyanı, sonra en yakını seçer. */
-  function findText(item, text, progression) {
-    var needle = text.highlight.replace(/\s+/g, '');
-    if (!needle || !item.doc.body) return null;
+  /** Bölümün boşluksuz metni ve parçaları; [findText] bunda arar. */
+  function bareText(item) {
+    if (!item.doc.body) return null;
     var walker = item.doc.createTreeWalker(item.doc.body, NodeFilter.SHOW_TEXT);
     var parts = [], starts = [], nodes = [], length = 0, node;
     while ((node = walker.nextNode())) {
@@ -268,12 +269,20 @@ var ECR = (function () {
       nodes.push(node); starts.push(length); parts.push(bare);
       length += bare.length;
     }
-    var all = parts.join(''), before = (text.before || '').replace(/\s+/g, '').slice(-60);
+    return { all: parts.join(''), starts: starts, nodes: nodes };
+  }
+
+  /** Alıntıyı boşluklara bakmadan arar; birden çoksa öncesi en çok uyanı, sonra en yakını seçer. */
+  function findText(item, text, progression, bare) {
+    var needle = text.highlight.replace(/\s+/g, '');
+    bare = bare || bareText(item);
+    if (!needle || !bare) return null;
+    var all = bare.all, starts = bare.starts, nodes = bare.nodes, before = (text.before || '').replace(/\s+/g, '').slice(-60);
     var best = -1, bestScore = -1;
     for (var at = all.indexOf(needle); at >= 0; at = all.indexOf(needle, at + 1)) {
       var same = 0;
       while (same < before.length && at - same > 0 && all[at - same - 1] === before[before.length - same - 1]) same++;
-      var score = same + 1 - Math.abs(at / length - (progression || 0));
+      var score = same + 1 - Math.abs(at / all.length - (progression || 0));
       if (score > bestScore) { bestScore = score; best = at; }
     }
     if (best < 0) return null;
@@ -290,16 +299,37 @@ var ECR = (function () {
     return range;
   }
 
-  /** Notları metni değiştirmeden vurgular (CSS Custom Highlight, WebView 105+). */
+  /** Notları ve vurguları metni değiştirmeden renklendirir (CSS Custom Highlight, WebView 105+). */
   function highlight(item) {
     var win = item.frame.contentWindow;
     if (!win || !win.CSS || !win.CSS.highlights || !win.Highlight) return;
-    var marks = new win.Highlight();
-    notes.forEach(function (n) {
-      var range = n.i === item.i ? findText(item, n.text, n.progression) : null;
-      if (range) marks.add(range);
+    var found = {}, bare = null;
+    Object.keys(css.markColors).forEach(function (kind) { found[kind] = new win.Highlight(); });
+    item.tappable = [];
+    marks.forEach(function (m) {
+      if (m.i !== item.i) return;
+      // Metin bir kez toplanır; çok vurgulu uzun bölümde her biri için yeniden okumak yavaş olurdu.
+      bare = bare || bareText(item);
+      var range = findText(item, m.text, m.progression, bare);
+      if (!range) return;
+      found[m.kind].add(range);
+      if (m.tappable) item.tappable.push({ uid: m.uid, range: range });
     });
-    win.CSS.highlights.set('ecr-note', marks);
+    Object.keys(found).forEach(function (kind) { win.CSS.highlights.set('ecr-mark-' + kind, found[kind]); });
+  }
+
+  /** Dokunulan yerdeki vurgunun kimliği; üst üste binenlerde bölümde sonra başlayan. */
+  function highlightAt(event) {
+    var uid = null;
+    items.forEach(function (item) {
+      if (item.doc !== event.target.ownerDocument) return;
+      item.tappable.forEach(function (t) {
+        Array.prototype.forEach.call(t.range.getClientRects(), function (r) {
+          if (event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) uid = t.uid;
+        });
+      });
+    });
+    return uid;
   }
 
   /** Sözlükteki kelimelerin altını çizer (bkz. words.js). */
@@ -407,7 +437,8 @@ var ECR = (function () {
       event.preventDefault();
       follow(raw, event.target.ownerDocument.baseURI);
     } else if (!hadSelection && !selection()) {
-      EcrNative.onTap();
+      var uid = highlightAt(event);
+      if (uid) EcrNative.onHighlight(uid); else EcrNative.onTap();
     }
   }
 
@@ -429,7 +460,7 @@ var ECR = (function () {
     init: function (config) {
       order = config.order;
       css = config.css;
-      notes = config.notes;
+      marks = config.marks;
       look = config.look;
       document.documentElement.style.background = look.background;
       go(config.target);
@@ -444,8 +475,8 @@ var ECR = (function () {
       restore();
       ensure();
     },
-    setNotes: function (next) {
-      notes = next;
+    setMarks: function (next) {
+      marks = next;
       items.forEach(highlight);
     },
     savedWordsChanged: function () {

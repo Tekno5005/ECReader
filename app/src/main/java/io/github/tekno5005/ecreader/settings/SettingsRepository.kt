@@ -18,6 +18,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
+import io.github.tekno5005.ecreader.data.HighlightColor
 import io.github.tekno5005.ecreader.themes.InstalledTheme
 import io.github.tekno5005.ecreader.themes.ThemeStore
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,13 @@ class SettingsRepository(private val context: Context) {
             footer = it[KEY_FOOTER] ?: false,
         )
     }
+    val textMenu: Flow<TextMenu> = read { TextMenu.parse(it[KEY_TEXT_MENU]) }
+
+    /** Metin seçilir seçilmez yapılacak iş; null = menü açılır. */
+    val textAction: Flow<TextAction?> = read { prefs -> TextAction.entries.firstOrNull { it.name == prefs[KEY_TEXT_ACTION] } }
+
+    /** [textAction] vurgulamaksa rengi. */
+    val quickHighlight: Flow<HighlightColor> = enumPref(KEY_QUICK_HIGHLIGHT, HighlightColor.YELLOW)
     val speechSpeed: Flow<Double> = pref(KEY_SPEECH_SPEED, 1.0)
 
     /** Kitap indirme ve otomatik yeni bölüm denetimi mobil ağda çalışmaz. */
@@ -133,6 +141,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setHeader(on: Boolean) = put(KEY_HEADER, on)
     suspend fun setFooter(on: Boolean) = put(KEY_FOOTER, on)
     suspend fun setTapZones(zones: TapZones) = put(KEY_TAP_ZONES, zones.toString())
+    suspend fun setTextMenu(menu: TextMenu) = put(KEY_TEXT_MENU, menu.toString())
+    suspend fun setTextAction(action: TextAction?) {
+        if (action == null) context.dataStore.edit { it.remove(KEY_TEXT_ACTION) } else put(KEY_TEXT_ACTION, action.name)
+    }
+
+    suspend fun setQuickHighlight(color: HighlightColor) = put(KEY_QUICK_HIGHLIGHT, color.name)
     suspend fun setExternalPdf(external: ExternalPdf) = put(KEY_EXTERNAL_PDF, external.name)
     suspend fun setExternalPdfLimit(megabytes: Double) = put(KEY_EXTERNAL_PDF_LIMIT, megabytes)
     suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
@@ -218,6 +232,9 @@ class SettingsRepository(private val context: Context) {
         private val KEY_HEADER = booleanPreferencesKey("reading_header")
         private val KEY_FOOTER = booleanPreferencesKey("reading_footer")
         private val KEY_TAP_ZONES = stringPreferencesKey("tap_zones")
+        private val KEY_TEXT_MENU = stringPreferencesKey("text_menu")
+        private val KEY_TEXT_ACTION = stringPreferencesKey("text_action")
+        private val KEY_QUICK_HIGHLIGHT = stringPreferencesKey("quick_highlight")
         private val KEY_EXTERNAL_PDF = stringPreferencesKey("external_pdf")
         private val KEY_EXTERNAL_PDF_LIMIT = doublePreferencesKey("external_pdf_limit")
     }

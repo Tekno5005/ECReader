@@ -7,47 +7,66 @@ package io.github.tekno5005.ecreader.reader
 
 import android.app.Activity
 import android.graphics.Rect
-import android.os.SystemClock
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuInflater
-import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.webkit.WebView
 import android.widget.PopupMenu
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.core.view.descendants
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.data.HighlightColor
+import io.github.tekno5005.ecreader.settings.SettingsRepository
+import io.github.tekno5005.ecreader.settings.TextAction
 import io.github.tekno5005.ecreader.ui.components.menuBorder
+import kotlinx.coroutines.flow.combine
 
 /**
  * Metin seçilince Android'in kayan menüsü yerine uygulamanın kendi çubuğu çıkar.
@@ -59,6 +78,22 @@ object SelectionMenu {
 
     var current by mutableStateOf<SelectionMode?>(null)
         private set
+
+    /** Ekranda parmak var mı; seçim bitmeden iş yapılmasın diye. */
+    var touching by mutableStateOf(false)
+        private set
+
+    /** Son dokunulan nokta, pencerede; dokunulan vurgunun çubuğu bunun yanında açılır. */
+    var touched = Rect()
+        private set
+
+    fun touch(event: MotionEvent) {
+        touching = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
+        val x = event.x.toInt()
+        val y = event.y.toInt()
+        touched = Rect(x, y, x + 1, y + 1)
+        if (!touching) current?.released()
+    }
 
     /** @return çubuk gösterilecekse mod; okuyucuda kitap metni seçilmediyse null (Android'in menüsü çıkar). */
     fun start(activity: Activity, callback: ActionMode.Callback, type: Int): ActionMode? {
@@ -96,9 +131,6 @@ class SelectionMode(
     private val menu: Menu = PopupMenu(activity, page).menu
     private var finished = false
 
-    var items by mutableStateOf<List<MenuItem>>(emptyList())
-        private set
-
     /** Seçilen metnin penceredeki yeri; altındaki tutamaçlar içinde değildir. */
     var selection by mutableStateOf(Rect())
         private set
@@ -108,7 +140,9 @@ class SelectionMode(
         private set
 
     private val show = Runnable { shown = true }
-    private var showAt = 0L
+
+    /** Parmak sayfayı kaydırıyor ya da seçimi büyütüyor. */
+    private var moving = false
 
     /** WebView seçimin yerini ilk anda eksik verir, düzeltince haber vermez; her çizimde yeniden sorulur. */
     private val follow = ViewTreeObserver.OnPreDrawListener {
@@ -124,13 +158,8 @@ class SelectionMode(
         return true
     }
 
-    fun click(item: MenuItem) {
-        if (!finished) callback.onActionItemClicked(this, item)
-    }
-
     override fun invalidate() {
         callback.onPrepareActionMode(this, menu)
-        items = (0 until menu.size()).map(menu::getItem).filter { it.isVisible && it.isEnabled }
     }
 
     override fun invalidateContentRect() {
@@ -140,18 +169,29 @@ class SelectionMode(
         rect.offset(origin[0], origin[1])
         if (rect == selection) return
         selection = rect
-        showAfter(maxOf(SETTLE_MS, showAt - SystemClock.uptimeMillis()))
+        settle()
     }
 
-    /** WebView, hareket sürdükçe süreyi yeniler; bitince kısa bir süre verir. */
-    override fun hide(duration: Long) =
-        showAfter(if (duration == DEFAULT_HIDE_DURATION.toLong()) ViewConfiguration.getDefaultActionModeHideDuration() else duration)
+    /**
+     * WebView hareket sürdükçe çağırır. Süreye bakılmaz: sayfalı kitapta, bölümün ilk sayfasından sonra,
+     * WebView hareket bitince de çağırmayı bırakmaz. Hareketin bittiğini parmağın kalkması ([released]) gösterir.
+     */
+    override fun hide(duration: Long) {
+        if (!SelectionMenu.touching) return
+        moving = true
+        settle()
+    }
 
-    private fun showAfter(ms: Long) {
+    fun released() {
+        if (!moving) return
+        moving = false
+        settle()
+    }
+
+    private fun settle() {
         shown = false
-        showAt = SystemClock.uptimeMillis() + ms
         page.removeCallbacks(show)
-        page.postDelayed(show, ms)
+        if (!moving) page.postDelayed(show, SETTLE_MS)
     }
 
     override fun finish() {
@@ -176,13 +216,17 @@ class SelectionMode(
 
     private companion object {
         /** Seçimin yeri bu kadar süre aynı kalınca çubuk görünür. */
-        const val SETTLE_MS = 50L
+        const val SETTLE_MS = 200L
     }
 }
 
-/** Seçim çubuğu; seçilen metnin yanında, okuyucunun üstüne çizilir. */
+/**
+ * WebView'da metin seçilince çalışır: ayara göre menüyü seçilen metnin yanında açar ya da [onAction]'ı hemen çağırır.
+ *
+ * @param onAction seçimi okuyup [SelectionMode.finish] ile kapatır; renk yalnızca vurgulamada kullanılır
+ */
 @Composable
-fun SelectionBar(onBack: () -> Unit) {
+fun SelectionBar(settings: SettingsRepository, onBack: () -> Unit, onAction: (TextAction, HighlightColor, SelectionMode) -> Unit) {
     DisposableEffect(Unit) {
         SelectionMenu.attach()
         onDispose { SelectionMenu.detach() }
@@ -192,32 +236,106 @@ fun SelectionBar(onBack: () -> Unit) {
         mode.finish()
         onBack()
     }
-    if (!mode.shown) return
-    BesideSelection(mode.selection) {
-        Surface(
-            shape = MaterialTheme.shapes.extraSmall,
-            color = MaterialTheme.colorScheme.surface,
-            border = menuBorder(),
-        ) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                mode.items.forEachIndexed { index, item ->
-                    if (index > 0) VerticalDivider(Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.outline)
-                    Box(
-                        Modifier.height(48.dp).clickable(role = Role.Button) { mode.click(item) }.padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            item.title.toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                    }
-                }
+    SelectedText(settings, mode, mode.selection, ready = mode.shown && !SelectionMenu.touching, visible = mode.shown) { action, color ->
+        onAction(action, color, mode)
+    }
+}
+
+/**
+ * Seçilmiş metnin menüsü ya da ayardaki doğrudan işi.
+ *
+ * @param key seçim; değişince menü baştan başlar
+ * @param ready seçim bitti, doğrudan iş yapılabilir
+ */
+@Composable
+internal fun SelectedText(
+    settings: SettingsRepository,
+    key: Any,
+    at: Rect,
+    ready: Boolean,
+    visible: Boolean = ready,
+    onAction: (TextAction, HighlightColor) -> Unit,
+) {
+    val setup = remember(settings) { combine(settings.textAction, settings.quickHighlight, settings.textMenu, ::Triple) }
+    val (direct, quick, menu) = setup.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    if (direct != null) {
+        LaunchedEffect(key, ready) { if (ready) onAction(direct, quick) }
+        return
+    }
+    if (!visible) return
+    var coloring by remember(key) { mutableStateOf(false) }
+    FloatingBar(at) {
+        if (coloring) {
+            HighlightColor.entries.forEach { color -> Swatch(color, selected = false) { onAction(TextAction.HIGHLIGHT, color) } }
+        } else {
+            menu.visible.forEachIndexed { index, action ->
+                if (index > 0) BarDivider()
+                BarButton(action.label) { if (action == TextAction.HIGHLIGHT) coloring = true else onAction(action, quick) }
             }
+        }
+    }
+}
+
+/** Kitaptaki vurguya dokununca açılan çubuk: rengini değiştirme ve silme. Başka yere dokununca kapanır. */
+@Composable
+fun HighlightBar(color: HighlightColor, onRecolor: (HighlightColor) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    // Parmağın değdiği satır çubuğun altında kalmasın.
+    val line = with(LocalDensity.current) { 12.dp.roundToPx() }
+    val at = remember { Rect(SelectionMenu.touched).apply { inset(0, -line) } }
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } })
+    FloatingBar(at) {
+        HighlightColor.entries.forEach { Swatch(it, selected = it == color) { onRecolor(it) } }
+        BarDivider()
+        BarButton("Sil", onDelete)
+    }
+}
+
+@Composable
+private fun FloatingBar(at: Rect, content: @Composable RowScope.() -> Unit) = BesideSelection(at) {
+    Surface(
+        shape = MaterialTheme.shapes.extraSmall,
+        color = MaterialTheme.colorScheme.surface,
+        border = menuBorder(),
+    ) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun BarDivider() = VerticalDivider(Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.outline)
+
+@Composable
+private fun BarButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.height(48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Vurgu rengi düğmesi. */
+@Composable
+internal fun Swatch(color: HighlightColor, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = color.label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(26.dp).background(Color(color.argb), MaterialTheme.shapes.extraSmall).border(menuBorder(), MaterialTheme.shapes.extraSmall),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
         }
     }
 }

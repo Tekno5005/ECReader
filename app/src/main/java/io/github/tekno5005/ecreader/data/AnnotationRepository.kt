@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import java.util.UUID
 
-/** Yer imi ya da not konan yer. [locator] okuyucunun kendi konum biçimindedir, [quote] seçilen metindir. */
+/** Yer imi, not ya da vurgu konan yer. [locator] okuyucunun kendi konum biçimindedir, [quote] seçilen metindir. */
 class MarkPlace(val locator: String, val progress: Float, val label: String?, val quote: String? = null)
 
-/** Yer imleri ve notlar; kitap kimliğinden cihazlar arası anahtara çevirir. */
+/** Yer imleri, notlar ve vurgular; kitap kimliğinden cihazlar arası anahtara çevirir. */
 class AnnotationRepository(private val library: LibraryRepository, private val dao: AnnotationDao) {
 
     private suspend fun keyOf(bookId: Long): String? = library.book(bookId)?.let { library.positionKey(it) }
@@ -49,6 +49,12 @@ class AnnotationRepository(private val library: LibraryRepository, private val d
     }
 
     suspend fun delete(item: AnnotationEntity) = dao.setDeleted(item.id, true, System.currentTimeMillis())
+
+    /** @param same aynı metnin var olan vurgusu; varsa yalnızca rengi değişir */
+    suspend fun highlight(bookId: Long, color: HighlightColor, place: MarkPlace, same: AnnotationEntity?) =
+        if (same == null) add(bookId, color.kind, place) else recolor(same, color)
+
+    suspend fun recolor(item: AnnotationEntity, color: HighlightColor) = dao.setKind(item.id, color.kind, System.currentTimeMillis())
 
     suspend fun editNote(item: AnnotationEntity, note: String) = dao.setNote(item.id, note, System.currentTimeMillis())
 }

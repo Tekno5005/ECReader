@@ -24,7 +24,7 @@ import org.json.JSONObject
  * biçimi kullanır. Birleştirmede kayıt başına en son değişiklik kazanır.
  *
  * Eşitlenen: okuma konumları ve ilerleme (parmak izine göre), kelime defteri, yer imleri ve
- * notlar (silmeler dahil), kitapların son açılma zamanı, seriler. Kitap dosyalarının kendisi eşitlenmez.
+ * notlar ve vurgular (silmeler dahil), kitapların son açılma zamanı, seriler. Kitap dosyalarının kendisi eşitlenmez.
  */
 class SyncData(private val db: AppDatabase) {
     // --- Dışa aktarma ---

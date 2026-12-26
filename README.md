@@ -40,6 +40,10 @@ isteğe bağlı ayrı APK'lardır.
 - **Sözlük ve çeviri:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
+- **Renkli vurgu:** seçilen metin sarı, yeşil, pembe ya da mor vurgulanır; vurguya dokununca rengi değişir ya da silinir.
+  Hepsi yer imleri ve notların yanındaki listede durur, eşitlenir. PDF'te Android 15+ gerekir; uzun basıp sürükleyerek seçilir.
+- **Metin seçme ayarları:** menünün düğmeleri gizlenir ve sıralanır; istenirse menü yerine seçilen iş (çeviri, sözlüğe ekleme,
+  not, dinleme ya da hızlı vurgu) hemen yapılır.
 - **Sayfa çevirme:** yatay, dikey ve EPUB'da bölümleri arka arkaya akıtan dikey (devamlı).
 - **Okuma ayarları:** 12 yazı tipi ve telefondan eklenen TTF/OTF dosyaları, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
   hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
@@ -76,7 +80,7 @@ isteğe bağlı ayrı APK'lardır.
 - **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).
-- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar ve son açılanlar; sunucu veya hesap gerekmez.
+- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar, vurgular ve son açılanlar; sunucu veya hesap gerekmez.
   - *Aynı Wi-Fi'da, doğrudan:* cihazlar iki ekrandaki altı haneli kod karşılaştırılarak bir kez eşleştirilir. Sonra ECReader
     ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
@@ -84,7 +88,7 @@ isteğe bağlı ayrı APK'lardır.
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
-  Vurgu rengi varsayılan olarak gridir, kütüphane menüsünden veya okuma ayarlarından değiştirilir.
+  Arayüz rengi varsayılan olarak gridir, kütüphane menüsünden veya okuma ayarlarından değiştirilir.
 - **Tema kurma:** menülerin, kütüphanenin ve pencerelerin görünümü tek bir JSON dosyasıyla değişir: renkler, yazı tipi,
   köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **⋮ → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay
   zekânıza verip istediğiniz görünümü anlatın, hazırladığı dosyayı aynı ekrandan seçin. Tema kod içermez; hatalı ya da

@@ -119,11 +119,20 @@ abstract class PagedDocument(val pageCount: Int, defaultAspect: Float, private v
     /** Sayfada [fx], [fy] (0..1 oranları) noktasındaki kelime ve geçtiği cümle; yoksa null. */
     open suspend fun wordAt(index: Int, fx: Float, fy: Float): PdfWord? = null
 
+    /** Boşluktaki noktadan önceki kelimenin [pageText] içindeki yeri; yoksa null. */
+    open suspend fun wordBefore(index: Int, fx: Float, fy: Float): IntRange? = null
+
     /** Sayfanın düz metni; yoksa boş. */
     open suspend fun pageText(index: Int): String = ""
 
     /** [pageText] içindeki aralığın sayfadaki kutuları (0..1). */
     open suspend fun textBounds(index: Int, range: IntRange): List<RectF> = emptyList()
+
+    /** [pageText]'in [range] parçası; okunamazsa null. */
+    open suspend fun passage(index: Int, range: IntRange): PdfPassage? = null
+
+    /** Her alıntının (metin, sayfa metnindeki oranı) sayfadaki kutuları; bulunamayanın listesi boştur. */
+    open suspend fun quoteBounds(index: Int, quotes: List<Pair<String, Float>>): List<List<RectF>> = emptyList()
 
     /** [words]'ün sayfada geçtiği yerlerin kutuları (0..1). */
     open suspend fun savedWordBounds(index: Int, words: SavedWords): List<RectF> = emptyList()
