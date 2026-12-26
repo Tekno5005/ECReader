@@ -12,6 +12,6 @@ sub('        current = mode\n        return mode\n','''        current = mode
         for (ms in listOf(100L, 400L, 1000L)) page.postDelayed({ val r = Rect(); (callback as? ActionMode.Callback2)?.onGetContentRect(mode, page, r); android.util.Log.i("CUBUK", "$ms ms sonra ham=$r") }, ms)
         return mode
 ''')
-sub('        page.removeCallbacks(show)\n        shown = false\n','        android.util.Log.i("CUBUK", "hide $duration")\n        page.removeCallbacks(show)\n        shown = false\n')
+sub('        shown = false\n','        shown = false\n        android.util.Log.i("CUBUK", "$ms ms sonra gorunecek")\n')
 sub('            if (!Rect.intersects(area, target)) return@layout\n','            android.util.Log.i("CUBUK", "yer origin=$origin area=$area target=$target bar=${bar.width}x${bar.height}")\n            if (!Rect.intersects(area, target)) return@layout\n')
 open(f,'w').write(s)

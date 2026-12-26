@@ -31,7 +31,7 @@ if VAR:
     def note(c,key):
         c.execute("delete from annotations"); c.execute("insert into annotations(uid,bookKey,kind,locator,progress,quote,note,createdAt,updatedAt,deleted) values('n1',?,1,?,0.1,'q','not',1,1,0)",(key,json.dumps({**loc(A%1,0.05),'text':{'before':'suddenly a White ','highlight':'Rabbit with pink eyes ran close by her','after':'.'}})))
     for turn in ('HORIZONTAL','CONTINUOUS'):
-        open_book('alice.epub','LIGHT',turn,V,loc(A%1,0.12),note); shot('a-not-'+turn)
+        open_book('alice.epub','LIGHT',turn,V,loc(A%1),note); shot('a-not-'+turn)
         p=current(); x=next((x for x in visible(p,'Rabbit')),None)
         if x: press(x); shot('a-secim-'+turn)
     print('\n# Turkce ve bicim')
