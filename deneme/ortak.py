@@ -35,7 +35,11 @@ def tap(label,exact=False,last=False):
         print('   !! bulunamadi:',label,texts()); fails.append('dokunma: '+label); return False
     x1,y1,x2,y2=box(f[-1 if last else 0]); xy((x1+x2)//2,(y1+y2)//2); return True
 def img():
-    sh('screencap -p /sdcard/s.png'); adb('pull','/sdcard/s.png','/tmp/s.png'); return Image.open('/tmp/s.png').convert('RGB').copy()
+    for _ in range(3):
+        c=sh('screencap -p /sdcard/s.png'); d=adb('pull','/sdcard/s.png','/tmp/s.png')
+        if os.path.exists('/tmp/s.png'): break
+        print('   ekran alinamadi',c,d); time.sleep(5)
+    return Image.open('/tmp/s.png').convert('RGB').copy()
 def show(name,im=None,w=430):
     im=im or img(); im=im.resize((w,int(im.height*w/im.width))) if im.width<im.height else im.resize((int(im.width*w/im.height),w))
     im.save('/tmp/s.jpg',quality=62); print(f'RESIM {name} '+base64.b64encode(open('/tmp/s.jpg','rb').read()).decode(),flush=True)

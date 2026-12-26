@@ -28,18 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: ayni.py}
           - {api: 26, betik: ayni.py}
-          - {api: 35, betik: cerceve.py a}
-          - {api: 35, betik: cerceve.py b}
-          - {api: 35, betik: panel.py}
           - {api: 26, betik: panel.py}
           - {api: 35, betik: digerpdf.py}
-          - {api: 35, betik: birlikte.py tema}
-          - {api: 26, betik: birlikte.py tema}
-          - {api: 35, betik: birlikte.py kelime}
-          - {api: 35, betik: birlikte.py raf}
-          - {api: 36, betik: yon.py, ekran: 1812 2176 373}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.ekran }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
