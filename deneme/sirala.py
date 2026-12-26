@@ -32,6 +32,10 @@ if KISIM in 'ad':
     else: sh(f'input swipe {x} {y1} {x} {H*2} 9000'); time.sleep(2)
     v=vt('Hepsi'); print(v); ok('kenarda liste kaydi, ilk kitap sona gitti',v[-1]==i and len(v)==15 and no('Hepsi')==list(range(1,16)),v); ok('otekilerin sirasi bozulmadi',v[:len(g)-1]==g[1:],(g,v)); shot('86-sonda')
     x,y1=yer(i); sh(f'input swipe {x} {y1} {x} {-H} 9000'); time.sleep(3); v2=vt('Hepsi'); ok('yukari kenarda da kaydi, basa dondu',v2==[i]+v[:-1],v2); t=texts(); ok('pencere basta, ayni sira',sira(BAS,t)==v2[:len(sira(BAS,t))],t)
+    for ms in (7000,5000,8000,6000):
+        for son in (H*2,-H):
+            w=vt('Hepsi'); e=[z for z in sira(BAS) if z==i][0]; x,y1=yer(e); sh(f'input swipe {x} {y1} {x} {son} {ms}'); time.sleep(2); z=vt('Hepsi'); r=[k for k in w if k!=e]; ok(f'{ms} ms {"asagi" if son>0 else "yukari"}',z==(r+[e] if son>0 else [e]+r),z)
+    v2=vt('Hepsi')
     b=v2[1]; tap(b,long=True,exact=True); tap('Kitap bilgisini düzenle'); tap('Okunacak',last=True); tap('Kaydet'); ok('bilgi kaydedince karisik serinin sirasi durdu',vt('Hepsi')==v2 and no('Hepsi')==list(range(1,16)),(vt('Hepsi'),no('Hepsi'))); 
     if has('Kitap bilgisini düzenle') and not has('Kütüphane'): geri()
     stop(); start(5); acik('Hepsi'); t=texts(); ok('yeniden acinca karisik sira duruyor',sira(BAS,t)==v2[:len(sira(BAS,t))],(t,v2)); geri()

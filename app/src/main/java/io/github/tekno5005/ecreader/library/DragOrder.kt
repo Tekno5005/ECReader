@@ -35,7 +35,6 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
         before = ids
         offset = 0f
         dragged = id
-        android.util.Log.i("DENEME", "basla $id ${draggedRow()?.index}")
     }
 
     fun drag(distance: Float) {
@@ -44,13 +43,11 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
     }
 
     fun drop() {
-        android.util.Log.i("DENEME", "birak ${ids.indexOf(dragged)}")
         dragged = null
         if (ids != before) onChange(ids)
     }
 
     fun cancel() {
-        android.util.Log.i("DENEME", "iptal ${ids.indexOf(dragged)}")
         dragged = null
         ids = before
     }
@@ -87,13 +84,13 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
         }
     }
 
-    private fun draggedRow(): LazyListItemInfo? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == dragged }
+    /** null = sürüklenen satır yok ya da son yer değiştirme henüz yerleşmedi, ölçüler eski. */
+    private fun draggedRow(): LazyListItemInfo? =
+        list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == dragged && ids.getOrNull(it.index) == dragged }
 
     /** Sürüklenen satırı, üst kenarına en yakın yere geçirir. */
     private fun settle() {
-        val row = draggedRow() ?: return Unit.also { android.util.Log.i("DENEME", "satir yok ${list.layoutInfo.visibleItemsInfo.map { it.index }} hedef ${ids.indexOf(dragged)}") }
-        // Önceki yer değiştirme henüz yerleşmedi; ölçüler eskidir.
-        if (ids.getOrNull(row.index) != dragged) return
+        val row = draggedRow() ?: return
         val top = row.offset + offset
 
         /** Satır [other]'ın yerine geçerse üst kenarı nerede olur. */
@@ -106,7 +103,6 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
         if (list.firstVisibleItemIndex in listOf(row.index, target.index)) {
             list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         }
-        android.util.Log.i("DENEME", "tasi ${row.index} -> ${target.index} ilk ${list.firstVisibleItemIndex} ${list.firstVisibleItemScrollOffset}")
         ids = ids.toMutableList().apply { add(target.index, removeAt(row.index)) }
         offset = top - topAt(target)
     }
