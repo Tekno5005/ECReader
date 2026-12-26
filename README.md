@@ -25,9 +25,12 @@ isteğe bağlı ayrı APK'lardır.
 - **Raflar:** aynı serinin kitapları kütüphanede tek kart olur; ilk kitabın kapağı önde, diğerleri arkasında soluklaşarak
   durur. Dokununca raf açılır. EPUB dosyalarında yazan seri kendiliğinden rafa toplanır (en az iki kitapsa); **⋮ → Yeni raf** ile
   birçok kitap birden elle seçilir. Elle yapılan seçim geçerlidir: raftan çıkarılan kitap kendiliğinden geri dönmez.
+- **Seriler:** kitap kartındaki **Seri** düğmesiyle seçilen kitaplar (örneğin Dune'un ciltleri) tek kitap gibi paketlenir:
+  kütüphanede ilk kitabın kapağıyla tek kitap olarak durur, dokununca hangisinin okunacağı seçilir. Favori, okundu ve raf bütün
+  seriye birlikte uygulanır; seri dağıtılınca kitaplar kütüphanede kalır. Raftan farkı, serinin kendisinin de rafa girebilmesidir.
 - **Birlikte aç ve Paylaş:** WhatsApp gibi uygulamalardan gelen, desteklenen her biçimdeki dosyayı açar (TXT yalnızca
   "Birlikte aç" ile). Dosyanın kopyası uygulamanın kendi klasöründe, kütüphanede kalır; aynı kitap ikinci kez kopyalanmaz.
-- **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, okunacak, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, kapağı gizleme,
+- **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, seri, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, okunacak, kapağı gizleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
   Favoriler, Okunacaklar, Okundu ve Kaldırılanlar kütüphanede filtredir.
 - **PDF okuyucu:** dikey kaydırma veya yatay sayfa çevirme (yatay ekranda iki sayfa), iki parmakla ve çift dokunmayla yakınlaştırma,

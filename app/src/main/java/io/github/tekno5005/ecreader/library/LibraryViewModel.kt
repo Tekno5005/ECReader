@@ -59,13 +59,15 @@ data class WriteRequest(val bookId: Long, val folder: FolderEntity)
 
 data class LibraryUiState(
     val loaded: Boolean = false,
-    /** Listede görünen kitaplar ve raflar. */
+    /** Listede görünen kitaplar, seriler ve raflar. */
     val entries: List<LibraryEntry> = emptyList(),
-    /** Kütüphanedeki bütün kitaplar, raflardakiler dahil. */
+    /** Kütüphanedeki bütün kitaplar, raflardakiler ve serilerdekiler dahil. */
     val allBooks: List<LibraryBook> = emptyList(),
     val continueReading: List<LibraryBook> = emptyList(),
     val showContinueReading: Boolean = true,
     val shelves: List<ShelfEntity> = emptyList(),
+    /** Serilerin adları, alfabetik. */
+    val series: List<String> = emptyList(),
     val filter: LibraryFilter = LibraryFilter.All,
     val hiddenCount: Int = 0,
     val folders: List<FolderEntity> = emptyList(),
@@ -129,8 +131,9 @@ class LibraryViewModel(
             val home = q.isBlank() && active == LibraryFilter.All
             val entries = when {
                 home -> sorted(withShelves(visible, shelves), sort)
-                active is LibraryFilter.Shelf -> inFilter.filter { it.matches(q) }.inShelfOrder().map(LibraryEntry::Book)
-                else -> sorted(inFilter.filter { it.matches(q) }.map(LibraryEntry::Book), sort)
+                active is LibraryFilter.Shelf -> inFilter.filter { it.matches(q) }.withSeries(visible).inOrder()
+                active == LibraryFilter.Hidden -> sorted(inFilter.filter { it.matches(q) }.map(LibraryEntry::Book), sort)
+                else -> sorted(inFilter.filter { it.matches(q) }.withSeries(visible), sort)
             }
             val continueReading = if (home && showContinueReading) {
                 visible.filter { it.book.lastOpenedAt != null }.sortedByDescending { it.book.lastOpenedAt }.take(10)
@@ -144,6 +147,7 @@ class LibraryViewModel(
                 continueReading = continueReading,
                 showContinueReading = showContinueReading,
                 shelves = shelves,
+                series = visible.mapNotNull { it.series }.distinct().sortedWith(collator),
                 filter = active,
                 hiddenCount = hidden.size,
                 folders = folders,
@@ -156,10 +160,12 @@ class LibraryViewModel(
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
-    /** Rafta olmayan kitaplar ve boş olmayan raflar. */
+    /** Rafta olmayan kitaplar, seriler ve boş olmayan raflar. */
     private fun withShelves(books: List<LibraryBook>, shelves: List<ShelfEntity>): List<LibraryEntry> {
-        val rows = shelves.map { shelf -> LibraryEntry.Shelf(shelf, books.filter { shelf.id in it.shelfIds }.inShelfOrder()) }
-        return rows.filter { it.books.isNotEmpty() } + books.filter { it.shelfIds.isEmpty() }.map(LibraryEntry::Book)
+        val rows = shelves.map { shelf ->
+            LibraryEntry.Shelf(shelf, books.filter { shelf.id in it.shelfIds }.withSeries(books).inOrder())
+        }
+        return rows.filter { it.items.isNotEmpty() } + books.filter { it.shelfIds.isEmpty() }.withSeries(books)
     }
 
     private fun sorted(entries: List<LibraryEntry>, sort: LibrarySort): List<LibraryEntry> = when (sort) {
@@ -222,30 +228,31 @@ class LibraryViewModel(
     private suspend fun notify(text: String, undo: (() -> Unit)? = null) =
         messageChannel.send(LibraryMessage(text, undo))
 
-    fun toggleFavorite(item: LibraryBook) {
-        viewModelScope.launch { repo.updateMarks(item.id) { it.copy(favorite = !item.favorite) } }
-    }
-
-    fun toggleToRead(item: LibraryBook) {
-        viewModelScope.launch { repo.updateMarks(item.id) { it.copy(toRead = !item.toRead) } }
+    /** Seride bütün kitaplar birlikte işaretlenir. */
+    fun toggleFavorite(entry: LibraryEntry.Readable) {
+        val favorite = !entry.favorite
+        viewModelScope.launch { entry.books.forEach { book -> repo.updateMarks(book.id) { it.copy(favorite = favorite) } } }
     }
 
     /** Okundu işaretlenen kitap okunacaklar listesinden çıkar. */
-    fun toggleFinished(item: LibraryBook) {
-        val finished = !item.finished
+    fun toggleFinished(entry: LibraryEntry.Readable) {
+        val finished = !entry.finished
         viewModelScope.launch {
-            repo.updateMarks(item.id) { it.copy(finished = finished, toRead = it.toRead && !finished) }
+            entry.books.forEach { book ->
+                repo.updateMarks(book.id) { it.copy(finished = finished, toRead = it.toRead && !finished) }
+            }
         }
     }
 
     /** Dosyadaki bilgiyle aynı olan alan özel değer olarak saklanmaz. */
-    fun editInfo(item: LibraryBook, title: String, author: String, seriesIndex: Double?, coverHidden: Boolean) {
+    fun editInfo(item: LibraryBook, title: String, author: String, seriesIndex: Double?, toRead: Boolean, coverHidden: Boolean) {
         viewModelScope.launch {
-            repo.updateMarks(item.id) {
+            repo.updateInfo(item.id) {
                 it.copy(
                     customTitle = title.takeIf { t -> t.isNotEmpty() && t != item.originalTitle },
                     customAuthor = author.takeIf { a -> a != item.originalAuthor.orEmpty() },
                     customSeriesIndex = seriesIndex.takeIf { i -> i != item.originalSeriesIndex },
+                    toRead = toRead,
                     coverHidden = coverHidden,
                 )
             }
@@ -267,6 +274,23 @@ class LibraryViewModel(
 
     fun deleteShelf(shelf: ShelfEntity) {
         viewModelScope.launch { repo.deleteShelf(shelf.id) }
+    }
+
+    /** @param series null = yeni seri */
+    fun saveSeries(series: String?, name: String, add: Set<Long>, remove: Set<Long>) {
+        viewModelScope.launch {
+            val shelves = repo.saveSeries(series, name, add, remove)
+            if (shelves.isNotEmpty()) notify("Yerini seri aldığı için raf kaldırıldı: ${shelves.joinToString()}.")
+        }
+    }
+
+    fun addToSeries(item: LibraryBook, series: String) = saveSeries(series, series, add = setOf(item.id), remove = emptySet())
+
+    fun removeFromSeries(item: LibraryBook, series: String) =
+        saveSeries(series, series, add = emptySet(), remove = setOf(item.id))
+
+    fun dissolveSeries(series: String) {
+        viewModelScope.launch { repo.dissolveSeries(series) }
     }
 
     /** Dosyaya dokunmadan kütüphaneden kaldırır. */

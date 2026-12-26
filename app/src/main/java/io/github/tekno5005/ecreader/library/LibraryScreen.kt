@@ -174,6 +174,12 @@ fun LibraryScreen(
     // Diyaloglar kimlikle tutulur; içerik her zaman güncel durumdan okunur.
     var sheetFor by remember { mutableStateOf<Long?>(null) }
     var shelvesFor by remember { mutableStateOf<Long?>(null) }
+    var seriesFor by remember { mutableStateOf<Long?>(null) }
+    /** Kitapları gösterilen seri. */
+    var openSeries by remember { mutableStateOf<String?>(null) }
+    var seriesSheetFor by remember { mutableStateOf<String?>(null) }
+    var seriesEditor by remember { mutableStateOf<SeriesEditorTarget?>(null) }
+    var dissolveSeries by remember { mutableStateOf<LibraryEntry.Series?>(null) }
     var removeFor by remember { mutableStateOf<LibraryBook?>(null) }
     var editFor by remember { mutableStateOf<LibraryBook?>(null) }
     var shelfEditor by remember { mutableStateOf<ShelfEditorTarget?>(null) }
@@ -208,17 +214,31 @@ fun LibraryScreen(
         }
     }
 
+    fun editSeries(series: String?, first: LibraryBook?) {
+        sheetFor = null
+        seriesSheetFor = null
+        seriesFor = null
+        seriesEditor = SeriesEditorTarget(series, first)
+    }
+
     val actions = remember(vm, context) {
         BookActions(
             open = { item ->
                 sheetFor = null
+                openSeries = null
                 vm.markOpened(item.id)
                 onOpenBook(item.id)
             },
             toggleFavorite = vm::toggleFavorite,
-            toggleToRead = vm::toggleToRead,
             toggleFinished = vm::toggleFinished,
             shelves = { shelvesFor = it.id },
+            series = { if (vm.state.value.series.isEmpty()) editSeries(null, it) else seriesFor = it.id },
+            openSeries = {
+                seriesSheetFor = null
+                openSeries = it.name
+            },
+            editSeries = { editSeries(it.name, null) },
+            dissolveSeries = { dissolveSeries = it },
             share = { shareBook(context, it.book) },
             remove = { removeFor = it },
             restore = vm::restore,
@@ -236,6 +256,20 @@ fun LibraryScreen(
                 shelfEditor = null
             },
             onClose = { shelfEditor = null },
+        )
+        return
+    }
+    seriesEditor?.let { target ->
+        SeriesEditor(
+            series = target.series,
+            first = target.first,
+            names = state.series,
+            books = state.allBooks,
+            onSave = { name, add, remove ->
+                vm.saveSeries(target.series, name, add, remove)
+                seriesEditor = null
+            },
+            onClose = { seriesEditor = null },
         )
         return
     }
@@ -306,6 +340,7 @@ fun LibraryScreen(
                         gridState = if (openShelf == null) gridState else key(state.viewMode, openShelf.id) { rememberLazyGridState() },
                         actions = actions,
                         onLongPress = { sheetFor = it.id },
+                        onSeriesLongPress = { seriesSheetFor = it.name },
                         onOpenShelf = { vm.setFilter(LibraryFilter.Shelf(it.id)) },
                     )
                 }
@@ -314,11 +349,60 @@ fun LibraryScreen(
     }
 
     // Kitap işlem sırasında listeden çıkarsa (ör. filtre) panel de kapanır.
-    val current = state.entries.filterIsInstance<LibraryEntry.Book>().map { it.item } + state.continueReading
+    val current = state.entries.filterIsInstance<LibraryEntry.Readable>().flatMap { it.books } + state.continueReading
+    val shownSeries = state.entries.filterIsInstance<LibraryEntry.Series>()
+    // Kapanan panel, kitap ya da seri başka bir listede yeniden görününce kendiliğinden açılmaz.
+    LaunchedEffect(state.entries) {
+        if (current.none { it.id == sheetFor }) sheetFor = null
+        if (shownSeries.none { it.name == openSeries }) openSeries = null
+        if (shownSeries.none { it.name == seriesSheetFor }) seriesSheetFor = null
+    }
     sheetFor?.let { id -> current.firstOrNull { it.id == id } }?.let { item ->
         ModalBottomSheet(onDismissRequest = { sheetFor = null }) {
             BookCard(item, actions, Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
         }
+    }
+    openSeries?.let { name -> shownSeries.firstOrNull { it.name == name } }?.let { series ->
+        SeriesSheet(
+            series = series,
+            onOpen = actions.open,
+            onLongPress = {
+                openSeries = null
+                sheetFor = it.id
+            },
+            onDismiss = { openSeries = null },
+        )
+    }
+    seriesSheetFor?.let { name -> shownSeries.firstOrNull { it.name == name } }?.let { series ->
+        ModalBottomSheet(onDismissRequest = { seriesSheetFor = null }) {
+            SeriesCard(series, actions, Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+        }
+    }
+    seriesFor?.let { id -> state.allBooks.firstOrNull { it.id == id } }?.let { item ->
+        SeriesDialog(
+            item = item,
+            series = state.series,
+            onChoose = { name ->
+                if (name != item.series) vm.addToSeries(item, name)
+                seriesFor = null
+            },
+            onNew = { editSeries(null, item) },
+            onRemove = { name ->
+                vm.removeFromSeries(item, name)
+                seriesFor = null
+            },
+            onDismiss = { seriesFor = null },
+        )
+    }
+    dissolveSeries?.let { series ->
+        DissolveSeriesDialog(
+            series = series,
+            onConfirm = {
+                vm.dissolveSeries(series.name)
+                dissolveSeries = null
+            },
+            onDismiss = { dissolveSeries = null },
+        )
     }
     // Rafa konan kitap ana listeden çıkar; pencere açık kalır ki başka raf da seçilebilsin.
     shelvesFor?.let { id -> state.allBooks.firstOrNull { it.id == id } }?.let { item ->
@@ -345,8 +429,8 @@ fun LibraryScreen(
     editFor?.let { item ->
         EditBookDialog(
             item = item,
-            onSave = { title, author, seriesIndex, coverHidden ->
-                vm.editInfo(item, title, author, seriesIndex, coverHidden)
+            onSave = { title, author, seriesIndex, toRead, coverHidden ->
+                vm.editInfo(item, title, author, seriesIndex, toRead, coverHidden)
                 editFor = null
             },
             onDismiss = { editFor = null },
@@ -395,6 +479,9 @@ fun LibraryScreen(
 
 /** Raf düzenleme ekranı; [shelf] null ise yeni raf. */
 private class ShelfEditorTarget(val shelf: ShelfEntity?)
+
+/** Seri düzenleme ekranı; [series] null ise [first] ile başlayan yeni seri. */
+private class SeriesEditorTarget(val series: String?, val first: LibraryBook?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -581,7 +668,7 @@ private fun FilterRow(state: LibraryUiState, onFilter: (LibraryFilter) -> Unit) 
 private fun LibraryFilter.emptyText() = when (this) {
     LibraryFilter.All -> ""
     LibraryFilter.Favorites -> "Favori kitap yok.\nEklemek için kitap kartındaki yıldıza dokunun."
-    LibraryFilter.ToRead -> "Okunacaklar listesi boş.\nEklemek için kitap kartındaki saate dokunun."
+    LibraryFilter.ToRead -> "Okunacaklar listesi boş.\nEklemek için kitap kartındaki kaleme dokunup \u201cOkunacak\u201d kutusunu işaretleyin."
     LibraryFilter.Finished -> "Okundu işaretli kitap yok."
     is LibraryFilter.Shelf -> "Bu raf boş."
     LibraryFilter.Hidden -> "Kaldırılan kitap yok."
@@ -594,6 +681,7 @@ private fun Books(
     gridState: LazyGridState,
     actions: BookActions,
     onLongPress: (LibraryBook) -> Unit,
+    onSeriesLongPress: (LibraryEntry.Series) -> Unit,
     onOpenShelf: (ShelfEntity) -> Unit,
 ) {
     val grid = state.viewMode == LibraryViewMode.GRID
@@ -622,6 +710,11 @@ private fun Books(
                     val open = { onOpenShelf(entry.shelf) }
                     if (grid) ShelfGridItem(entry, open) else ShelfCard(entry, open)
                 }
+                is LibraryEntry.Series -> if (grid) {
+                    SeriesGridItem(entry, onClick = { actions.openSeries(entry) }, onLongClick = { onSeriesLongPress(entry) })
+                } else {
+                    SeriesCard(entry, actions)
+                }
                 is LibraryEntry.Book -> {
                     val book = entry.item
                     if (grid) {
@@ -639,6 +732,7 @@ private val LibraryEntry.key: String
     get() = when (this) {
         is LibraryEntry.Book -> "b${item.id}"
         is LibraryEntry.Shelf -> "s${shelf.id}"
+        is LibraryEntry.Series -> "p$name"
     }
 
 @Composable

@@ -32,8 +32,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.LayersClear
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -77,10 +78,14 @@ import java.util.Locale
 /** Kart düğmelerinin yaptığı işler. */
 class BookActions(
     val open: (LibraryBook) -> Unit,
-    val toggleFavorite: (LibraryBook) -> Unit,
-    val toggleToRead: (LibraryBook) -> Unit,
-    val toggleFinished: (LibraryBook) -> Unit,
+    val toggleFavorite: (LibraryEntry.Readable) -> Unit,
+    val toggleFinished: (LibraryEntry.Readable) -> Unit,
+    /** Seri tek kitap gibi rafa girer: herhangi bir kitabı yeter. */
     val shelves: (LibraryBook) -> Unit,
+    val series: (LibraryBook) -> Unit,
+    val openSeries: (LibraryEntry.Series) -> Unit,
+    val editSeries: (LibraryEntry.Series) -> Unit,
+    val dissolveSeries: (LibraryEntry.Series) -> Unit,
     val share: (LibraryBook) -> Unit,
     val remove: (LibraryBook) -> Unit,
     val restore: (LibraryBook) -> Unit,
@@ -91,35 +96,78 @@ class BookActions(
 @Composable
 fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modifier) {
     val book = item.book
+    ReadableCard(
+        cover = book,
+        author = book.author,
+        detail = listOfNotNull(book.format.name, formatSize(book.sizeBytes)).joinToString(", "),
+        clickLabel = "Kitabı aç",
+        onClick = { actions.open(item) },
+        progress = { DottedProgress(book) },
+        buttons = { CardButtons(item, actions) },
+        modifier = modifier,
+    )
+}
+
+/** Seri de kitap kartıyla görünür; dokununca kitapları açılır. */
+@Composable
+fun SeriesCard(series: LibraryEntry.Series, actions: BookActions, modifier: Modifier = Modifier) {
+    ReadableCard(
+        cover = series.cover,
+        author = series.books.map { it.book.author }.distinct().singleOrNull(),
+        detail = "Seri, ${series.books.size} kitap",
+        clickLabel = "Serinin kitaplarını göster",
+        onClick = { actions.openSeries(series) },
+        progress = {
+            val done = series.books.count { it.isRead }
+            val value = series.progress
+            val text = if (value > 0f) "$done / ${series.books.size} okundu" else "Başlanmadı"
+            DottedProgress(value, atEnd = done == series.books.size, text)
+        },
+        buttons = { SeriesButtons(series, actions) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun ReadableCard(
+    cover: BookEntity,
+    author: String?,
+    detail: String,
+    clickLabel: String,
+    onClick: () -> Unit,
+    progress: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(
         border = cardBorder(),
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(Modifier.clickable(onClickLabel = "Kitabı aç") { actions.open(item) }) {
+        Column(Modifier.clickable(onClickLabel = clickLabel, onClick = onClick)) {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-                BookCover(book, Modifier.width(72.dp), showFormat = false)
+                BookCover(cover, Modifier.width(72.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).heightIn(min = 108.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        book.title,
+                        cover.title,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    book.author?.let {
+                    author?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(
-                        listOfNotNull(book.format.name, formatSize(book.sizeBytes)).joinToString(", "),
+                        detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.weight(1f, fill = false))
-                    DottedProgress(book)
+                    progress()
                 }
             }
-            CardButtons(item, actions)
+            buttons()
         }
     }
 }
@@ -133,7 +181,7 @@ fun ShelfCard(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Rafı aç", onClick = onClick).padding(12.dp)) {
-            CoverStack(shelf.books.map { it.book }, Modifier.width(72.dp))
+            CoverStack(shelf.items.map { it.cover }, Modifier.width(72.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(shelf.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -143,22 +191,38 @@ fun ShelfCard(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
     }
 }
 
-/** İki ucunda nokta olan ilerleme çizgisi ve okunan sayfa. */
+/** Son sayfasına gelinmiş mi. */
+private val BookEntity.atEnd: Boolean
+    get() {
+        val page = this.page
+        val count = this.pageCount
+        return if (page != null && count != null) page >= count else progress >= 0.995f
+    }
+
+private val LibraryBook.isRead: Boolean get() = finished || book.atEnd
+
+/** Kitapların ortalaması; okunmuş kitap tam sayılır. */
+internal val LibraryEntry.Series.progress: Float
+    get() = books.map { if (it.isRead) 1f else it.book.progress.coerceIn(0f, 1f) }.average().toFloat()
+
 @Composable
-private fun DottedProgress(book: BookEntity, modifier: Modifier = Modifier) {
-    val page = book.page
-    val count = book.pageCount
-    val atEnd = if (page != null && count != null) page >= count else book.progress >= 0.995f
-    val value = if (atEnd) 1f else book.progress.coerceIn(0f, 1f)
+internal fun DottedProgress(book: BookEntity) {
+    val atEnd = book.atEnd
     val text = when {
-        page != null && count != null -> "Sayfa $page / $count"
+        book.page != null && book.pageCount != null -> "Sayfa ${book.page} / ${book.pageCount}"
         book.progress > 0f -> "Okunuyor"
         else -> "Başlanmadı"
     }
+    DottedProgress(if (atEnd) 1f else book.progress.coerceIn(0f, 1f), atEnd, text)
+}
+
+/** İki ucunda nokta olan ilerleme çizgisi ve okunan sayfa. */
+@Composable
+private fun DottedProgress(value: Float, atEnd: Boolean, text: String) {
     val active = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.outlineVariant
     Row(
-        modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = text },
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = text },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(Modifier.weight(1f).height(10.dp)) {
@@ -198,13 +262,30 @@ private fun CardButtons(item: LibraryBook, actions: BookActions) {
         Toggle(
             item.favorite, if (item.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
             "Favori", slot,
-        ) { actions.toggleFavorite(item) }
-        Toggle(item.toRead, Icons.Filled.Schedule, "Okunacak", slot) { actions.toggleToRead(item) }
-        Toggle(item.finished, Icons.Filled.DoneAll, "Okundu", slot) { actions.toggleFinished(item) }
+        ) { actions.toggleFavorite(LibraryEntry.Book(item)) }
+        Toggle(item.series != null, Icons.Filled.Layers, "Seri", slot) { actions.series(item) }
+        Toggle(item.finished, Icons.Filled.DoneAll, "Okundu", slot) { actions.toggleFinished(LibraryEntry.Book(item)) }
         Toggle(item.shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, "Raflar", slot) { actions.shelves(item) }
         Action(Icons.Filled.Share, "Paylaş", slot) { actions.share(item) }
         Action(Icons.Filled.Delete, "Sil", slot) { actions.remove(item) }
         Action(Icons.Filled.Edit, "Kitap bilgisini düzenle", slot) { actions.edit(item) }
+    }
+}
+
+@Composable
+private fun SeriesButtons(series: LibraryEntry.Series, actions: BookActions) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        val slot = Modifier.weight(1f)
+        Toggle(
+            series.favorite, if (series.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+            "Favori", slot,
+        ) { actions.toggleFavorite(series) }
+        Toggle(series.finished, Icons.Filled.DoneAll, "Okundu", slot) { actions.toggleFinished(series) }
+        Toggle(series.books.first().shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, "Raflar", slot) {
+            actions.shelves(series.books.first())
+        }
+        Action(Icons.Filled.LayersClear, "Seriyi dağıt", slot) { actions.dissolveSeries(series) }
+        Action(Icons.Filled.Edit, "Seriyi düzenle", slot) { actions.editSeries(series) }
     }
 }
 
@@ -279,19 +360,20 @@ fun RemoveBookDialog(item: LibraryBook, onConfirm: (deleteFile: Boolean) -> Unit
 @Composable
 fun EditBookDialog(
     item: LibraryBook,
-    onSave: (title: String, author: String, seriesIndex: Double?, coverHidden: Boolean) -> Unit,
+    onSave: (title: String, author: String, seriesIndex: Double?, toRead: Boolean, coverHidden: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var title by rememberSaveable(item.id) { mutableStateOf(item.book.title) }
     var author by rememberSaveable(item.id) { mutableStateOf(item.book.author.orEmpty()) }
     var index by rememberSaveable(item.id) { mutableStateOf(formatIndex(item.book.seriesIndex)) }
+    var toRead by rememberSaveable(item.id) { mutableStateOf(item.toRead) }
     var coverHidden by rememberSaveable(item.id) { mutableStateOf(item.coverHidden) }
     val indexValid = index.isBlank() || parseIndex(index) != null
     ConfirmDialog(
         title = "Kitap bilgisi",
         confirm = "Kaydet",
         enabled = title.isNotBlank() && indexValid,
-        onConfirm = { onSave(title.trim(), author.trim(), parseIndex(index), coverHidden) },
+        onConfirm = { onSave(title.trim(), author.trim(), parseIndex(index), toRead, coverHidden) },
         onDismiss = onDismiss,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,11 +381,12 @@ fun EditBookDialog(
             OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true)
             OutlinedTextField(
                 index, { index = it },
-                label = { Text("Raftaki sırası") },
+                label = { Text("Raftaki ve serideki sırası") },
                 singleLine = true,
                 isError = !indexValid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
+            CheckRow("Okunacak", toRead) { toRead = it }
             CheckRow("Kapağı gizle", coverHidden) { coverHidden = it }
             Text(
                 "Yalnızca kütüphanedeki görünüm değişir, dosyaya dokunulmaz.",
