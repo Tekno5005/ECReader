@@ -90,6 +90,7 @@ isteğe bağlı ayrı APK'lardır.
   kitaplar orijinal renkleriyle görünür.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
   Arayüz rengi varsayılan olarak gridir, kütüphane menüsünden veya okuma ayarlarından değiştirilir.
+- **Uygulama simgesi:** ana ekrandaki simge **⋮ → Uygulama simgesi** ekranından seçilir.
 - **Tema kurma:** menülerin, kütüphanenin ve pencerelerin görünümü tek bir JSON dosyasıyla değişir: renkler, yazı tipi,
   köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **⋮ → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay
   zekânıza verip istediğiniz görünümü anlatın, hazırladığı dosyayı aynı ekrandan seçin. Tema kod içermez; hatalı ya da
@@ -117,6 +118,7 @@ Tek modül, paketlere bölünmüş:
 | `sync` | Klasörle ve aynı Wi-Fi'da doğrudan eşitleme, cihaz eşleştirme |
 | `licenses` | Bileşenler ve lisans metinleri ekranı |
 | `settings` | DataStore tercihleri |
+| `appicon` | Ana ekran simgesini seçme; simge eklemek için `AppIcon.kt`, `AndroidManifest.xml` ve `res/mipmap-anydpi-v26` |
 | `themes` | Kurulan temalar: dosya biçimi, denetimi, saklanması ve "Tema kur" ekranı (çizimi `ui/theme`) |
 
 ## Modüller

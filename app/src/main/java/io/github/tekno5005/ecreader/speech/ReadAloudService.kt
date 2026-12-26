@@ -22,6 +22,7 @@ import android.os.Bundle
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import io.github.tekno5005.ecreader.AppActivity
 import io.github.tekno5005.ecreader.AppContainer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -145,9 +146,8 @@ class ReadAloudService : Service() {
         return Notification.Action.Builder(Icon.createWithResource(this, icon), label, pending).build()
     }
 
-    private fun openApp(): PendingIntent? = packageManager.getLaunchIntentForPackage(packageName)?.let {
-        PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
-    }
+    private fun openApp(): PendingIntent =
+        PendingIntent.getActivity(this, 0, Intent(this, AppActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
     /** Uygulama son kullanılanlardan atıldı. */
     override fun onTaskRemoved(rootIntent: Intent?) = readAloud.stop()

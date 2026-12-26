@@ -41,14 +41,10 @@
         android:theme="@style/Theme.ECReader">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|colorMode|uiMode|fontScale|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Birlikte aç -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -80,6 +76,31 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
             </intent-filter>
         </activity>
+
+        <!-- Ana ekrandaki simgeler (bkz. appicon/AppIcon.kt); her an yalnızca biri açıktır. Yayımlanan bir girişin adı
+             değişmez, kendisi silinmez: Android seçimi bu adla saklar, seçili giriş yok olursa uygulama ana ekrandan kaybolur.
+             MainActivity 0.1.5 ve öncesinin girişidir. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:exported="true"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconPages"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_pages"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".speech.ReadAloudService"

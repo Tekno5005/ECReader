@@ -28,6 +28,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.appicon.AppIconScreen
 import io.github.tekno5005.ecreader.incoming.IncomingFileException
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.licenses.LicensesScreen
@@ -60,6 +61,7 @@ object Routes {
     const val SYNC = "sync"
     const val PAIR = "pair"
     const val THEMES = "themes"
+    const val APP_ICON = "appIcon"
     const val LICENSES = "licenses"
     const val SOURCE = "source/{pkg}"
     const val NOVEL = "source/{pkg}/novel/{url}"
@@ -144,6 +146,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onOpenPlugins = { open(Routes.PLUGINS) },
                 onOpenSync = { open(Routes.SYNC) },
                 onOpenThemes = { open(Routes.THEMES) },
+                onOpenAppIcon = { open(Routes.APP_ICON) },
                 onOpenLicenses = { open(Routes.LICENSES) },
                 onOpenNovels = { open(Routes.source(PluginRepository.LNCRAWL)) },
                 onOpenManga = { open(Routes.source(PluginRepository.MANGA)) },
@@ -179,6 +182,9 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         }
         composable(Routes.THEMES) {
             ThemesScreen(settings = container.settings, onBack = { close(Routes.THEMES) })
+        }
+        composable(Routes.APP_ICON) {
+            AppIconScreen(onBack = { close(Routes.APP_ICON) })
         }
         composable(Routes.LICENSES) {
             LicensesScreen(onBack = { close(Routes.LICENSES) })

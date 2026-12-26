@@ -12,7 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 
 /**
- * Ses tuşlarıyla sayfa çevirme. Açık okuyucu bir işleyici kaydeder; MainActivity tuşları
+ * Ses tuşlarıyla sayfa çevirme. Açık okuyucu bir işleyici kaydeder; AppActivity tuşları
  * önce buraya sorar. İşleyici yoksa (kütüphane ekranı vb.) tuşlar sesi değiştirir.
  */
 object VolumeKeys {
