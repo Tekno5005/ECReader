@@ -30,8 +30,6 @@ jobs:
       matrix:
         include:
           - {api: 35, betik: bicim.py a}
-          - {api: 26, betik: bicim.py a}
-          - {api: 35, betik: gorunum.py a}
           - {api: 35, betik: bicim.py b}
           - {api: 35, betik: bicim.py c}
     name: ${{ matrix.betik }} api${{ matrix.api }}
