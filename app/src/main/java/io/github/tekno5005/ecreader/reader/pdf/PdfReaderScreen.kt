@@ -93,6 +93,8 @@ import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.reader.savedWordLine
 import io.github.tekno5005.ecreader.settings.PageTurn
+import io.github.tekno5005.ecreader.settings.TapAction
+import io.github.tekno5005.ecreader.settings.TapZones
 import io.github.tekno5005.ecreader.speech.ReadAloudControls
 import io.github.tekno5005.ecreader.speech.ReadAloudLifecycle
 import io.github.tekno5005.ecreader.speech.SpeechTint
@@ -115,6 +117,9 @@ import kotlinx.coroutines.launch
 
 private const val MAX_ZOOM = 4f
 private val PageGap = 6.dp
+
+/** Kenardaki dokunma alanlarının ekrandaki payı. */
+private const val TAP_EDGE = 0.25f
 
 @Composable
 fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit) {
@@ -170,6 +175,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
     // Ayar okunmadan çizilmez; yoksa önce yanlış görünüm açılır.
     val pageTurn = settings.pdfPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val tapZones by settings.tapZones.collectAsStateWithLifecycle(initialValue = TapZones())
     val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val marks by remember(bookId) { annotations.observe(bookId) }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -257,6 +263,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
                     mark = mark,
                     savedWords = savedWords,
                     twoPages = twoPages,
+                    tapZones = tapZones,
                     onSave = vm::savePosition,
                     onTap = { chromeVisible = !chromeVisible },
                     onScrollStart = { chromeVisible = false },
@@ -509,7 +516,7 @@ internal fun VerticalPages(
 
 /**
  * Yatay, sayfa sayfa görünüm. Ekran yataysa ve [twoPages] açıksa iki sayfa yan yana.
- * Kenara dokunma sayfa çevirir; yakınlaştırılmışken tek parmak sayfayı kaydırır.
+ * Dokunulan yerin işini [tapZones] belirler; yakınlaştırılmışken tek parmak sayfayı kaydırır, dokunuş menüyü açar.
  */
 @Composable
 private fun PagedPages(
@@ -518,6 +525,7 @@ private fun PagedPages(
     mark: SpokenMark?,
     savedWords: SavedWords,
     twoPages: Boolean,
+    tapZones: TapZones,
     onSave: (page: Int, fraction: Float, progress: Float) -> Unit,
     onTap: () -> Unit,
     onScrollStart: () -> Unit,
@@ -526,6 +534,7 @@ private fun PagedPages(
     val density = LocalDensity.current
     val aspects by doc.aspects.collectAsStateWithLifecycle()
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentZones by rememberUpdatedState(tapZones)
     val currentOnScrollStart by rememberUpdatedState(onScrollStart)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -650,21 +659,26 @@ private fun PagedPages(
                         }
                     }
                     .pointerInput(w, h) {
-                        // -1: önceki, 1: sonraki, 0: orta
-                        fun edge(at: Offset) = when {
-                            zoom > 1f -> 0
-                            at.x < w * 0.25f -> -1
-                            at.x > w * 0.75f -> 1
-                            else -> 0
-                        }
+                        fun zone(at: Offset) = if (zoom > 1f) TapAction.MENU else currentZones.at(at.x / w, at.y / h, TAP_EDGE)
                         detectTapGestures(
-                            onTap = { at -> edge(at).let { if (it == 0) currentOnTap() else turn(it > 0) } },
+                            onTap = { at ->
+                                when (zone(at)) {
+                                    TapAction.PREVIOUS -> turn(false)
+                                    TapAction.NEXT -> turn(true)
+                                    TapAction.MENU -> currentOnTap()
+                                    TapAction.NONE -> Unit
+                                }
+                            },
                             onLongPress = { at -> lookUp(at) },
                             onDoubleTap = { at ->
-                                val e = edge(at)
-                                if (e != 0) {
-                                    // Kenara hızlı iki dokunuş yakınlaştırma değil, iki sayfa çevirmedir.
-                                    val target = (pager.targetPage + 2 * e).coerceIn(0, spreads - 1)
+                                val step = when (zone(at)) {
+                                    TapAction.PREVIOUS -> -2
+                                    TapAction.NEXT -> 2
+                                    TapAction.MENU, TapAction.NONE -> 0
+                                }
+                                if (step != 0) {
+                                    // Sayfa çeviren alana hızlı iki dokunuş yakınlaştırma değil, iki sayfa çevirmedir.
+                                    val target = (pager.targetPage + step).coerceIn(0, spreads - 1)
                                     scope.launch { pager.animateScrollToPage(target) }
                                 } else {
                                     zoomTo(if (zoom > 1.2f) 1f else 2f, at)

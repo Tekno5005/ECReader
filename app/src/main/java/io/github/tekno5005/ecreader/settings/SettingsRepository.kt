@@ -71,6 +71,7 @@ class SettingsRepository(private val context: Context) {
 
     /** Okurken ekran kendiliğinden kapanmaz. */
     val keepScreenOn: Flow<Boolean> = pref(KEY_KEEP_SCREEN_ON, false)
+    val tapZones: Flow<TapZones> = read { TapZones.parse(it[KEY_TAP_ZONES]) }
     val readingScreen: Flow<ReadingScreen> = read {
         ReadingScreen(
             statusBar = it[KEY_STATUS_BAR] ?: false,
@@ -117,6 +118,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setNavigationBar(on: Boolean) = put(KEY_NAVIGATION_BAR, on)
     suspend fun setHeader(on: Boolean) = put(KEY_HEADER, on)
     suspend fun setFooter(on: Boolean) = put(KEY_FOOTER, on)
+    suspend fun setTapZones(zones: TapZones) = put(KEY_TAP_ZONES, zones.toString())
     suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
     suspend fun setDownloadWifiOnly(on: Boolean) = put(KEY_WIFI_ONLY, on)
     suspend fun setLastSyncAt(at: Long) = put(KEY_LAST_SYNC, at)
@@ -199,5 +201,6 @@ class SettingsRepository(private val context: Context) {
         private val KEY_NAVIGATION_BAR = booleanPreferencesKey("reading_navigation_bar")
         private val KEY_HEADER = booleanPreferencesKey("reading_header")
         private val KEY_FOOTER = booleanPreferencesKey("reading_footer")
+        private val KEY_TAP_ZONES = stringPreferencesKey("tap_zones")
     }
 }
