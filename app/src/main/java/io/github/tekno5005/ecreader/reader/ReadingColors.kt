@@ -38,6 +38,13 @@ fun pagePlaceholder(mode: ThemeMode): Color = when (mode) {
     else -> Color.White
 }
 
+/** Sayfanın kenarındaki küçük yazıların rengi. */
+fun pageInk(mode: ThemeMode): Color = when (mode) {
+    ThemeMode.NIGHT -> Color(0xFFA3A3A3)
+    ThemeMode.SEPIA -> Color(0xFF76604E)
+    else -> Color(0xFF5E5E5E)
+}
+
 private fun linearFilter(dark: Triple<Float, Float, Float>, light: Triple<Float, Float, Float>): ColorFilter {
     // out = in * (light - dark) / 255 + dark
     fun a(d: Float, l: Float) = (l - d) / 255f

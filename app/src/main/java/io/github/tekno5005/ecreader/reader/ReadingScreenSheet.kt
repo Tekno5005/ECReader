@@ -71,13 +71,19 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
                 keepScreenOn,
                 hint = "Açıkken telefon, kitap ekrandayken ekranı kendiliğinden kapatıp kilitlemez. Güç tuşu yine kapatır.",
             ) { scope.launch { settings.setKeepScreenOn(it) } }
-            // Web roman bölümünde çubuklar zaten gizlenmez.
+            // Web roman bölümünün başlığı ve çubukları zaten gizlenmez.
             if (kind != ReaderKind.PLUGIN) {
                 SwitchSetting("Okurken durum çubuğu görünsün", screen.statusBar, hint = "Ekranın üstündeki saat, pil ve bildirimler.") {
                     scope.launch { settings.setStatusBar(it) }
                 }
                 SwitchSetting("Okurken gezinme çubuğu görünsün", screen.navigationBar, hint = "Geri ve ana ekran düğmeleri ya da hareket çizgisi.") {
                     scope.launch { settings.setNavigationBar(it) }
+                }
+                SwitchSetting("Sayfanın üstünde bilgi satırı", screen.header, hint = "Bölüm ya da kitap adı ve saat.") {
+                    scope.launch { settings.setHeader(it) }
+                }
+                SwitchSetting("Sayfanın altında bilgi satırı", screen.footer, hint = "Sayfa numarası ve yüzde.") {
+                    scope.launch { settings.setFooter(it) }
                 }
             }
         }

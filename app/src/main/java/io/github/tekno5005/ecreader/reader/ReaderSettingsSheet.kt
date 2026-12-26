@@ -141,7 +141,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                     }
                 }
             }
-            LinkSetting("Okuma ekranı", hint = "Ekran yönü, ekranın açık kalması, çubuklar") { screen = true }
+            LinkSetting("Okuma ekranı", hint = "Ekran yönü, ekranın açık kalması, çubuklar, bilgi satırları") { screen = true }
 
             if (kind != ReaderKind.PDF) {
                 FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }

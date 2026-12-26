@@ -75,6 +75,8 @@ class SettingsRepository(private val context: Context) {
         ReadingScreen(
             statusBar = it[KEY_STATUS_BAR] ?: false,
             navigationBar = it[KEY_NAVIGATION_BAR] ?: false,
+            header = it[KEY_HEADER] ?: false,
+            footer = it[KEY_FOOTER] ?: false,
         )
     }
     val speechSpeed: Flow<Double> = pref(KEY_SPEECH_SPEED, 1.0)
@@ -113,6 +115,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setKeepScreenOn(on: Boolean) = put(KEY_KEEP_SCREEN_ON, on)
     suspend fun setStatusBar(on: Boolean) = put(KEY_STATUS_BAR, on)
     suspend fun setNavigationBar(on: Boolean) = put(KEY_NAVIGATION_BAR, on)
+    suspend fun setHeader(on: Boolean) = put(KEY_HEADER, on)
+    suspend fun setFooter(on: Boolean) = put(KEY_FOOTER, on)
     suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
     suspend fun setDownloadWifiOnly(on: Boolean) = put(KEY_WIFI_ONLY, on)
     suspend fun setLastSyncAt(at: Long) = put(KEY_LAST_SYNC, at)
@@ -193,5 +197,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         private val KEY_STATUS_BAR = booleanPreferencesKey("reading_status_bar")
         private val KEY_NAVIGATION_BAR = booleanPreferencesKey("reading_navigation_bar")
+        private val KEY_HEADER = booleanPreferencesKey("reading_header")
+        private val KEY_FOOTER = booleanPreferencesKey("reading_footer")
     }
 }

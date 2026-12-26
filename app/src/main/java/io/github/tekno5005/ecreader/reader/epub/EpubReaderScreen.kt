@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
@@ -59,6 +60,7 @@ import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.reader.NoBlank
 import io.github.tekno5005.ecreader.reader.PageFrame
+import io.github.tekno5005.ecreader.reader.PageInfo
 import io.github.tekno5005.ecreader.reader.ReaderChrome
 import io.github.tekno5005.ecreader.reader.ReaderKind
 import io.github.tekno5005.ecreader.reader.ReaderMessage
@@ -233,7 +235,14 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         }
     }
 
-    PageFrame(screen, blank = if (continuous) NoBlank else readiumBlank(ready.publication, preferences)) {
+    val currentPage = ready.pages.page(locator)
+    PageFrame(
+        screen,
+        info = PageInfo(locator?.title?.takeIf { it.isNotBlank() } ?: ready.title, currentPage, ready.pages.count),
+        theme = pageTheme,
+        paper = Color((preferences.theme ?: Theme.LIGHT).backgroundColor),
+        blank = if (continuous) NoBlank else readiumBlank(ready.publication, preferences),
+    ) {
         if (continuous) {
             ContinuousContent(
                 ready = ready,
@@ -362,7 +371,6 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         }
     }
 
-    val currentPage = ready.pages.page(locator)
     val bookmarksHere = marks.filter {
         it.kind == AnnotationKind.BOOKMARK && PageProgress.pageAt(it.progress.toDouble(), ready.pages.count) == currentPage
     }
