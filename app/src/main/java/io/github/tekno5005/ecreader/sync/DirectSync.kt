@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import org.json.JSONObject
@@ -71,6 +73,9 @@ class DirectSync(
     private val tls by lazy { identity.tls { paired.find(it) != null } }
     private val foreground = MutableStateFlow(false)
     private var leaving: Job? = null
+
+    /** Büyük bir defteri yazmak ve okumak çok bellek ister; aynı anda süren bağlantılar bunu sırayla yapar. */
+    private val heavyWork = Mutex()
 
     private val _visible = MutableStateFlow<Map<String, NsdServiceInfo>>(emptyMap())
 
@@ -203,7 +208,7 @@ class DirectSync(
                 if (paired.find(id) == null || (expected != null && id != expected)) throw SyncException("Beklenmeyen cihaz.")
                 peer = id
                 report(id, DirectStatus.Running)
-                val own = data.export(settings.deviceId()).toString().toByteArray()
+                val own = heavyWork.withLock { data.export(settings.deviceId()).toString().toByteArray() }
                 val output = DataOutputStream(socket.outputStream.buffered())
                 val input = DataInputStream(socket.inputStream.buffered())
                 // İki taraf aynı anda yazarsa ikisi de karşının okumasını bekleyip kilitlenebilir: başlatan önce yazar.
@@ -211,7 +216,7 @@ class DirectSync(
                 val received = receive(input)
                 // Gelen veri uymasa da gönderilir: diğer cihaz nedenini kendisi görüp kullanıcıya söyleyebilsin.
                 if (!starter) send(output, own)
-                data.merge(parse(received))
+                heavyWork.withLock { data.merge(parse(received)) }
             }
             peer?.let {
                 paired.markSynced(it, System.currentTimeMillis())
