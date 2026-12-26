@@ -84,6 +84,12 @@ if bolum=='ek':   # 0.1.2 kurulu: kullanıcı verisi yazılır, sonra üstüne y
     sys.exit(0)
 for d in (A,B):
     d.start(); time.sleep(8); d.stop(); x=d.sql(STATE); ok(d.ad+' 0.1.2 verisi güncellemede korundu',all(k+d.ad in x for k in ('g1','g2','g3')),x); say(d.ad,'sema',d.sql('pragma user_version;'))
+A.syncscreen(); A.tap('Cihaz eşleştir'); time.sleep(5); ok('A güncellemeden sonra yeniden başlat diyor',A.has('yeniden başlatın'),A.texts()[:2]); A.shot('0-izin'); A.stop()
+A.adb('reboot'); time.sleep(20); A.adb('wait-for-device',t=200)
+ok('A yeniden başladı',bool(wait(lambda:A.sh('getprop sys.boot_completed').strip()=='1',200))); time.sleep(15); A.adb('root'); time.sleep(5); say('A IP',wait(A.ip,150)); A.sh('input keyevent 82')
+for _ in range(3):
+    if A.has('Wait'): A.tap('Wait',False); time.sleep(8)
+A.syncscreen(); A.tap('Cihaz eşleştir'); ok('A yeniden başlayınca ağ çalışıyor',bool(wait(lambda:A.has('Bu cihazın adı'),30)),A.texts()[:3]); A.stop()
 def eslestir():
     """Arayuzden eslestirir; iki ekrandaki kodu dondurur."""
     def git(d): d.syncscreen(); d.tap('Cihaz eşleştir')

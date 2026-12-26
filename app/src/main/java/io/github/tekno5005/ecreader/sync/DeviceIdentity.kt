@@ -8,8 +8,11 @@ package io.github.tekno5005.ecreader.sync
 import android.annotation.SuppressLint
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.system.ErrnoException
+import android.system.OsConstants
 import java.io.IOException
 import java.net.Socket
+import java.net.SocketException
 import java.security.GeneralSecurityException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -84,9 +87,18 @@ class DeviceIdentity {
 private fun modern(supported: Array<String>) = supported.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
 
 /** Boş bir kapı numarasında dinler ve bağlanandan sertifika ister. */
-fun SSLContext.listen(): SSLServerSocket = (serverSocketFactory.createServerSocket(0) as SSLServerSocket).apply {
-    needClientAuth = true
-    enabledProtocols = modern(supportedProtocols)
+fun SSLContext.listen(): SSLServerSocket {
+    val server = try {
+        serverSocketFactory.createServerSocket(0)
+    } catch (e: SocketException) {
+        // Android 10, güncellemeyle gelen internet iznini ancak cihaz yeniden başlayınca uygular.
+        if ((e.cause as? ErrnoException)?.errno != OsConstants.EPERM) throw e
+        throw IOException("Android, ECReader'ın yeni ağ iznini henüz uygulamadı. Bu cihazı bir kez yeniden başlatın.", e)
+    }
+    return (server as SSLServerSocket).apply {
+        needClientAuth = true
+        enabledProtocols = modern(supportedProtocols)
+    }
 }
 
 /** Bağlanmış [socket] üzerinde TLS'i başlatan taraf. */
