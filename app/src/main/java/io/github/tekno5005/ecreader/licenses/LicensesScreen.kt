@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -91,7 +92,7 @@ fun LicensesScreen(onBack: () -> Unit) {
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { Text(component?.name ?: "Lisanslar", maxLines = 1) },
+                title = { FittingText(component?.name ?: "Lisanslar") },
                 navigationIcon = { BackButton { if (component != null) opened = null else onBack() } },
             )
         },

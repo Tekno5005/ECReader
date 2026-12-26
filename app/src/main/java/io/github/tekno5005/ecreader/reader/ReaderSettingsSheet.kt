@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,6 +69,7 @@ import io.github.tekno5005.ecreader.settings.ReadingStyle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAlignment
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.settings.ThemeOwnFont
 import io.github.tekno5005.ecreader.settings.UserFont
 import io.github.tekno5005.ecreader.settings.UserFonts
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
@@ -153,7 +155,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
             }
 
             if (kind != ReaderKind.PDF) {
-                FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }
+                FontSetting(settings.userFonts, BuiltInFont.entries, style.font) { f -> update { it.copy(font = f) } }
                 NumberSetting(
                     "Yazı boyutu (%)", style.fontSize, ReadingStyle.MIN_SIZE..ReadingStyle.MAX_SIZE, 0.05, Percent,
                 ) { v -> update { it.copy(fontSize = v) } }
@@ -190,13 +192,20 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
 
 // ------------------------------------------------------------------ yazı tipi
 
-/** Uygulamayla gelen ve kullanıcının eklediği yazı tipleri tek listede; altında dosyadan ekleme ve ekleneni kaldırma. */
+/** [builtIn] ve kullanıcının eklediği yazı tipleri tek listede; altında dosyadan ekleme ve ekleneni kaldırma. */
 @Composable
-private fun FontSetting(userFonts: UserFonts, selected: ReadingFont, onSelect: (ReadingFont) -> Unit) {
+internal fun FontSetting(
+    userFonts: UserFonts,
+    builtIn: List<ReadingFont>,
+    selected: ReadingFont,
+    hint: String? = null,
+    first: Boolean = false,
+    onSelect: (ReadingFont) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val assets = LocalContext.current.assets
     val added by userFonts.all.collectAsStateWithLifecycle()
-    val fonts: List<ReadingFont> = BuiltInFont.entries + added
+    val fonts = builtIn + added
     val families = remember(assets, added) { fonts.associateWith { it.family(assets, userFonts) } }
     var adding by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -217,8 +226,8 @@ private fun FontSetting(userFonts: UserFonts, selected: ReadingFont, onSelect: (
         }
     }
 
-    OptionSetting("Yazı tipi", fonts, selected, { it.label }, hint = note, family = { families[it] }, below = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    OptionSetting("Yazı tipi", fonts, selected, { it.label }, hint = note ?: hint, first = first, family = { families[it] }, below = {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Android çoğu yazı tipi dosyasının türünü bilmez; süzülürse seçilemezler. İçeriği UserFonts denetler.
             OutlinedButton(shape = MaterialTheme.shapes.small, enabled = !adding, onClick = { pickFile.launch(arrayOf("*/*")) }) {
                 Text(if (adding) "Ekleniyor…" else "Dosyadan ekle")
@@ -243,7 +252,7 @@ private fun FontSetting(userFonts: UserFonts, selected: ReadingFont, onSelect: (
             },
             onDismiss = { removing = null },
             danger = true,
-        ) { Text("Uygulamadaki kopyası silinir; seçtiğiniz özgün dosyaya dokunulmaz.") }
+        ) { Text("Uygulamadaki kopyası silinir, menülerde ve kitaplarda kullanılamaz; seçtiğiniz özgün dosyaya dokunulmaz.") }
     }
 }
 
@@ -356,7 +365,7 @@ internal fun SwitchSetting(label: String, checked: Boolean, hint: String? = null
 internal class NumberFormat(val keyboard: KeyboardType, val show: (Double) -> String, val read: (String) -> Double?)
 
 /** 1.05 <-> "105"; ayarın adında (%) yazar. */
-private val Percent = NumberFormat(
+internal val Percent = NumberFormat(
     keyboard = KeyboardType.Number,
     show = { (it * 100).roundToInt().toString() },
     read = { text -> text.toIntOrNull()?.let { it / 100.0 } },
@@ -425,9 +434,10 @@ internal fun NumberSetting(
     }
 }
 
-/** Uygulamanın kendi çizdiği metinde kullanılacak aile; dosyası olmayanlarda sistemin en yakını. */
+/** Uygulamanın kendi çizdiği metinde kullanılacak aile; dosyası olmayanlarda sistemin en yakını, [ThemeOwnFont] ise null. */
 @OptIn(ExperimentalTextApi::class)
-fun ReadingFont.family(assets: AssetManager, userFonts: UserFonts): FontFamily = when {
+fun ReadingFont.family(assets: AssetManager, userFonts: UserFonts): FontFamily? = when {
+    this == ThemeOwnFont -> null
     this is UserFont -> FontFamily(Font(userFonts.file(this)))
     this is BuiltInFont && regular != null -> FontFamily(Font(regular, assets))
     this == BuiltInFont.SANS -> FontFamily.SansSerif

@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -69,7 +70,7 @@ fun VocabularyScreen(words: WordService, onBack: () -> Unit) {
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { Text(items?.let { "Sözlüğüm (${it.size})" } ?: "Sözlüğüm") },
+                title = { FittingText(items?.let { "Sözlüğüm (${it.size})" } ?: "Sözlüğüm") },
                 navigationIcon = { BackButton(onBack) },
             )
         },

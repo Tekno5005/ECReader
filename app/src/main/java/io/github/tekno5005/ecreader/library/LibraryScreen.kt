@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Square
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -122,6 +123,7 @@ import io.github.tekno5005.ecreader.ui.components.AppMenuItem
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import kotlinx.coroutines.launch
@@ -163,6 +165,7 @@ fun LibraryScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
     var showScreen by remember { mutableStateOf(false) }
+    var showMenuText by remember { mutableStateOf(false) }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.addFolder(uri)
@@ -297,6 +300,7 @@ fun LibraryScreen(
                 onPlugins = onOpenPlugins,
                 onSync = onOpenSync,
                 onThemes = onOpenThemes,
+                onMenuText = { showMenuText = true },
                 onAppIcon = onOpenAppIcon,
                 onScreen = { showScreen = true },
                 onLicenses = onOpenLicenses,
@@ -471,6 +475,8 @@ fun LibraryScreen(
         ReadingScreenSheet(settings = container.settings, kind = null, onDismiss = { showScreen = false })
     }
 
+    if (showMenuText) MenuTextSheet(container.settings, onDismiss = { showMenuText = false })
+
     if (showFolders) {
         FoldersDialog(
             folders = state.folders,
@@ -509,6 +515,7 @@ private fun LibraryTopBar(
     onPlugins: () -> Unit,
     onSync: () -> Unit,
     onThemes: () -> Unit,
+    onMenuText: () -> Unit,
     onAppIcon: () -> Unit,
     onScreen: () -> Unit,
     onLicenses: () -> Unit,
@@ -542,7 +549,7 @@ private fun LibraryTopBar(
                 TextField(
                     value = text,
                     onValueChange = ::search,
-                    placeholder = { Text("Başlık veya dosya adı") },
+                    placeholder = { FittingText("Başlık veya dosya adı") },
                     singleLine = true,
                     trailingIcon = {
                         if (text.isNotEmpty()) {
@@ -558,7 +565,7 @@ private fun LibraryTopBar(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                Text(shelf?.name ?: "Kütüphane", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FittingText(shelf?.name ?: "Kütüphane")
             }
         },
         actions = {
@@ -612,6 +619,7 @@ private fun LibraryTopBar(
                         // Kurulu tema vurgu rengini kendisi belirler.
                         if (look is BuiltInLook) Item("Arayüz rengi", Icons.Filled.Palette) { accentMenu = true }
                         Item("Tema kur", Icons.Filled.Brush, onThemes)
+                        Item("Menü yazısı", Icons.Filled.TextFields, onMenuText)
                         Item("Uygulama simgesi", Icons.Filled.Apps, onAppIcon)
                         Item(
                             if (state.showContinueReading) "Son okunanları gizle" else "Son okunanları göster",
@@ -644,7 +652,7 @@ private fun RowScope.SourceButton(label: String, icon: ImageVector, onClick: () 
     FilledTonalButton(onClick = onClick, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f)) {
         Icon(icon, contentDescription = null)
         Spacer(Modifier.width(8.dp))
-        Text(label, maxLines = 1)
+        FittingText(label)
     }
 }
 

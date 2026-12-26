@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import java.text.DateFormat
 import java.util.Date
@@ -53,7 +55,7 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Cihazlar arası eşitleme") },
+                title = { FittingText("Cihazlar arası eşitleme") },
                 navigationIcon = { BackButton(onBack) },
             )
         },
@@ -109,7 +111,7 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picker.launch(null) }) {
                     Text(if (folder == null) "Klasör seç" else "Klasörü değiştir")
                 }
