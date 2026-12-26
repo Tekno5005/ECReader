@@ -370,6 +370,7 @@ fun LibraryScreen(
                 openSeries = null
                 sheetFor = it.id
             },
+            onReorder = vm::orderSeries,
             onDismiss = { openSeries = null },
         )
     }
