@@ -1,0 +1,26 @@
+from yardim import *
+turn=sys.argv[1]; api=setup(['/tmp/k/alice.epub'])
+def ac(**ek):
+    O.EK=ek; open_book('alice.epub','LIGHT',turn,['Rabbit'],loc(A%2,0.3)); return current()
+def yer(): return db('select locator from reading_positions')
+p=ac(); w=orta(p); print('kelime',w)
+press(w); c=cubuk(); cek('menu'); ok('menu dugmeleri',c==MENU,c)
+tap('Vurgula',True); c=cubuk(); cek('renkler'); ok('renkler',c==RENK,c)
+tap('Yeşil',True); time.sleep(1); n=canli(); ok('yesil vurgu yazildi',n==[(3,w[0])],n); ok('secim ve cubuk kapandi',not cubuk() and not selected(p),(cubuk(),selected(p))); cek('yesil')
+l=yer(); xy(*m(w)); c=cubuk(); cek('vurguya-dokun'); ok('vurgu cubugu',c==RENK+['Sil'],c); ok('dokununca menu acilmadi',not menude())
+xy(O.W*.5,O.H*.85); ok('disari dokununca kapandi, menu acilmadi',not cubuk() and not menude(),texts()); time.sleep(1); ok('sayfa degismedi',yer()==l,(l,yer()))
+u=notlar()[0][6]; xy(*m(w)); tap('Pembe',True); n=canli(); ok('renk degisti',n==[(4,w[0])] and notlar()[0][6]>u,n)
+press(w); s=selected(p); tap('Vurgula',True); tap('Mor',True); n=notlar(); ok('ayni kelime ikinci vurgu olmadi',len(n)==1 and n[0][0]==5,(s,n))
+xy(*m(w)); geri(); ok('geri tusu cubugu kapatti',not cubuk() and bool(current()),texts())
+w2=min([x for x in visible(p,'[a-z]{5,}') if abs(x[2]-w[2])>150],key=lambda x:abs(x[2]-O.H*.6)); press(w2); tap('Not al',True); sh('input text deneme'); time.sleep(1); tap('Kaydet',True); time.sleep(1); n=canli(); ok('not yazildi',(1,w2[0]) in n,n); cek('not-ve-vurgu')
+xy(O.W/2,O.H*.45) if not menude() and turn=='HORIZONTAL' and abs(w[2]-O.H*.45)>80 else None
+xy(*m(w)) if menude() else None
+if menude() or cubuk(): geri()
+print('# yeniden acilis'); O.EK={}; stop(); start(6); p=current(); cek('yeniden'); w=next((x for x in visible(p,w[0]+r'\b') if x[0]==w[0] and abs(x[2]-w[2])<30),w); xy(*m(w)); c=cubuk(); ok('yeniden acilinca vurgu yerinde',c==RENK+['Sil'],(w,c))
+tap('Sil',True); time.sleep(1); n=notlar(); ok('silindi',n[0][2]==1,n); xy(*m(w)) if turn!='HORIZONTAL' else None; ok('silinen vurguda cubuk yok',not cubuk(),cubuk())
+print('# sozluk kelimesi + vurgu'); p=ac(); v=[x for x in visible(p,'[A-Za-z]{4,}') if O.H*.15<x[2]<O.H*.85]; w=orta(p,'[a-z]{6,}',.5)
+stop(); open_book('alice.epub','NIGHT',turn,[w[0]],loc(A%2,0.3)); p=current(); w=next(x for x in visible(p,'[A-Za-z]{4,}') if x[0]==w[0]); press(w); tap('Vurgula',True); tap('Sarı',True); time.sleep(1); cek('gece-sozluk-vurgu'); ok('gece: vurgu yazildi',(2,w[0]) in canli(),canli())
+if api>=30: ok('altcizgi duruyor',counts(marked(p)).get(w[0].lower(),0)>0,marked(p))
+print('# dokunma menusu hala calisiyor'); xy(O.W/2,O.H*.12) if turn=='HORIZONTAL' else xy(O.W-20,O.H*.5); ok('bos yere dokununca menu',menude(),texts()); tap('Yer imleri ve notlar'); tap('Vurgular'); cek('liste'); t=texts(); ok('listede vurgu',any(w[0] in x for x in t) and 'Sarı' in t,t)
+tap('Yer imleri (',False); ok('sekmeler',bool(nodes('Notlar (')) and bool(nodes('Vurgular (')))
+end()
