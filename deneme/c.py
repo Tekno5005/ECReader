@@ -1,7 +1,7 @@
 # PDF, TXT, DOCX, eklenti bolumu
 from ortak import *
 import shutil; shutil.copy('samples/alice-ch1-2.pdf','/tmp/k/alice.pdf'); al=alice(); open('/tmp/k/duz.txt','w').write('\n\n'.join(re.sub(r'\s+',' ',p) for p in al[:60])); docx('/tmp/k/belge.docx',[re.sub(r'\s+',' ',p).replace('&','&amp;').replace('<','') for p in al[:40]])
-setup(['/tmp/k/alice.pdf','/tmp/k/duz.txt','/tmp/k/belge.docx']); V=['Rabbit','curious','sister','book','very tired','conversations','daisies','pictures']
+api=setup(['/tmp/k/alice.pdf','/tmp/k/duz.txt','/tmp/k/belge.docx']); V=['Rabbit','curious','sister','book','very tired','conversations','daisies','pictures']
 for theme in ('LIGHT','NIGHT','SEPIA'): open_book('alice.pdf',theme,'HORIZONTAL',V,'pdf:0:0.0'); shot('c-pdf-'+theme,720)
 open_book('alice.pdf','LIGHT','VERTICAL',V,'pdf:1:0.2'); shot('c-pdf-dikey',720)
 x,y=W//2,H//2

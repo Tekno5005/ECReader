@@ -1,7 +1,7 @@
 # EPUB: temalar, eslesme, ekleme, silme, not, komsu bolum, yerlesim
 from ortak import *
 import shutil; shutil.copy('samples/alice.epub','/tmp/k/alice.epub'); epub('/tmp/k/tur.epub',[TR],'Turkce')
-setup(['/tmp/k/alice.epub','/tmp/k/tur.epub'])
+api=setup(['/tmp/k/alice.epub','/tmp/k/tur.epub'])
 V=['Rabbit','curious','sister','book','very tired','conversations','daisies','pictures']
 VAR=api>=30
 print('\n# temalar, uc gorunum')
@@ -10,6 +10,7 @@ for turn in ('HORIZONTAL','VERTICAL','CONTINUOUS'):
         open_book('alice.epub',theme,turn,V,loc(A%1)); shot(f'a-{turn}-{theme}')
         if not VAR: continue
         p=current(); m=counts(marked(p)); print(turn,theme,m)
+        print('stil',ev(p,"(function(){"+DOCS+"var d=DOCS[DOCS.length>1?1:0][0],c=d.defaultView.getComputedStyle(d.querySelector('p'),'::highlight(ecr-word)');return [c.textDecoration,c.textUnderlineOffset,c.color,d.adoptedStyleSheets.length,d.adoptedStyleSheets.length&&d.adoptedStyleSheets[0].cssRules.length&&d.adoptedStyleSheets[0].cssRules[0].cssText,d.defaultView.CSS.highlights.size]})()"))
         ok(f'{turn} {theme} cizildi',m.get('rabbit',0)>=3 and m.get('very tired')==1 and set(m)<=set(v.lower() for v in V),m)
 if VAR:
     print('\n# yerlesim degismiyor')

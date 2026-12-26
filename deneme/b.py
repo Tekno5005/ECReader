@@ -1,6 +1,6 @@
 # Secim cubugunun yeri
 from ortak import *
-import shutil; shutil.copy('samples/alice.epub','/tmp/k/alice.epub'); setup(['/tmp/k/alice.epub'])
+import shutil; shutil.copy('samples/alice.epub','/tmp/k/alice.epub'); api=setup(['/tmp/k/alice.epub'])
 DP=int(re.findall(r'\d+',sh('wm density'))[-1])/160
 def dene(ad,w,cek=True):
     p=current(); press(w); s=selected(p); b=bar()
