@@ -70,9 +70,12 @@ import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
+import io.github.tekno5005.ecreader.data.exists
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /** Kart düğmelerinin yaptığı işler. */
@@ -86,6 +89,7 @@ class BookActions(
     val openSeries: (LibraryEntry.Series) -> Unit,
     val editSeries: (LibraryEntry.Series) -> Unit,
     val dissolveSeries: (LibraryEntry.Series) -> Unit,
+    val shareSeries: (LibraryEntry.Series) -> Unit,
     val share: (LibraryBook) -> Unit,
     val remove: (LibraryBook) -> Unit,
     val restore: (LibraryBook) -> Unit,
@@ -296,6 +300,7 @@ private fun SeriesButtons(series: LibraryEntry.Series, actions: BookActions) {
         Toggle(series.books.first().shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, "Raflar", slot) {
             actions.shelves(series.books.first())
         }
+        Action(Icons.Filled.Share, "Seriyi paylaş", slot) { actions.shareSeries(series) }
         Action(Icons.Filled.LayersClear, "Seriyi dağıt", slot) { actions.dissolveSeries(series) }
         Action(Icons.Filled.Edit, "Seriyi düzenle", slot) { actions.editSeries(series) }
     }
@@ -333,9 +338,33 @@ fun shareBook(context: Context, book: BookEntity) {
     val send = Intent(Intent.ACTION_SEND)
         .setType(book.format.mimeType)
         .putExtra(Intent.EXTRA_STREAM, Uri.parse(book.documentUri))
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    share(context, send, book.title)
+}
+
+/** Serinin bütün dosyalarını sırasıyla, tek seferde paylaşır. Dosyası bulunamayan kitap varsa hiçbiri gönderilmez. */
+suspend fun shareSeries(context: Context, series: LibraryEntry.Series) {
+    val books = series.books.map { it.book }
+    val missing = try {
+        withContext(Dispatchers.IO) { books.count { !context.contentResolver.exists(Uri.parse(it.documentUri)) } }
+    } catch (e: SecurityException) {
+        Toast.makeText(context, "Seri paylaşılamadı: klasör izni yok.", Toast.LENGTH_SHORT).show()
+        return
+    }
+    if (missing > 0) {
+        val text = "$missing kitabın dosyası bulunamadı, seri paylaşılmadı. Kütüphaneyi yenileyin."
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        return
+    }
+    val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+        .setType(books.map { it.format.mimeType }.distinct().singleOrNull() ?: "*/*")
+        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, books.mapTo(ArrayList()) { Uri.parse(it.documentUri) })
+    share(context, send, series.name)
+}
+
+private fun share(context: Context, send: Intent, title: String) {
+    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
-        context.startActivity(Intent.createChooser(send, book.title))
+        context.startActivity(Intent.createChooser(send, title))
     } catch (e: ActivityNotFoundException) {
         Toast.makeText(context, "Paylaşılacak uygulama bulunamadı.", Toast.LENGTH_SHORT).show()
     } catch (e: SecurityException) {

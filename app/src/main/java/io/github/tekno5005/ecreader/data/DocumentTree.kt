@@ -99,6 +99,17 @@ fun ContentResolver.fileName(file: Uri): String = ask {
         ?.use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() else "" }
 }
 
+/**
+ * Dosya hâlâ yerinde mi; içeriği okunmaz, bulut dosyası indirilmez.
+ *
+ * @throws SecurityException izin kaldırılmış
+ */
+fun ContentResolver.exists(document: Uri): Boolean = try {
+    ask { query(document, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } }
+} catch (e: IOException) {
+    false
+}
+
 /** Dosya adında kullanılamayan karakterler çıkarılmış ad (uzantısız). */
 fun safeFileName(title: String, maxLength: Int): String =
     title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').take(maxLength).ifBlank { "Kitap" }

@@ -28,7 +28,7 @@ isteğe bağlı ayrı APK'lardır.
 - **Seriler:** kitap kartındaki **Seri** düğmesiyle seçilen kitaplar (örneğin Dune'un ciltleri) tek kitap gibi paketlenir:
   kütüphanede tek kitap olarak durur (ilk kitabın kapağı önde, diğerleri arkasında), dokununca hangisinin okunacağı seçilir.
   Aynı pencerede sağdaki tutamak sürüklenince kitapların sırası değişir. Favori, okundu ve raf bütün seriye birlikte uygulanır;
-  seri dağıtılınca kitaplar kütüphanede kalır. Raftan farkı, serinin kendisinin de rafa girebilmesidir.
+  seri kartındaki paylaşma düğmesi bütün dosyaları tek seferde gönderir; seri dağıtılınca kitaplar kütüphanede kalır. Raftan farkı, serinin kendisinin de rafa girebilmesidir.
 - **Birlikte aç ve Paylaş:** WhatsApp gibi uygulamalardan gelen, desteklenen her biçimdeki dosyayı açar (TXT yalnızca
   "Birlikte aç" ile). Dosyanın kopyası uygulamanın kendi klasöründe, kütüphanede kalır; aynı kitap ikinci kez kopyalanmaz.
 - **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, seri, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, okunacak, kapağı gizleme,
