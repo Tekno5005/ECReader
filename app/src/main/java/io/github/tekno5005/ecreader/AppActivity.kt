@@ -36,9 +36,9 @@ import kotlinx.coroutines.flow.combine
 
 /**
  * Tek Activity. FragmentActivity çünkü Readium'un EPUB navigator'ı bir Fragment
- * ve 4. aşamada Compose içine gömülecek.
+ * ve 4. aşamada Compose içine gömülecek. "MainActivity" adı ana ekrandaki varsayılan girişindir (bkz. AndroidManifest.xml).
  */
-class MainActivity : FragmentActivity() {
+class AppActivity : FragmentActivity() {
     /** Yeni bölüm bildirimine dokunulan kitap; açılınca null olur. */
     private val noticeBook = MutableStateFlow<String?>(null)
 
