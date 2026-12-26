@@ -4,7 +4,7 @@ K=ilk('yeni'); AD={v:k for k,v in K.items()}
 YOG=int(re.findall(r'(\d+)',sh('wm density'))[-1])/160
 def acik(ad='Sherlock Holmes'): find(ad); tap(ad,exact=True)
 def yer(ad):
-    f=nodes(ad,True); b=box(f[-1]); return W-int(28*YOG), b[1]+int(18*YOG)
+    f=nodes(ad,True); b=box(f[-1]); u=max(x for n in nodes('Başlanmadı')+nodes('Sayfa ') for x in [box(n)[2]]); return u+int(24*YOG), b[1]+int(18*YOG)
 def surukle(ad,hedef,ek=0,ms=1500):
     x,y=yer(ad); _,z=yer(hedef); sh(f'input swipe {x} {y} {x} {z+int(ek*YOG)} {ms}'); time.sleep(2)
 def vt(ad='Sherlock Holmes'): return [r[0] for r in db(f"select b.title from books b join series_books s on s.bookKey=b.fingerprint left join book_marks m on m.bookKey=b.fingerprint where s.series='{ad}' order by m.customSeriesIndex")]
