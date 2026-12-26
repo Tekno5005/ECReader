@@ -15,8 +15,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +32,7 @@ import io.github.tekno5005.ecreader.incoming.IncomingFileException
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.licenses.LicensesScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
+import io.github.tekno5005.ecreader.reader.pdf.openInOtherViewer
 import io.github.tekno5005.ecreader.themes.ThemesScreen
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 object Routes {
     const val LIBRARY = "library"
@@ -66,6 +70,9 @@ object Routes {
     fun reader(bookId: Long) = "reader/$bookId"
 }
 
+/** Başka uygulamaya verilemeyen kitap. */
+private class HandOffError(val bookId: Long, val message: String)
+
 @Composable
 fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String?>, incomingFile: MutableStateFlow<Uri?>) {
     val nav = rememberNavController()
@@ -75,13 +82,28 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
     fun close(route: String) {
         nav.popBackStack(route, inclusive = true)
     }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var handOffError by remember { mutableStateOf<HandOffError?>(null) }
+    fun openBook(id: Long) {
+        scope.launch {
+            val book = container.library.book(id)
+            if (book != null && container.settings.opensElsewhere(book)) {
+                handOffError = openInOtherViewer(context, book)?.let { HandOffError(id, it) }
+            } else {
+                open(Routes.reader(id))
+            }
+        }
+    }
     // Açılışta son kitap: Activity her oluşturulduğunda bir kez; geri tuşu kütüphaneye döner.
     // Bildirimle veya başka uygulamadan bir dosyayla açıldıysa onun yerine o kitap gösterilir.
     val bookGiven = remember { noticeBook.value != null || incomingFile.value != null }
     LaunchedEffect(Unit) {
         if (bookGiven || !container.settings.autoOpenLast.first()) return@LaunchedEffect
-        val last = container.library.lastOpenedBookId() ?: return@LaunchedEffect
-        if (nav.currentDestination?.route == Routes.LIBRARY) open(Routes.reader(last))
+        val last = container.library.lastOpenedBookId()?.let { container.library.book(it) } ?: return@LaunchedEffect
+        // Başka uygulamada açılan PDF için kütüphanede kalınır; yoksa ECReader her açılışta oraya atlar.
+        if (container.settings.opensElsewhere(last)) return@LaunchedEffect
+        if (nav.currentDestination?.route == Routes.LIBRARY) open(Routes.reader(last.id))
     }
     LaunchedEffect(Unit) {
         noticeBook.filterNotNull().collect { id ->
@@ -116,7 +138,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         composable(Routes.LIBRARY) {
             LibraryScreen(
                 container = container,
-                onOpenBook = { id -> open(Routes.reader(id)) },
+                onOpenBook = ::openBook,
                 onOpenVocabulary = { open(Routes.VOCABULARY) },
                 onOpenStats = { open(Routes.STATS) },
                 onOpenPlugins = { open(Routes.PLUGINS) },
@@ -227,6 +249,23 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         Dialog(onDismissRequest = { incomingFile.value = null }, DialogProperties(dismissOnClickOutside = false)) {
             CircularProgressIndicator()
         }
+    }
+    handOffError?.let { error ->
+        AlertDialog(
+            modifier = Modifier.dialogBorder(),
+            onDismissRequest = { handOffError = null },
+            title = { Text("Başka uygulamada açılamadı") },
+            text = { Text(error.message) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        handOffError = null
+                        open(Routes.reader(error.bookId))
+                    },
+                ) { Text("ECReader'da aç") }
+            },
+            dismissButton = { TextButton(onClick = { handOffError = null }) { Text("Kapat") } },
+        )
     }
     incomingError?.let { message ->
         AlertDialog(

@@ -141,7 +141,7 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                     }
                 }
             }
-            LinkSetting("Okuma ekranı", hint = "Ekran yönü, ekranın açık kalması, çubuklar, bilgi satırları, dokunma alanları") { screen = true }
+            LinkSetting("Okuma ekranı", hint = "Ekran yönü, çubuklar, bilgi satırları, dokunma alanları") { screen = true }
 
             if (kind != ReaderKind.PDF) {
                 FontSetting(settings.userFonts, style.font) { f -> update { it.copy(font = f) } }
@@ -344,13 +344,20 @@ internal fun SwitchSetting(label: String, checked: Boolean, hint: String? = null
 }
 
 /** Sayının ekrandaki yazılışı. */
-private class NumberFormat(val keyboard: KeyboardType, val show: (Double) -> String, val read: (String) -> Double?)
+internal class NumberFormat(val keyboard: KeyboardType, val show: (Double) -> String, val read: (String) -> Double?)
 
 /** 1.05 <-> "105"; ayarın adında (%) yazar. */
 private val Percent = NumberFormat(
     keyboard = KeyboardType.Number,
     show = { (it * 100).roundToInt().toString() },
     read = { text -> text.toIntOrNull()?.let { it / 100.0 } },
+)
+
+/** 300.0 <-> "300" */
+internal val Whole = NumberFormat(
+    keyboard = KeyboardType.Number,
+    show = { it.roundToInt().toString() },
+    read = { text -> text.toIntOrNull()?.toDouble() },
 )
 
 /** 1.5 <-> "1,5" */
@@ -361,7 +368,7 @@ private val Decimal = NumberFormat(
 )
 
 @Composable
-private fun NumberSetting(
+internal fun NumberSetting(
     label: String,
     value: Double,
     range: ClosedFloatingPointRange<Double>,

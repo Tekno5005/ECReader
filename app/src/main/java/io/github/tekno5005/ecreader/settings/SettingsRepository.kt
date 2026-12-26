@@ -16,6 +16,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.themes.InstalledTheme
 import io.github.tekno5005.ecreader.themes.ThemeStore
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +94,18 @@ class SettingsRepository(private val context: Context) {
     val syncFolder: Flow<String?> = read { it[KEY_SYNC_FOLDER] }
     val lastSyncAt: Flow<Long> = pref(KEY_LAST_SYNC, 0L)
 
+    val externalPdf: Flow<ExternalPdf> = enumPref(KEY_EXTERNAL_PDF, ExternalPdf.NEVER)
+
+    /** [ExternalPdf.LARGE] için sınır, MB. */
+    val externalPdfLimit: Flow<Double> = pref(KEY_EXTERNAL_PDF_LIMIT, 300.0)
+
+    /** Bu kitap başka uygulamada mı açılacak? */
+    suspend fun opensElsewhere(book: BookEntity): Boolean = book.format == BookFormat.PDF && when (externalPdf.first()) {
+        ExternalPdf.NEVER -> false
+        ExternalPdf.LARGE -> book.sizeBytes > externalPdfLimit.first() * 1024 * 1024
+        ExternalPdf.ALWAYS -> true
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.name)
     suspend fun setInstalledTheme(id: String) = put(KEY_INSTALLED_THEME, id)
 
@@ -119,6 +133,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setHeader(on: Boolean) = put(KEY_HEADER, on)
     suspend fun setFooter(on: Boolean) = put(KEY_FOOTER, on)
     suspend fun setTapZones(zones: TapZones) = put(KEY_TAP_ZONES, zones.toString())
+    suspend fun setExternalPdf(external: ExternalPdf) = put(KEY_EXTERNAL_PDF, external.name)
+    suspend fun setExternalPdfLimit(megabytes: Double) = put(KEY_EXTERNAL_PDF_LIMIT, megabytes)
     suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
     suspend fun setDownloadWifiOnly(on: Boolean) = put(KEY_WIFI_ONLY, on)
     suspend fun setLastSyncAt(at: Long) = put(KEY_LAST_SYNC, at)
@@ -202,5 +218,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_HEADER = booleanPreferencesKey("reading_header")
         private val KEY_FOOTER = booleanPreferencesKey("reading_footer")
         private val KEY_TAP_ZONES = stringPreferencesKey("tap_zones")
+        private val KEY_EXTERNAL_PDF = stringPreferencesKey("external_pdf")
+        private val KEY_EXTERNAL_PDF_LIMIT = doublePreferencesKey("external_pdf_limit")
     }
 }

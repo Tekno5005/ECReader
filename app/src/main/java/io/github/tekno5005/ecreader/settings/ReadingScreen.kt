@@ -27,3 +27,10 @@ data class ReadingScreen(
     /** Sayfa numarası ve yüzde. */
     val footer: Boolean = false,
 )
+
+/** Kütüphaneden açılan PDF'nin telefondaki başka bir uygulamaya verilmesi. */
+enum class ExternalPdf(val label: String) {
+    NEVER("Kapalı"),
+    LARGE("Büyük dosyalarda"),
+    ALWAYS("Her zaman"),
+}

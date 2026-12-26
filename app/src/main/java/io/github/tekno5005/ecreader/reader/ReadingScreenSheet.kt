@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.settings.ExternalPdf
 import io.github.tekno5005.ecreader.settings.ReadingScreen
 import io.github.tekno5005.ecreader.settings.ScreenOrientation
 import io.github.tekno5005.ecreader.settings.SettingsRepository
@@ -65,6 +66,8 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
     val keepScreenOn by settings.keepScreenOn.collectAsStateWithLifecycle(initialValue = false)
     val screen by settings.readingScreen.collectAsStateWithLifecycle(initialValue = ReadingScreen())
     val tapZones by settings.tapZones.collectAsStateWithLifecycle(initialValue = TapZones())
+    val externalPdf by settings.externalPdf.collectAsStateWithLifecycle(initialValue = ExternalPdf.NEVER)
+    val externalPdfLimit by settings.externalPdfLimit.collectAsStateWithLifecycle(initialValue = 300.0)
     val largeScreen = LocalConfiguration.current.smallestScreenWidthDp >= LARGE_SCREEN_DP
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -110,6 +113,17 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
             }
             if (kind != ReaderKind.PLUGIN && kind != ReaderKind.SHEET) {
                 TapZoneSetting(tapZones) { scope.launch { settings.setTapZones(it) } }
+            }
+            if (kind == null || kind == ReaderKind.PDF) {
+                OptionSetting(
+                    "PDF'yi başka uygulamada aç", ExternalPdf.entries, externalPdf, { it.label },
+                    hint = "Kütüphaneden açılan PDF telefondaki PDF uygulamasına gider. Orada kaldığınız yer ECReader'a işlenmez.",
+                ) { scope.launch { settings.setExternalPdf(it) } }
+                if (externalPdf == ExternalPdf.LARGE) {
+                    NumberSetting("Dosya şundan büyükse (MB)", externalPdfLimit, 1.0..9000.0, 50.0, Whole) {
+                        scope.launch { settings.setExternalPdfLimit(it) }
+                    }
+                }
             }
         }
     }

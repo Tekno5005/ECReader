@@ -43,6 +43,10 @@ isteğe bağlı ayrı APK'lardır.
 - **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
   vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
   eklenti bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
+- **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
+  üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
+  ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
+  kütüphane menüsünden açılır.
 - **Okuma istatistikleri** (⋮ menüsünde): okunan kitap, toplam süre, günlük ortalama, okuma serisi, son 7 günün dakikaları ve
   son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Yalnızca bu
   cihazda tutulur, eşitlenmez.
