@@ -20,19 +20,22 @@ if KISIM=='a':
     if not has(y[1]): acik()
     tap(y[0],long=True,exact=True); t=texts(); ok('satira uzun basinca kart','Favori' in t and 'Seri' in t,t); tap('Kitap bilgisini düzenle'); t=texts(); shot('82-bilgi'); ok('sira alani 1','1' in t,t); geri(); geri()
     if has('Kitap bilgisini düzenle') and not has('Kütüphane'): geri()
-    find('Sherlock Holmes'); shot('83-on-kapak'); acik(); tap(y[0],exact=True); time.sleep(3); t=texts(); ok('satira dokununca kitap acildi',any('deneme metni' in s or y[0] in s for s in t) and not has(y[3]),t); shot('84-kitap'); stop(); start(5)
+    find('Sherlock Holmes'); shot('83-on-kapak'); acik(); tap(y[0],exact=True); time.sleep(3); t=texts(); ok('satira dokununca kitap acildi','Kütüphane' not in t and y[3] not in t,t); shot('84-kitap'); stop(); start(5)
     acik(); t=texts(); ok('yeniden acinca sira duruyor',sira(HSIRA,t)==y,t); geri()
+    geri()
+if KISIM in 'ad':
     print('\n# baska serilerin kitaplariyla karisik uzun seri'); stop(); edit(lambda c:(c.execute('delete from series_books'),c.execute('delete from book_marks'),c.execute('delete from shelf_books'),c.execute('delete from shelves'))); paketle('Hepsi',list(K.values())); start(6); acik('Hepsi')
     BAS=[r[0] for r in db('select title from books')]; g=sira(BAS); print(g); i=g[0]
     x,y1=yer(i)
     if int(api)>=30:
         sh(f'input motionevent DOWN {x} {y1}; input motionevent MOVE {x} {y1+60}; input motionevent MOVE {x} {H//2}; input motionevent MOVE {x} {H-40}; input motionevent MOVE {x} {H-30}'); time.sleep(5); shot('85-kenarda'); sh(f'input motionevent UP {x} {H-30}'); time.sleep(2)
-    else: sh(f'input swipe {x} {y1} {x} {H-10} 9000'); time.sleep(2)
+    else: sh(f'input swipe {x} {y1} {x} {H*2} 9000'); time.sleep(2)
     v=vt('Hepsi'); print(v); ok('kenarda liste kaydi, ilk kitap sona gitti',v[-1]==i and len(v)==15 and no('Hepsi')==list(range(1,16)),v); ok('otekilerin sirasi bozulmadi',v[:len(g)-1]==g[1:],(g,v)); shot('86-sonda')
-    x,y1=yer(i); sh(f'input swipe {x} {y1} {x} {int(H*.02)} 9000'); time.sleep(3); v2=vt('Hepsi'); ok('yukari kenarda da kaydi, basa dondu',v2==[i]+v[:-1],v2); t=texts(); ok('pencere basta, ayni sira',sira(BAS,t)==v2[:len(sira(BAS,t))],t)
+    x,y1=yer(i); sh(f'input swipe {x} {y1} {x} {-H} 9000'); time.sleep(3); v2=vt('Hepsi'); ok('yukari kenarda da kaydi, basa dondu',v2==[i]+v[:-1],v2); t=texts(); ok('pencere basta, ayni sira',sira(BAS,t)==v2[:len(sira(BAS,t))],t)
     b=v2[1]; tap(b,long=True,exact=True); tap('Kitap bilgisini düzenle'); tap('Okunacak',last=True); tap('Kaydet'); ok('bilgi kaydedince karisik serinin sirasi durdu',vt('Hepsi')==v2 and no('Hepsi')==list(range(1,16)),(vt('Hepsi'),no('Hepsi'))); 
     if has('Kitap bilgisini düzenle') and not has('Kütüphane'): geri()
     stop(); start(5); acik('Hepsi'); t=texts(); ok('yeniden acinca karisik sira duruyor',sira(BAS,t)==v2[:len(sira(BAS,t))],(t,v2)); geri()
+    print('LOG',sh('logcat -d -s DENEME'))
 if KISIM=='b':
     tap('Diğer'); tap('Tema',exact=True); tap('Gece',exact=True); acik()
     for s in ('window_animation_scale','transition_animation_scale','animator_duration_scale'): sh(f'settings put global {s} 1')

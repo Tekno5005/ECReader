@@ -35,6 +35,7 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
         before = ids
         offset = 0f
         dragged = id
+        android.util.Log.i("DENEME", "basla $id ${draggedRow()?.index}")
     }
 
     fun drag(distance: Float) {
@@ -43,11 +44,13 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
     }
 
     fun drop() {
+        android.util.Log.i("DENEME", "birak ${ids.indexOf(dragged)}")
         dragged = null
         if (ids != before) onChange(ids)
     }
 
     fun cancel() {
+        android.util.Log.i("DENEME", "iptal ${ids.indexOf(dragged)}")
         dragged = null
         ids = before
     }
@@ -88,7 +91,7 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
 
     /** Sürüklenen satırı, üst kenarına en yakın yere geçirir. */
     private fun settle() {
-        val row = draggedRow() ?: return
+        val row = draggedRow() ?: return Unit.also { android.util.Log.i("DENEME", "satir yok ${list.layoutInfo.visibleItemsInfo.map { it.index }} hedef ${ids.indexOf(dragged)}") }
         // Önceki yer değiştirme henüz yerleşmedi; ölçüler eskidir.
         if (ids.getOrNull(row.index) != dragged) return
         val top = row.offset + offset
@@ -103,6 +106,7 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
         if (list.firstVisibleItemIndex in listOf(row.index, target.index)) {
             list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         }
+        android.util.Log.i("DENEME", "tasi ${row.index} -> ${target.index} ilk ${list.firstVisibleItemIndex} ${list.firstVisibleItemScrollOffset}")
         ids = ids.toMutableList().apply { add(target.index, removeAt(row.index)) }
         offset = top - topAt(target)
     }
