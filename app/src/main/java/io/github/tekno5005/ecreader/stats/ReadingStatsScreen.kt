@@ -43,9 +43,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.ui.components.BackButton
@@ -258,7 +260,8 @@ private fun GridRow(label: String, cells: @Composable RowScope.() -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            modifier = Modifier.width(28.dp),
+            // Yazı boyutuyla büyür; sığmayan harf kesilmesin.
+            modifier = Modifier.width(with(LocalDensity.current) { 28.sp.toDp() }),
         )
         cells()
     }

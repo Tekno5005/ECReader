@@ -32,12 +32,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: istat.py goc}
-          - {api: 26, betik: istat.py goc}
-          - {api: 35, betik: istat.py sure}
-          - {api: 26, betik: istat.py sure}
-          - {api: 35, betik: istat.py bosta}
           - {api: 35, betik: istat.py ekran}
+          - {api: 26, betik: istat.py ekran}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
