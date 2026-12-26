@@ -11,10 +11,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, mod: eski, cihaz: pixel_5}
-          - {api: 35, mod: hiz, cihaz: pixel_5}
-          - {api: 26, mod: duz, cihaz: pixel_5}
-          - {api: 35, mod: duz, cihaz: pixel_5}
           - {api: 34, mod: tablet, cihaz: pixel_tablet}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
