@@ -85,6 +85,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -170,6 +171,7 @@ fun LibraryScreen(
     }
     val writeRequest by vm.writeRequest.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // Diyaloglar kimlikle tutulur; içerik her zaman güncel durumdan okunur.
     var sheetFor by remember { mutableStateOf<Long?>(null) }
@@ -239,6 +241,7 @@ fun LibraryScreen(
             },
             editSeries = { editSeries(it.name, null) },
             dissolveSeries = { dissolveSeries = it },
+            shareSeries = { scope.launch { shareSeries(context, it) } },
             share = { shareBook(context, it.book) },
             remove = { removeFor = it },
             restore = vm::restore,
