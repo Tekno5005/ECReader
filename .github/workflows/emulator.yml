@@ -4,7 +4,6 @@ on:
     branches: [metin-secme-deneme]
 permissions:
   contents: read
-concurrency: {group: emulator-metin, cancel-in-progress: true}
 jobs:
   derle:
     runs-on: ubuntu-24.04
