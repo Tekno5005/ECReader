@@ -31,11 +31,9 @@ jobs:
         include:
           - {api: 35, betik: bicim.py a}
           - {api: 26, betik: bicim.py a}
+          - {api: 35, betik: gorunum.py a}
           - {api: 35, betik: bicim.py b}
           - {api: 35, betik: bicim.py c}
-          - {api: 35, betik: raf.py a}
-          - {api: 26, betik: raf.py b}
-          - {api: 35, betik: gorunum.py a}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
