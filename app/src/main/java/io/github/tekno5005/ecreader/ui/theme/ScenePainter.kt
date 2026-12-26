@@ -23,8 +23,10 @@ import androidx.compose.ui.unit.IntSize
 import io.github.tekno5005.ecreader.themes.ParticleMotion
 import io.github.tekno5005.ecreader.themes.Particles
 import io.github.tekno5005.ecreader.themes.Scene
+import io.github.tekno5005.ecreader.themes.Sea
 import io.github.tekno5005.ecreader.themes.Sprite
 import io.github.tekno5005.ecreader.themes.Waves
+import io.github.tekno5005.ecreader.ui.theme.sea.SeaImage
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -32,7 +34,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** [scene]'i [size] büyüklüğünde bir alana, verilen andaki hâliyle çizer. */
+/**
+ * [scene]'i [size] büyüklüğünde bir alana çizer. [prepare] uzun sürebilen hesabı ekranı bekletmeden, başka iş parçacığında
+ * yapabilir; [draw] hazırlanan anı çizer.
+ */
 class ScenePainter(private val scene: Scene, private val size: Size, density: Density) {
     /** Dp'yi piksele çevirir. */
     private val dp = density.density
@@ -49,13 +54,22 @@ class ScenePainter(private val scene: Scene, private val size: Size, density: De
     /** Parçacığın yeri ve ayrı düşen zamanlaması, 0-1. */
     private class Seed(val x: Float, val y: Float, val phase: Float)
 
-    fun draw(to: DrawScope, seconds: Double) = with(to) {
+    /** Sahnenin bir anı. Yalnızca son hazırlanan ile bir önceki çizilebilir: deniz resimlerinin yeri sırayla kullanılır. */
+    class Frame internal constructor(internal val seconds: Double, internal val sea: ImageBitmap?)
+
+    private val sea = scene.layers.filterIsInstance<Sea>().singleOrNull()?.let { SeaImage(it, size, dp, pixel) }
+
+    fun prepare(seconds: Double) = Frame(seconds, sea?.draw(seconds))
+
+    fun draw(to: DrawScope, frame: Frame) = with(to) {
+        val seconds = frame.seconds
         drawSky()
         scene.layers.forEachIndexed { i, layer ->
             when (layer) {
                 is Waves -> drawWaves(layer, seconds)
                 is Particles -> seeds[i].forEach { drawParticle(layer, it, seconds) }
                 is Sprite -> drawSprite(layer, images.getValue(layer), seconds)
+                is Sea -> drawSea(checkNotNull(sea), checkNotNull(frame.sea))
             }
         }
     }
@@ -173,6 +187,13 @@ class ScenePainter(private val scene: Scene, private val size: Size, density: De
             }
         }
     }
+
+    private fun DrawScope.drawSea(sea: SeaImage, image: ImageBitmap) = drawImage(
+        image,
+        dstOffset = IntOffset(0, sea.top),
+        dstSize = IntSize(image.width * sea.cell, image.height * sea.cell),
+        filterQuality = if (pixel > 0) FilterQuality.None else FilterQuality.Low,
+    )
 
     private fun image(sprite: Sprite): ImageBitmap {
         val image = ImageBitmap(sprite.rows.maxOf { it.length }, sprite.rows.size)
