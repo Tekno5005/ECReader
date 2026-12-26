@@ -11,6 +11,7 @@ jobs:
       matrix:
         include:
           - {kod: yeni, commit: ''}
+          - {kod: v013, commit: 557d0705f02d40bbbf0027d086f91c706913b53a}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {fetch-depth: 0}
@@ -29,13 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: raf.py}
-          - {api: 26, betik: raf.py}
-          - {api: 35, betik: gorunum.py a}
-          - {api: 26, betik: gorunum.py a}
-          - {api: 35, betik: gorunum.py b}
-          - {api: 35, betik: gorunum.py c}
-          - {api: 26, betik: gorunum.py c}
+          - {api: 35, betik: islem.py}
+          - {api: 26, betik: islem.py}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35

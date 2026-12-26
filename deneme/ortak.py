@@ -31,10 +31,15 @@ def tap(label,long=False,exact=False,last=False,quiet=False):
     sh(f'input swipe {x} {y} {x} {y} 900' if long else f'input tap {x} {y}'); time.sleep(2); return True
 def swipe(up=True): sh(f'input swipe {W//2} {int(H*(.75 if up else .35))} {W//2} {int(H*(.35 if up else .75))} 400'); time.sleep(1.2)
 def find(label,n=5):
+    """Listede bulur ve ekranin ortasina getirir: alttaki dugme (Klasör ekle) ustunu ortmesin."""
     for _ in range(n): sh(f'input swipe {W//2} {int(H*.35)} {W//2} {int(H*.8)} 150')
-    time.sleep(5)
+    time.sleep(4)
     for _ in range(n+4):
-        if nodes(label,True): return True
+        f=nodes(label,True)
+        if f:
+            y=box(f[-1])[1]
+            if y>H*.6: sh(f'input swipe {W//2} {int(H*.7)} {W//2} {int(H*.7-(y-H*.45))} 900'); time.sleep(1.5)
+            return True
         swipe(); time.sleep(1)
     print('   !! listede yok:',label,texts()); fails.append('liste: '+label); return False
 def pull():
