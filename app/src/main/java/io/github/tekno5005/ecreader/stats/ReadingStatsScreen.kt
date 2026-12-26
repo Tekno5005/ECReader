@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -90,7 +91,7 @@ fun ReadingStatsScreen(database: AppDatabase, onBack: () -> Unit) {
     val stats by remember(database) { observeStats(database) }.collectAsStateWithLifecycle(initialValue = null)
     AppScaffold(
         topBar = {
-            TopAppBar(title = { Text("Okuma istatistikleri") }, navigationIcon = { BackButton(onBack) })
+            TopAppBar(title = { FittingText("Okuma istatistikleri") }, navigationIcon = { BackButton(onBack) })
         },
     ) { padding ->
         val loaded = stats ?: return@AppScaffold
@@ -204,7 +205,7 @@ private fun RowScope.DayBar(day: LocalDate, minutes: Long?, longest: Long, today
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (height < 1f) Spacer(Modifier.weight(1f - height))
-        Text(minutes?.toString().orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        FittingText(minutes?.toString().orEmpty(), style = MaterialTheme.typography.labelLarge)
         if (height > 0f) {
             Box(
                 Modifier.weight(height).padding(horizontal = 6.dp).widthIn(max = 48.dp).fillMaxWidth()
@@ -212,11 +213,10 @@ private fun RowScope.DayBar(day: LocalDate, minutes: Long?, longest: Long, today
             )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        Text(
+        FittingText(
             if (today) "Bugün" else day.dayOfWeek.shortName(),
             style = MaterialTheme.typography.labelMedium,
             color = if (today) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
             modifier = Modifier.padding(top = 4.dp),
         )
     }

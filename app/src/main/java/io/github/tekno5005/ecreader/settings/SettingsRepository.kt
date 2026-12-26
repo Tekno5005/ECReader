@@ -65,6 +65,11 @@ class SettingsRepository(private val context: Context) {
         if (style.font is UserFont && style.font !in fonts) style.copy(font = BuiltInFont.LITERATA) else style
     }.distinctUntilChanged()
 
+    /** Menülerin yazısı. Seçili yazı tipi kaldırıldıysa ya da yedekten dönen ayarda dosyası yoksa varsayılanı geçerlidir. */
+    val menuText: Flow<MenuText> = combine(read { it[KEY_MENU_FONT] to it[KEY_MENU_SIZE] }, userFonts.all) { (font, size), added ->
+        MenuText((MenuText.FONTS + added).firstOrNull { it.id == font } ?: ThemeOwnFont, size ?: 1.0)
+    }.distinctUntilChanged()
+
     val epubPageTurn: Flow<PageTurn> = enumPref(KEY_EPUB_TURN, PageTurn.HORIZONTAL)
     val pdfPageTurn: Flow<PageTurn> = enumPref(KEY_PDF_TURN, PageTurn.VERTICAL)
     val twoPagesLandscape: Flow<Boolean> = pref(KEY_TWO_PAGES, true)
@@ -126,6 +131,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setAccent(accent: AccentColor) = put(KEY_ACCENT, accent.name)
+    suspend fun setMenuFont(font: ReadingFont) = put(KEY_MENU_FONT, font.id)
+    suspend fun setMenuTextSize(size: Double) = put(KEY_MENU_SIZE, size)
     suspend fun setLibrarySort(sort: LibrarySort) = put(KEY_SORT, sort.name)
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = put(KEY_VIEW, mode.name)
     suspend fun setShowContinueReading(on: Boolean) = put(KEY_CONTINUE, on)
@@ -207,6 +214,8 @@ class SettingsRepository(private val context: Context) {
         private val KEY_THEME = stringPreferencesKey("theme_mode")
         private val KEY_INSTALLED_THEME = stringPreferencesKey("installed_theme")
         private val KEY_ACCENT = stringPreferencesKey("accent_color")
+        private val KEY_MENU_FONT = stringPreferencesKey("menu_font")
+        private val KEY_MENU_SIZE = doublePreferencesKey("menu_text_size")
         private val KEY_SORT = stringPreferencesKey("library_sort")
         private val KEY_VIEW = stringPreferencesKey("library_view")
         private val KEY_CONTINUE = booleanPreferencesKey("show_continue_reading")

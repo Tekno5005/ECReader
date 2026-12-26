@@ -8,6 +8,7 @@ package io.github.tekno5005.ecreader.sync
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.FittingText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,7 +50,7 @@ fun PairingScreen(pairing: Pairing, onBack: () -> Unit) {
     LaunchedEffect(pairing, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { pairing.open() } }
 
     AppScaffold(
-        topBar = { TopAppBar(title = { Text("Cihaz eşleştir") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { FittingText("Cihaz eşleştir") }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -117,7 +119,7 @@ private fun Compare(step: PairingStep.Compare, onAnswer: (Boolean) -> Unit) {
         "Kod farklıysa ya da diğer cihazda kod yoksa eşleştirmeyin: aynı ağdaki başka biri araya girmeye çalışıyor olabilir.",
         style = MaterialTheme.typography.bodyMedium,
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onAnswer(false) }) { Text("Farklı") }
         Button(shape = MaterialTheme.shapes.small, onClick = { onAnswer(true) }) { Text("Aynı, eşleştir") }
     }

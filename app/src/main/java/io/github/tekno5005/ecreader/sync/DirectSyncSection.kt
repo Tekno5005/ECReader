@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.sync
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,7 +59,7 @@ fun DirectSyncSection(direct: DirectSync, onPair: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onPair) { Text("Cihaz eşleştir") }
         if (devices.isNotEmpty()) {
             Button(shape = MaterialTheme.shapes.small, onClick = direct::syncNow) { Text("Şimdi eşitle") }

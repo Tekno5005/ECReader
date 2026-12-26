@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,8 +27,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -136,6 +139,7 @@ import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ChapterRow
 import io.github.tekno5005.ecreader.ui.components.ChapterSheet
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import io.github.tekno5005.ecreader.ui.components.findChapters
 import io.github.tekno5005.ecreader.ui.theme.LocalPageColors
@@ -180,7 +184,7 @@ fun PluginsScreen(
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Eklentiler") },
+                title = { FittingText("Eklentiler") },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     IconButton(onClick = { refreshKey++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Yenile") }
@@ -268,6 +272,7 @@ fun PluginsScreen(
                     "güvendiğiniz kaynaklardan eklenti kurun.\n\nİmza (SHA-256): " +
                     plugin.certSha256.take(16).chunked(4).joinToString(" ") + "…\n" +
                     "İmza değişirse eklenti otomatik olarak devre dışı kalır.",
+                modifier = Modifier.verticalScroll(rememberScrollState()),
             )
         }
     }
@@ -369,7 +374,7 @@ fun SourceScreen(
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { Text(info?.name ?: "Kaynak", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { FittingText(info?.name ?: "Kaynak") },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     settings?.let {
@@ -605,7 +610,7 @@ fun NovelScreen(
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { Text(novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { FittingText(novel?.title ?: "") },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (loading && novel != null) {
@@ -814,7 +819,7 @@ private fun PluginChapterScreen(
         modifier = Modifier.keepScreenOnWhileReading(settings),
         topBar = {
             TopAppBar(
-                title = { Text(content?.title ?: novel?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { FittingText(content?.title ?: novel?.title ?: "") },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     IconButton(
@@ -924,7 +929,7 @@ private fun PluginChapterScreen(
                         )
                     }
                     item {
-                        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        FlowRow(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { open(index - 1) }) { Text("Önceki") }
                             OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { showChapters = true }) { Text("Bölümler") }
                             OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index + 1 < count, onClick = { open(index + 1) }) { Text("Sonraki") }

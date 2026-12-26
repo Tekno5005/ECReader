@@ -27,10 +27,12 @@ import io.github.tekno5005.ecreader.reader.SelectionMenu
 import io.github.tekno5005.ecreader.reader.VolumeKeys
 import io.github.tekno5005.ecreader.reader.epub.OfflinePages
 import io.github.tekno5005.ecreader.settings.AccentColor
+import io.github.tekno5005.ecreader.settings.MenuText
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.themes.AppTheme
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
  * Tek Activity. FragmentActivity çünkü Readium'un EPUB navigator'ı bir Fragment
@@ -43,7 +45,7 @@ class MainActivity : FragmentActivity() {
     /** "Birlikte aç" veya "Paylaş" ile gelen dosya; açılınca null olur. */
     private val incomingFile = MutableStateFlow<Uri?>(null)
 
-    private class Selected(val theme: AppTheme?)
+    private class Selected(val theme: AppTheme?, val menuText: MenuText)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -115,9 +117,12 @@ class MainActivity : FragmentActivity() {
             val orientation by container.settings.orientation.collectAsStateWithLifecycle(initialValue = null)
             LaunchedEffect(orientation) { orientation?.let { requestedOrientation = it.request } }
             // null = ayar henüz okunmadı; o anda çizilseydi kurulu temadan önce uygulamanın kendi görünümü parlardı.
-            val theme by produceState<Selected?>(null) { container.settings.installedTheme.collect { value = Selected(it?.theme) } }
-            theme?.let {
-                ECReaderTheme(themeMode = themeMode, accent = accent, theme = it.theme) {
+            val selected by produceState<Selected?>(null) {
+                combine(container.settings.installedTheme, container.settings.menuText) { theme, text -> Selected(theme?.theme, text) }
+                    .collect { value = it }
+            }
+            selected?.let {
+                ECReaderTheme(themeMode, accent, it.theme, it.menuText, container.settings.userFonts) {
                     ECReaderNavHost(container = container, noticeBook = noticeBook, incomingFile = incomingFile)
                 }
             }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import java.text.Collator
 import java.util.Locale
 
@@ -143,7 +144,7 @@ private fun BookPicker(
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Vazgeç") }
                 },
-                title = { Text(title) },
+                title = { FittingText(title) },
                 actions = {
                     TextButton(
                         enabled = name.isNotBlank() && problem == null && chosen.isNotEmpty(),

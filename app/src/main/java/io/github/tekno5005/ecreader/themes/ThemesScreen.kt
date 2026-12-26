@@ -53,6 +53,7 @@ import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -91,7 +92,7 @@ fun ThemesScreen(settings: SettingsRepository, onBack: () -> Unit) {
     }
 
     AppScaffold(
-        topBar = { TopAppBar(title = { Text("Tema kur") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { FittingText("Tema kur") }, navigationIcon = { BackButton(onBack) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
@@ -132,7 +133,7 @@ fun ThemesScreen(settings: SettingsRepository, onBack: () -> Unit) {
             Card(border = cardBorder()) {
                 Text(
                     "Temalar menüleri, kütüphaneyi, panelleri ve pencereleri değiştirir. Kitap sayfaları okuma ayarlarındaki " +
-                        "renk düzeninde kalır.",
+                        "renk düzeninde kalır. “Menü yazısı” ayarında bir yazı tipi seçtiyseniz temanınki yerine o kullanılır.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(16.dp),
                 )

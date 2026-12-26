@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -37,8 +38,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
+import io.github.tekno5005.ecreader.reader.family
 import io.github.tekno5005.ecreader.settings.AccentColor
+import io.github.tekno5005.ecreader.settings.BuiltInFont
+import io.github.tekno5005.ecreader.settings.MenuText
+import io.github.tekno5005.ecreader.settings.ReadingFont
 import io.github.tekno5005.ecreader.settings.ThemeMode
+import io.github.tekno5005.ecreader.settings.UserFont
+import io.github.tekno5005.ecreader.settings.UserFonts
 import io.github.tekno5005.ecreader.themes.AppTheme
 import io.github.tekno5005.ecreader.themes.ThemeColors
 import io.github.tekno5005.ecreader.themes.ThemeCorners
@@ -176,30 +183,43 @@ private fun ThemeFont.family(assets: AssetManager): FontFamily = when (this) {
     ThemeFont.SANS -> FontFamily.SansSerif
     ThemeFont.SERIF -> FontFamily.Serif
     ThemeFont.MONO -> FontFamily.Monospace
-    ThemeFont.ROUNDED, ThemeFont.PIXEL -> FontFamily(
-        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map {
-            Font(file!!, assets, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
-        },
-    )
+    ThemeFont.ROUNDED, ThemeFont.PIXEL -> weights { weight, axis -> Font(file!!, assets, weight, variationSettings = axis) }
 }
 
-private fun Typography.with(family: FontFamily) = copy(
-    displayLarge = displayLarge.copy(fontFamily = family),
-    displayMedium = displayMedium.copy(fontFamily = family),
-    displaySmall = displaySmall.copy(fontFamily = family),
-    headlineLarge = headlineLarge.copy(fontFamily = family),
-    headlineMedium = headlineMedium.copy(fontFamily = family),
-    headlineSmall = headlineSmall.copy(fontFamily = family),
-    titleLarge = titleLarge.copy(fontFamily = family),
-    titleMedium = titleMedium.copy(fontFamily = family),
-    titleSmall = titleSmall.copy(fontFamily = family),
-    bodyLarge = bodyLarge.copy(fontFamily = family),
-    bodyMedium = bodyMedium.copy(fontFamily = family),
-    bodySmall = bodySmall.copy(fontFamily = family),
-    labelLarge = labelLarge.copy(fontFamily = family),
-    labelMedium = labelMedium.copy(fontFamily = family),
-    labelSmall = labelSmall.copy(fontFamily = family),
+/** Kullanıcının menüler için seçtiği yazı tipi; null = temanınki. */
+@OptIn(ExperimentalTextApi::class)
+private fun ReadingFont.menuFamily(assets: AssetManager, userFonts: UserFonts): FontFamily? = when {
+    this is BuiltInFont && regular != null -> weights { weight, axis -> Font(regular, assets, weight, variationSettings = axis) }
+    this is UserFont && userFonts.hasWeights(this) ->
+        weights { weight, axis -> Font(userFonts.file(this), weight, variationSettings = axis) }
+    else -> family(assets, userFonts)
+}
+
+private fun weights(font: (FontWeight, FontVariation.Settings) -> Font) = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map { font(it, FontVariation.Settings(FontVariation.weight(it.weight))) },
 )
+
+/** @param family null = telefonun yazı tipi */
+private fun Typography.with(family: FontFamily?, size: Float): Typography {
+    fun TextStyle.adjusted() = copy(fontFamily = family ?: fontFamily, fontSize = fontSize * size, lineHeight = lineHeight * size)
+    return copy(
+        displayLarge = displayLarge.adjusted(),
+        displayMedium = displayMedium.adjusted(),
+        displaySmall = displaySmall.adjusted(),
+        headlineLarge = headlineLarge.adjusted(),
+        headlineMedium = headlineMedium.adjusted(),
+        headlineSmall = headlineSmall.adjusted(),
+        titleLarge = titleLarge.adjusted(),
+        titleMedium = titleMedium.adjusted(),
+        titleSmall = titleSmall.adjusted(),
+        bodyLarge = bodyLarge.adjusted(),
+        bodyMedium = bodyMedium.adjusted(),
+        bodySmall = bodySmall.adjusted(),
+        labelLarge = labelLarge.adjusted(),
+        labelMedium = labelMedium.adjusted(),
+        labelSmall = labelSmall.adjusted(),
+    )
+}
 
 /**
  * Arayüzün çözülmüş teması (SYSTEM -> LIGHT/NIGHT). Okuyucuda sayfa çevresindeki
@@ -217,6 +237,9 @@ val LocalPageTheme = staticCompositionLocalOf { ThemeMode.LIGHT }
 /** Kurulu tema; null = uygulamanın kendi görünümü. */
 val LocalAppTheme = staticCompositionLocalOf<AppTheme?> { null }
 
+/** Menü yazısının büyütme oranı; [MaterialTheme.typography] buna göre büyütülmüştür. */
+val LocalMenuTextSize = staticCompositionLocalOf { 1f }
+
 /** Uygulamanın kendi renkleri. Kurulu tema kitap sayfasına ve çevresine karışmaz; orada bunlar geçerlidir (bkz. [OnPage]). */
 val LocalPageColors = staticCompositionLocalOf { lightColors(AccentColor.GRAY) }
 
@@ -231,7 +254,14 @@ fun pageThemeFor(themeMode: ThemeMode): ThemeMode = when (themeMode) {
 }
 
 @Composable
-fun ECReaderTheme(themeMode: ThemeMode, accent: AccentColor, theme: AppTheme?, content: @Composable () -> Unit) {
+fun ECReaderTheme(
+    themeMode: ThemeMode,
+    accent: AccentColor,
+    theme: AppTheme?,
+    menuText: MenuText,
+    userFonts: UserFonts,
+    content: @Composable () -> Unit,
+) {
     val resolved = when (themeMode) {
         ThemeMode.SYSTEM -> if (isSystemInDarkTheme()) ThemeMode.NIGHT else ThemeMode.LIGHT
         else -> themeMode
@@ -246,7 +276,9 @@ fun ECReaderTheme(themeMode: ThemeMode, accent: AccentColor, theme: AppTheme?, c
     val colors = remember(pageColors, theme) { theme?.let { themeColors(it.colors) } ?: pageColors }
     val shapes = remember(theme) { theme?.let(::shapesOf) ?: SharpShapes }
     val assets = LocalContext.current.assets
-    val typography = remember(assets, theme) { theme?.let { Typography().with(it.font.family(assets)) } ?: Typography() }
+    val typography = remember(assets, theme, menuText) {
+        Typography().with(menuText.font.menuFamily(assets, userFonts) ?: theme?.font?.family(assets), menuText.size.toFloat())
+    }
     val darkIcons = if (theme != null) !theme.colors.text.isLight() else resolved != ThemeMode.NIGHT
 
     val view = LocalView.current
@@ -267,6 +299,7 @@ fun ECReaderTheme(themeMode: ThemeMode, accent: AccentColor, theme: AppTheme?, c
         LocalPageTheme provides pageThemeFor(themeMode),
         LocalAppTheme provides theme,
         LocalPageColors provides pageColors,
+        LocalMenuTextSize provides menuText.size.toFloat(),
     ) {
         MaterialTheme(colorScheme = colors, shapes = shapes, typography = typography, content = content)
     }

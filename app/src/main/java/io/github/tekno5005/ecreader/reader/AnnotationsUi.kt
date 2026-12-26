@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -50,6 +51,7 @@ import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
+import io.github.tekno5005.ecreader.ui.theme.LocalMenuTextSize
 
 /** Kitabın yer imleri, notları ve vurguları; dokununca o konuma gidilir. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,10 +70,16 @@ fun AnnotationsSheet(
     val notes = items.filter { it.kind == AnnotationKind.NOTE }
     val highlights = items.filter { it.highlight != null }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        PrimaryTabRow(selectedTabIndex = tab) {
+        val tabs = @Composable {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Yer imleri (${bookmarks.size})") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Notlar (${notes.size})") })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Vurgular (${highlights.size})") })
+        }
+        // Büyütülen yazıda üç başlık dar ekrana sığmaz; sekmeler yana kayar.
+        if (LocalMenuTextSize.current > 1f) {
+            PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp, tabs = tabs)
+        } else {
+            PrimaryTabRow(selectedTabIndex = tab, tabs = tabs)
         }
         val list = listOf(bookmarks, notes, highlights)[tab]
         if (list.isEmpty()) {

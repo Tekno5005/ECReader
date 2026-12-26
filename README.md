@@ -95,6 +95,8 @@ isteğe bağlı ayrı APK'lardır.
   zekânıza verip istediğiniz görünümü anlatın, hazırladığı dosyayı aynı ekrandan seçin. Tema kod içermez; hatalı ya da
   yazıları okunmayan dosya kurulmaz, neyin yanlış olduğu söylenir. Kitap sayfaları değişmez. Biçim:
   [tema-tarifi.txt](app/src/main/assets/themes/tema-tarifi.txt).
+- **Menü yazısı:** menülerin, kütüphanenin ve pencerelerin yazı boyutu (%80–150) ve tipi kitap sayfasınınkinden ayrı seçilir
+  (**⋮ → Menü yazısı**). Telefondan eklenen yazı tipleri de kullanılır. Seçilen yazı tipi kurulu temanınkinin yerine geçer.
 
 ## Mimari
 Tek modül, paketlere bölünmüş:
