@@ -47,7 +47,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.ui.components.BackButton
@@ -260,8 +259,8 @@ private fun GridRow(label: String, cells: @Composable RowScope.() -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            // Yazı boyutuyla büyür; sığmayan harf kesilmesin.
-            modifier = Modifier.width(with(LocalDensity.current) { 28.sp.toDp() }),
+            // Üç harf, telefonun yazı boyutu büyütülse de sığar.
+            modifier = Modifier.width(with(LocalDensity.current) { MaterialTheme.typography.labelSmall.fontSize.toDp() } * 3),
         )
         cells()
     }

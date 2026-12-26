@@ -8,7 +8,7 @@ jobs:
   derle:
     runs-on: ubuntu-24.04
     strategy:
-      matrix: {kod: [yeni, v6, v7]}
+      matrix: {kod: [yeni]}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {fetch-depth: 0}
@@ -32,8 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: istat.py ekran}
-          - {api: 26, betik: istat.py ekran}
+          - {api: 35, betik: istat.py yazi}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45

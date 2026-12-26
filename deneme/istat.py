@@ -121,4 +121,9 @@ if K=='ekran':
     for nm,w,h,d in (('20-fold-ic',1812,2176,420),('21-tablet-yatay',2560,1600,320),('22-dar',904,2316,420)):
         size(w,h,d); stop(); start(5); stats(); shot(nm); swipe(); shot(nm+'-alt'); back()
     size(1812,2176,420); stop(); start(4); tap('Diğer'); tap('Tema'); tap('Gece',exact=True); stats(); shot('23-fold-gece'); back(); size(0,0,0)
+if K=='yazi':
+    fresh('yeni'); stop(); n=daynow()
+    edit(lambda c: [c.execute('insert into reading_days values(?,?)',(n-i,(i*37%90)*60000)) for i in range(120)])
+    for o in ('1.0','1.3','2.0'):
+        sh(f'settings put system font_scale {o}'); stop(); start(5); stats(); t=texts(); print(t); shot('yazi-'+o); swipe(); shot('yazi-alt-'+o); back()
 crashcheck(); print('\nSONUC API',api,K,'KALAN:',fails); sys.exit(bool(fails))
