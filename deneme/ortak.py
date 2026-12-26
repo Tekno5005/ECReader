@@ -76,7 +76,7 @@ def prefs(**kw):
         out+=fld(1,fld(1,k.encode())+fld(2,val))
     open('/tmp/p','wb').write(out); adb('push','/tmp/p','/data/local/tmp/p'); sh('chmod 644 /data/local/tmp/p')
     sh(f"run-as {P} sh -c 'mkdir -p files/datastore; cp /data/local/tmp/p files/datastore/settings.preferences_pb'")
-KEYS={}
+KEYS={}; EK={}
 def words(*ws):
     def f(c):
         c.execute('delete from vocabulary')
@@ -84,7 +84,7 @@ def words(*ws):
     return f
 def open_book(name,theme='LIGHT',turn='HORIZONTAL',vocab=None,at=None,more=None,t=6,log=False):
     """Kitabi uygulamayi bastan baslatarak acar."""
-    stop(); prefs(theme_mode=theme,epub_page_turn=turn,pdf_page_turn='HORIZONTAL' if turn=='HORIZONTAL' else 'VERTICAL',auto_open_last=True)
+    stop(); prefs(theme_mode=theme,epub_page_turn=turn,pdf_page_turn='HORIZONTAL' if turn=='HORIZONTAL' else 'VERTICAL',auto_open_last=True,**EK)
     def f(c):
         if vocab is not None: words(*vocab)(c)
         c.execute('update books set lastOpenedAt=1'); c.execute('update books set lastOpenedAt=? where fileName=?',(int(time.time()*1000),name))

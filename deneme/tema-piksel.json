@@ -1,0 +1,84 @@
+{
+  "ecreaderTheme": 1,
+  "name": "Piksel Deniz",
+  "colors": {
+    "background": "#0E1238",
+    "surface": "#1B2154",
+    "text": "#F4F6FF",
+    "mutedText": "#B9C3EE",
+    "accent": "#FFD166",
+    "onAccent": "#1A1A2E",
+    "selected": "#3A3F8F",
+    "border": "#6C7BD0",
+    "danger": "#FF9B9B"
+  },
+  "font": "pixel",
+  "corners": { "style": "pixel", "size": 9 },
+  "borderWidth": 3,
+  "scene": {
+    "pixel": 4,
+    "sky": ["#0E1238", "#1C1F5E", "#3A2A72", "#5B3478"],
+    "layers": [
+      { "type": "particles", "color": "#FFFFFF", "count": 45, "size": 4, "motion": "twinkle" },
+      {
+        "type": "sprite",
+        "pixels": [
+          "....aaaa....",
+          "..aaaaaaaa..",
+          ".aabbaaaaaa.",
+          ".aabbaaaaaa.",
+          "aaaaaaaabbaa",
+          "aaaaaaaabbaa",
+          "aaaaaaaaaaaa",
+          "aaaabaaaaaaa",
+          ".aaaaaaaaaa.",
+          ".aaaaaabaaa.",
+          "..aaaaaaaa..",
+          "....aaaa...."
+        ],
+        "colors": { "a": "#66659E", "b": "#535189" },
+        "scale": 8,
+        "at": [[0.78, 0.62]]
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          "......aaaaa...........",
+          "...aaaaaaaaaaaa.......",
+          ".aaaaaaaaaaaaaaaaaa...",
+          "aaaaaaaaaaaaaaaaaaaaaa",
+          "..bbbbbbbbbbbbbbbbb..."
+        ],
+        "colors": { "a": "#4B4390", "b": "#3D367C" },
+        "scale": 4,
+        "at": [[0.2, 0.56], [0.65, 0.7]],
+        "drift": 5
+      },
+      { "type": "waves", "color": "#234A8C", "level": 0.24, "height": 20, "length": 180, "speed": 14 },
+      {
+        "type": "sprite",
+        "pixels": [
+          "........m........",
+          "......ssm........",
+          ".....sssms.......",
+          "....ssssmss......",
+          "...sssssmsss.....",
+          "..ssssssmssss....",
+          ".sssssssmsssss...",
+          "........m........",
+          "hhhhhhhhhhhhhhhhh",
+          ".hdhhdhhdhhdhhhh.",
+          "..hhhhhhhhhhhhh..",
+          "...ddddddddddd..."
+        ],
+        "colors": { "s": "#5C6196", "m": "#6E5A50", "h": "#7A4A3A", "d": "#5C352B" },
+        "scale": 4,
+        "at": [[0.3, 0.8]],
+        "drift": 10,
+        "bob": 6
+      },
+      { "type": "waves", "color": "#1D5E9E", "level": 0.18, "height": 16, "length": 140, "speed": -20 },
+      { "type": "waves", "color": "#17467F", "level": 0.11, "height": 12, "length": 110, "speed": 28 }
+    ]
+  }
+}
