@@ -14,7 +14,6 @@ r('SelectionBar.kt','        touching = event.actionMasked','        if (event.a
 r('SelectionBar.kt','        LaunchedEffect(key, ready) { if (ready)','        LaunchedEffect(key, ready) { '+L+'"hazir=$ready"); if (ready)')
 r("SelectionBar.kt","        current = mode\n","        current = mode\n        "+L+"\"mod acildi\")\n        page.setOnTouchListener { v, e -> var c: Class<*>? = v.javaClass; val d = mutableListOf<String>(); while (c != null && c != WebView::class.java) { c.declaredFields.filter { it.name in setOf(\"mIsBeingDragged\", \"isSelecting\", \"mGutterSize\", \"mLastMotionX\") }.forEach { it.isAccessible = true; d += it.name + \"=\" + it.get(v) }; c = c.superclass }; "+L+"\"sayfaya ${e.actionMasked} ${e.x.toInt()},${e.y.toInt()} scroll=${v.scrollX} $d\"); false }\n")
 r('SelectionBar.kt','        finished = true\n','        finished = true\n        '+L+'"mod kapandi")\n')
-r('SelectionBar.kt','    override fun hide(duration: Long) =\n','    override fun hide(duration: Long) =\n        '+L+'"gizle $duration").let {\n')
-r('SelectionBar.kt','ViewConfiguration.getDefaultActionModeHideDuration() else duration)\n','ViewConfiguration.getDefaultActionModeHideDuration() else duration) }\n')
 r('epub/EpubReaderScreen.kt','            val selected = flow?.currentSelection()','            '+L+'"istek ${request.action}")\n            val selected = flow?.currentSelection()')
 r('epub/EpubReaderScreen.kt','            request.mode.finish()\n','            '+L+'"secili ${selected?.text?.highlight}")\n            request.mode.finish()\n')
+r('SelectionBar.kt','        if (!SelectionMenu.touching) return\n','        '+L+'"gizle $duration")\n        if (!SelectionMenu.touching) return\n')

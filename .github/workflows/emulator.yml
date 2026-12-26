@@ -31,6 +31,15 @@ jobs:
       matrix:
         include:
           - {api: 35, betik: menu.py}
+          - {api: 26, betik: menu.py}
+          - {api: 35, betik: dogrudan.py}
+          - {api: 35, betik: panel.py}
+          - {api: 26, betik: panel.py}
+          - {api: 35, betik: pdf.py VERTICAL}
+          - {api: 35, betik: pdf.py HORIZONTAL}
+          - {api: 35, betik: epub.py HORIZONTAL}
+          - {api: 26, betik: epub.py HORIZONTAL}
+          - {api: 35, betik: epub.py CONTINUOUS}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
