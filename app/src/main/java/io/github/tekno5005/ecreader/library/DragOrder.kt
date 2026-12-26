@@ -5,7 +5,6 @@
  */
 package io.github.tekno5005.ecreader.library
 
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
@@ -35,7 +34,6 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
         before = ids
         offset = 0f
         dragged = id
-        android.util.Log.i("DENEME", "basla ${list.layoutInfo.visibleItemsInfo.map { it.index }} ilk ${list.firstVisibleItemIndex}/${list.firstVisibleItemScrollOffset} sira ${ids.indexOf(dragged)} kayma $offset")
     }
 
     fun drag(distance: Float) {
@@ -44,13 +42,11 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
     }
 
     fun drop() {
-        android.util.Log.i("DENEME", "birak ${list.layoutInfo.visibleItemsInfo.map { it.index }} ilk ${list.firstVisibleItemIndex}/${list.firstVisibleItemScrollOffset} sira ${ids.indexOf(dragged)} kayma $offset")
         dragged = null
         if (ids != before) onChange(ids)
     }
 
     fun cancel() {
-        android.util.Log.i("DENEME", "iptal ${list.layoutInfo.visibleItemsInfo.map { it.index }} ilk ${list.firstVisibleItemIndex}/${list.firstVisibleItemScrollOffset} sira ${ids.indexOf(dragged)} kayma $offset")
         dragged = null
         ids = before
     }
@@ -73,19 +69,20 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
 
     /** Sürükleme sürerken çalışır: satır kenarı aştıkça listeyi kaydırır. */
     suspend fun scrollAtEdges() {
-        while (true) {
-            withFrameNanos { }
-            val row = draggedRow() ?: continue
-            val top = row.offset + offset
-            val above = (top - list.layoutInfo.viewportStartOffset).coerceAtMost(0f)
-            val below = (top + row.size - list.layoutInfo.viewportEndOffset).coerceAtLeast(0f)
-            val beyond = (above + below).coerceIn(-row.size.toFloat(), row.size.toFloat())
-            if (beyond != 0f) {
-                val m = list.scrollBy(beyond * SCROLL_PER_FRAME)
-                offset += m
-                android.util.Log.i("DENEME", "kaydir $m satir ${row.index}@${row.offset} ${list.layoutInfo.visibleItemsInfo.map { it.index }} ilk ${list.firstVisibleItemIndex}/${list.firstVisibleItemScrollOffset} sira ${ids.indexOf(dragged)} kayma $offset")
-                settle()
-            }
+        // Kare işlevinin içinde: yeni sıra ve listenin yeri aynı karede çizilir. Sonraya kalırsa liste araya girip ilk
+        // satırı izler, sürüklenen satır görünümden çıkar ve sürükleme yarıda kesilir.
+        while (true) withFrameNanos { scrollIfBeyond() }
+    }
+
+    private fun scrollIfBeyond() {
+        val row = draggedRow() ?: return
+        val top = row.offset + offset
+        val above = (top - list.layoutInfo.viewportStartOffset).coerceAtMost(0f)
+        val below = (top + row.size - list.layoutInfo.viewportEndOffset).coerceAtLeast(0f)
+        val beyond = (above + below).coerceIn(-row.size.toFloat(), row.size.toFloat())
+        if (beyond != 0f) {
+            offset += list.dispatchRawDelta(beyond * SCROLL_PER_FRAME)
+            settle()
         }
     }
 
@@ -108,7 +105,6 @@ class DragOrder(private val list: LazyListState, initial: List<Long>, private va
         if (list.firstVisibleItemIndex in listOf(row.index, target.index)) {
             list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         }
-        android.util.Log.i("DENEME", "tasi ${row.index} -> ${target.index} ${list.layoutInfo.visibleItemsInfo.map { it.index }} ilk ${list.firstVisibleItemIndex}/${list.firstVisibleItemScrollOffset} sira ${ids.indexOf(dragged)} kayma $offset")
         ids = ids.toMutableList().apply { add(target.index, removeAt(row.index)) }
         offset = top - topAt(target)
     }

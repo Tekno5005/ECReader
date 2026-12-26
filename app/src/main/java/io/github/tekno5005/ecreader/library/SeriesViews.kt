@@ -135,7 +135,6 @@ private fun moveActions(order: DragOrder, id: Long): List<CustomAccessibilityAct
 
 @Composable
 private fun DragHandle(order: DragOrder, id: Long) {
-    androidx.compose.runtime.DisposableEffect(id) { onDispose { android.util.Log.i("DENEME", "atildi $id") } }
     Box(
         Modifier.size(48.dp).pointerInput(order, id) {
             awaitEachGesture {
@@ -147,7 +146,6 @@ private fun DragHandle(order: DragOrder, id: Long) {
                     order.drag(change.positionChange().y)
                     change.consume()
                 }
-                if (!released) android.util.Log.i("DENEME", "olay ${currentEvent.type} ${currentEvent.changes.map { "${it.id} ${it.position} basili=${it.pressed} tuketildi=${it.isConsumed}" }}")
                 if (released) order.drop() else order.cancel()
             }
         },

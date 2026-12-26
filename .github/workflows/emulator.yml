@@ -28,7 +28,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {api: 35, betik: sirala.py a}
+          - {api: 26, betik: sirala.py a}
           - {api: 35, betik: sirala.py d}
+          - {api: 35, betik: sirala.py b}
+          - {api: 35, betik: sirala.py c}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -50,3 +54,37 @@ jobs:
           sleep 15; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
           (which convert && python3 -c 'import PIL') || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick python3-pil)
           python3 deneme/${{ matrix.betik }}
+  esitle:
+    needs: derle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@v5
+        with: {pattern: apk-*, merge-multiple: true, path: /tmp}
+      - name: emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          ((which convert && python3 -c 'import PIL') || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick python3-pil)) >/dev/null
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          (yes || true) | $S/sdkmanager --licenses >/dev/null || true
+          export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          set -- 29 35
+          $S/sdkmanager --install "system-images;android-$1;google_apis;x86_64" "system-images;android-$2;google_apis;x86_64" emulator platform-tools >/dev/null
+          (sudo apt-get install -y -qq dnsmasq-base; sudo ip link add br0 type bridge; sudo ip addr add 10.0.2.2/24 dev br0; sudo ip link set br0 up
+          for n in 0 1; do sudo ip tuntap add dev tap$n mode tap user $USER; sudo ip link set tap$n master br0 up; done
+          sudo iptables -P FORWARD ACCEPT; sudo dnsmasq --interface=br0 --bind-interfaces --dhcp-range=10.0.2.100,10.0.2.150 --port=0) >/dev/null 2>&1
+          bas() {
+            if [ $2 -ge 31 ]; then X="-feature -WiFiPacketStream -wifi-tap tap$3"; else X="-net-tap tap$3"; fi
+            echo no | $S/avdmanager create avd -n t$1 -k "system-images;android-$2;google_apis;x86_64" -d pixel_5 >/dev/null
+            nohup emulator -avd t$1 -port $1 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2560 -cores 2 $X > /tmp/emu$1.log 2>&1 &
+          }
+          bas 5554 $1 0; bas 5556 $2 1
+          for P in 5554 5556; do
+            timeout 400 adb -s emulator-$P wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu$P.log; exit 1; }
+          done
+          sleep 15; for P in 5554 5556; do
+            for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb -s emulator-$P shell settings put global $s 0; done
+          done
+          python3 deneme/esitle.py
