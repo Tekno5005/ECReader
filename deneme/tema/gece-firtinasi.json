@@ -1,0 +1,2 @@
+{"ecreaderTheme":1,"name":"Gece Fırtınası","colors":{"background":"#0E1238","surface":"#1B2154","text":"#F4F6FF","mutedText":"#C9D1F2","accent":"#FFD98A","onAccent":"#1A1A2E","selected":"#3A3F8F","border":"#6C7BD0","danger":"#FF9B9B"},"font":"serif","corners":{"style":"round","size":12},"borderWidth":1,
+"scene":{"pixel":0,"sky":["#0B0E2C","#1A2356","#2A3B78"],"layers":[{"type":"particles","color":"#FFFFFF","count":40,"size":2,"motion":"twinkle"},{"type":"sea","water":["#2F5590","#234478","#183361","#10244A","#0A1734"],"foam":"#54709F","level":0.42,"height":170,"wind":-9}]}}

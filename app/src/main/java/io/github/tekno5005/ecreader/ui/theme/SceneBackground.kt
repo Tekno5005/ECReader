@@ -55,14 +55,17 @@ private fun sceneFrame(scene: Scene, painter: ScenePainter): State<ScenePainter.
     val frame = remember(painter) {
         // Sistem saati: ekranlar arasında geçerken sahne baştan başlamaz.
         val now = if (moving && ValueAnimator.areAnimatorsEnabled()) System.nanoTime() / 1e9 else 0.0
-        mutableStateOf(painter.prepare(now))
+        run { val start = System.nanoTime(); mutableStateOf(painter.prepare(now)).also { android.util.Log.i("DENIZ", "ilk ${(System.nanoTime() - start) / 1000}") } }
     }
     LaunchedEffect(lifecycle, painter) {
         if (!moving) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (ValueAnimator.areAnimatorsEnabled()) {
                 val seconds = withFrameNanos { it / 1e9 }
-                frame.value = withContext(Dispatchers.Default) { painter.prepare(seconds) }
+                frame.value = withContext(Dispatchers.Default) {
+                    val start = System.nanoTime(); val cpu = android.os.Debug.threadCpuTimeNanos()
+                    painter.prepare(seconds).also { android.util.Log.i("DENIZ", "kare ${(System.nanoTime() - start) / 1000} ${(android.os.Debug.threadCpuTimeNanos() - cpu) / 1000}") }
+                }
                 delay(if (scene.pixel > 0f) PIXEL_FRAME_MS else SMOOTH_FRAME_MS)
             }
         }

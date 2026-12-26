@@ -1,0 +1,120 @@
+{
+  "ecreaderTheme": 1,
+  "name": "Devre Dalgası Pürüzsüz",
+  "colors": {
+    "background": "#93B9A7",
+    "surface": "#E3EEE6",
+    "text": "#000000",
+    "mutedText": "#14231E",
+    "accent": "#0F3027",
+    "onAccent": "#F7FBF6",
+    "selected": "#6BB097",
+    "border": "#0B1210",
+    "danger": "#7A1414"
+  },
+  "font": "rounded",
+  "corners": {
+    "style": "cut",
+    "size": 10
+  },
+  "borderWidth": 2,
+  "scene": {
+    "pixel": 0,
+    "sky": ["#A9C9B9", "#93B9A7"],
+    "layers": [
+      {
+        "type": "sprite",
+        "pixels": [
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          ".",
+          ".",
+          ".",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+          "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+        ],
+        "colors": {
+          "s": "#6BA68F"
+        },
+        "scale": 3,
+        "at": [
+          [0.5, 0.63]
+        ],
+        "repeat": true
+      },
+      {
+        "type": "particles",
+        "color": "#F9FCF8",
+        "count": 24,
+        "size": 3,
+        "motion": "twinkle",
+        "sway": 8
+      },
+      {
+        "type": "sea",
+        "water": ["#A3C7B6", "#7DB09C", "#6BA68F", "#5B9B85", "#4A8A72", "#3F8069"],
+        "foam": "#F9FCF8",
+        "level": 0.4,
+        "height": 135,
+        "wind": 7
+      }
+    ]
+  }
+}
