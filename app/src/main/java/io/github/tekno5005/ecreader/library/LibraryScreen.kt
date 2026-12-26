@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Sync
@@ -135,6 +136,7 @@ fun LibraryScreen(
     onOpenPlugins: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenThemes: () -> Unit,
+    onOpenAppIcon: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenNovels: () -> Unit,
     onOpenManga: () -> Unit,
@@ -295,6 +297,7 @@ fun LibraryScreen(
                 onPlugins = onOpenPlugins,
                 onSync = onOpenSync,
                 onThemes = onOpenThemes,
+                onAppIcon = onOpenAppIcon,
                 onScreen = { showScreen = true },
                 onLicenses = onOpenLicenses,
             )
@@ -506,6 +509,7 @@ private fun LibraryTopBar(
     onPlugins: () -> Unit,
     onSync: () -> Unit,
     onThemes: () -> Unit,
+    onAppIcon: () -> Unit,
     onScreen: () -> Unit,
     onLicenses: () -> Unit,
 ) {
@@ -608,6 +612,7 @@ private fun LibraryTopBar(
                         // Kurulu tema vurgu rengini kendisi belirler.
                         if (look is BuiltInLook) Item("Arayüz rengi", Icons.Filled.Palette) { accentMenu = true }
                         Item("Tema kur", Icons.Filled.Brush, onThemes)
+                        Item("Uygulama simgesi", Icons.Filled.Apps, onAppIcon)
                         Item(
                             if (state.showContinueReading) "Son okunanları gizle" else "Son okunanları göster",
                             Icons.Filled.History,

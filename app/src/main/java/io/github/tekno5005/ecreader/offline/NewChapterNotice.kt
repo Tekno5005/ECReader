@@ -16,7 +16,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.ContextCompat
-import io.github.tekno5005.ecreader.MainActivity
+import io.github.tekno5005.ecreader.AppActivity
 
 /** Otomatik güncellemenin indirdiği yeni bölümlerin bildirimi; kitap başına bir tane. */
 object NewChapterNotice {
@@ -31,7 +31,7 @@ object NewChapterNotice {
         // Önceki bildirime bakılmadıysa sayılar toplanır.
         val total = count + (manager.activeNotifications.firstOrNull { it.id == ID && it.tag == book.id }
             ?.notification?.extras?.getInt(EXTRA_COUNT) ?: 0)
-        val open = Intent(context, MainActivity::class.java)
+        val open = Intent(context, AppActivity::class.java)
             .setAction("$EXTRA_BOOK:${book.id}") // her kitabın PendingIntent'i ayrı olsun
             .putExtra(EXTRA_BOOK, book.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
