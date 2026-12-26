@@ -23,8 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, betik: b.py}
-          - {api: 26, betik: b.py}
+          - {api: 35, betik: g.py}
+          - {api: 26, betik: g.py}
     name: ${{ matrix.betik }} api${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
