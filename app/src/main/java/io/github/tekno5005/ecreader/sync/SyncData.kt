@@ -52,7 +52,7 @@ class SyncData(private val db: AppDatabase) {
             .put("annotations", JSONArray(db.annotationDao().allForSync().filterNot { it.bookKey.startsWith("uri:") }.map {
                 JSONObject().put("uid", it.uid).put("bookKey", it.bookKey).put("kind", it.kind)
                     .put("locator", it.locator).put("progress", it.progress.toDouble()).put("label", it.label)
-                    .put("quote", it.quote).put("note", it.note)
+                    .put("quote", it.quote).put("note", it.note).put("bookTitle", it.bookTitle)
                     .put("createdAt", it.createdAt).put("updatedAt", it.updatedAt).put("deleted", it.deleted)
             }))
             .put("books", JSONArray(dao.openedByFingerprint().map {
@@ -140,6 +140,8 @@ class SyncData(private val db: AppDatabase) {
                         createdAt = o.optLong("createdAt", updatedAt),
                         updatedAt = updatedAt,
                         deleted = o.optBoolean("deleted", false),
+                        // Eski sürümlü cihaz göndermez.
+                        bookTitle = o.optStr("bookTitle") ?: local?.bookTitle,
                     ),
                 )
                 words++

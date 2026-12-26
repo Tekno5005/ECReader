@@ -31,6 +31,8 @@ data class ScanReport(
     val added: Int,
     val removed: Int,
     val failedFolders: List<String>,
+    /** Bir bölümü okunamayan klasörler (ör. bulut klasörü yükleniyor). */
+    val incompleteFolders: List<String>,
 )
 
 enum class DeleteFileResult { DELETED, NEEDS_PERMISSION, FAILED }
@@ -407,11 +409,14 @@ class LibraryRepository(
             var added = 0
             var removed = 0
             val failed = mutableListOf<String>()
+            val incomplete = mutableListOf<String>()
+            db.annotationDao().fillBookTitles()
             for (folder in dao.folders()) {
                 try {
-                    val (a, r) = syncFolder(folder)
+                    val (a, r, complete) = syncFolder(folder)
                     added += a
                     removed += r
+                    if (!complete) incomplete += folder.displayName
                 } catch (e: SecurityException) {
                     failed += folder.displayName
                 } catch (e: IOException) {
@@ -419,13 +424,17 @@ class LibraryRepository(
                     failed += folder.displayName
                 }
             }
-            ScanReport(added, removed, failed)
+            ScanReport(added, removed, failed, incomplete)
         }
         enrichInBackground()
         report
     }
 
-    private suspend fun syncFolder(folder: FolderEntity): Pair<Int, Int> {
+    /** Tarar ve parmak izlerini bekler: yeri değişen dosyalar konumlarına ve notlarına bağlanmış olur. */
+    suspend fun rescanWithKeys(): ScanReport = withContext(Dispatchers.IO) { rescanAll().also { computeFingerprints() } }
+
+    /** @return eklenen ve silinen kitap sayısı, klasörün tamamı okundu mu */
+    private suspend fun syncFolder(folder: FolderEntity): Triple<Int, Int, Boolean> {
         // Kayıtlar listeden önce okunur: tarama sürerken eklenen dosya ([addOpenedFile]) silinmiş sanılmasın.
         val existing = dao.snapshots(folder.id).associateBy { it.documentUri }
         val scan = scanner.scan(Uri.parse(folder.treeUri))
@@ -456,7 +465,7 @@ class LibraryRepository(
             gone.chunked(500).forEach { chunk -> dao.deleteBooks(chunk.map { it.id }) }
         }
         gone.forEach { it.coverPath?.let { path -> File(path).delete() } }
-        return toInsert.size to gone.size
+        return Triple(toInsert.size, gone.size, scan.complete)
     }
 
     /** Dosya uygulama dışında değişmiş: kapağı yeniden üretilir, konumu ve notları yeni parmak izine taşınır. */

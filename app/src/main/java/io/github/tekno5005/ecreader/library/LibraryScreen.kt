@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
@@ -135,6 +136,7 @@ fun LibraryScreen(
     onOpenBook: (Long) -> Unit,
     onOpenVocabulary: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenLeftovers: () -> Unit,
     onOpenPlugins: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenThemes: () -> Unit,
@@ -297,6 +299,7 @@ fun LibraryScreen(
                 onFolders = { showFolders = true },
                 onVocabulary = onOpenVocabulary,
                 onStats = onOpenStats,
+                onLeftovers = onOpenLeftovers,
                 onPlugins = onOpenPlugins,
                 onSync = onOpenSync,
                 onThemes = onOpenThemes,
@@ -512,6 +515,7 @@ private fun LibraryTopBar(
     onFolders: () -> Unit,
     onVocabulary: () -> Unit,
     onStats: () -> Unit,
+    onLeftovers: () -> Unit,
     onPlugins: () -> Unit,
     onSync: () -> Unit,
     onThemes: () -> Unit,
@@ -613,6 +617,7 @@ private fun LibraryTopBar(
                         Item("Klasörler", Icons.Filled.Folder, onFolders)
                         Item("Sözlüğüm", Icons.AutoMirrored.Filled.MenuBook, onVocabulary)
                         Item("Okuma istatistikleri", Icons.Filled.BarChart, onStats)
+                        Item("Kalan notlar", Icons.Filled.DeleteSweep, onLeftovers)
                         Item("Eklentiler", Icons.Filled.Extension, onPlugins)
                         Item("Eşitleme", Icons.Filled.Sync, onSync)
                         Item("Tema", Icons.Filled.Contrast) { themeMenu = true }

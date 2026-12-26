@@ -327,7 +327,7 @@ private fun Action(icon: ImageVector, label: String, modifier: Modifier, onClick
 private val Turkish = Locale.forLanguageTag("tr")
 
 /** "2,0 MB" */
-private fun formatSize(bytes: Long): String? = when {
+internal fun formatSize(bytes: Long): String? = when {
     bytes <= 0 -> null
     bytes < 1024 * 1024 -> String.format(Turkish, "%.0f KB", bytes / 1024.0)
     else -> String.format(Turkish, "%.1f MB", bytes / (1024.0 * 1024.0))

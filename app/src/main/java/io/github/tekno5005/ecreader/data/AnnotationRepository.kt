@@ -14,6 +14,17 @@ import java.util.UUID
 /** Yer imi, not ya da vurgu konan yer. [locator] okuyucunun kendi konum biçimindedir, [quote] seçilen metindir. */
 class MarkPlace(val locator: String, val progress: Float, val label: String?, val quote: String? = null)
 
+/** Kütüphanede olmayan bir kitabın kayıtları. [title] null = kitap, adı kayda yazılmadan önce silinmiş. */
+class LeftoverBook(val key: String, val items: List<AnnotationEntity>) {
+    val title: String? = items.firstNotNullOfOrNull { it.bookTitle }
+}
+
+sealed interface Leftovers {
+    /** Bu klasörlerin tamamı okunamadı: kitaplar silinmiş değil, orada olabilir. */
+    class Unreachable(val folders: List<String>) : Leftovers
+    class Found(val books: List<LeftoverBook>) : Leftovers
+}
+
 /** Yer imleri, notlar ve vurgular; kitap kimliğinden cihazlar arası anahtara çevirir. */
 class AnnotationRepository(private val library: LibraryRepository, private val dao: AnnotationDao) {
 
@@ -25,12 +36,12 @@ class AnnotationRepository(private val library: LibraryRepository, private val d
     }
 
     suspend fun add(bookId: Long, kind: Int, place: MarkPlace, note: String? = null) {
-        val key = keyOf(bookId) ?: return
+        val book = library.book(bookId) ?: return
         val now = System.currentTimeMillis()
         dao.insert(
             AnnotationEntity(
                 uid = UUID.randomUUID().toString(),
-                bookKey = key,
+                bookKey = library.positionKey(book),
                 kind = kind,
                 locator = place.locator,
                 progress = place.progress.coerceIn(0f, 1f),
@@ -39,6 +50,7 @@ class AnnotationRepository(private val library: LibraryRepository, private val d
                 note = note,
                 createdAt = now,
                 updatedAt = now,
+                bookTitle = book.title,
             ),
         )
     }
@@ -57,4 +69,15 @@ class AnnotationRepository(private val library: LibraryRepository, private val d
     suspend fun recolor(item: AnnotationEntity, color: HighlightColor) = dao.setKind(item.id, color.kind, System.currentTimeMillis())
 
     suspend fun editNote(item: AnnotationEntity, note: String) = dao.setNote(item.id, note, System.currentTimeMillis())
+
+    /** Önce kütüphane taranır: taşınan dosya notlarına bağlanır, ulaşılamayan klasör varsa liste verilmez. */
+    suspend fun leftovers(): Leftovers {
+        val report = library.rescanWithKeys()
+        val unreachable = report.failedFolders + report.incompleteFolders
+        if (unreachable.isNotEmpty()) return Leftovers.Unreachable(unreachable)
+        return Leftovers.Found(dao.leftovers().groupBy { it.bookKey }.map { (key, items) -> LeftoverBook(key, items) })
+    }
+
+    /** @return silinen kayıt sayısı; kitabı bu arada kütüphaneye dönenler silinmez */
+    suspend fun forget(items: List<AnnotationEntity>): Int = dao.forget(items.map { it.id }, System.currentTimeMillis())
 }
