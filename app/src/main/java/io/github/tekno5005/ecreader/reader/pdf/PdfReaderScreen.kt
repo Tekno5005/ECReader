@@ -136,7 +136,7 @@ private val PageGap = 6.dp
 private const val TAP_EDGE = 0.25f
 
 @Composable
-fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit) {
+fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit, onShare: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     // Boşluk rengi arayüzü izler (sistem karanlıksa koyu); sayfa içeriği ise yalnızca
     // kullanıcı Gece/Sepya seçtiyse filtrelenir.
@@ -144,7 +144,7 @@ fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContaine
         when (val s = state) {
             PdfUiState.Loading -> OnPage { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
             is PdfUiState.Error -> ReaderMessage(s.message, onBack)
-            is PdfUiState.Ready -> PdfPages(s, vm, bookId, container, onBack)
+            is PdfUiState.Ready -> PdfPages(s, vm, bookId, container, onBack, onShare)
         }
     }
 }
@@ -187,7 +187,14 @@ internal class SpokenMark(val page: Int, val boxes: List<RectF>) {
 }
 
 @Composable
-private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit) {
+private fun PdfPages(
+    ready: PdfUiState.Ready,
+    vm: PdfReaderViewModel,
+    bookId: Long,
+    container: AppContainer,
+    onBack: () -> Unit,
+    onShare: () -> Unit,
+) {
     val doc = ready.document
     val settings = container.settings
     val annotations = container.annotations
@@ -366,6 +373,7 @@ private fun PdfPages(ready: PdfUiState.Ready, vm: PdfReaderViewModel, bookId: Lo
             onAddNote = { panels.newNote = place() },
             onMarks = { panels.marks = true },
             onSettings = { panels.settings = true },
+            onShare = onShare,
         ) {
             PageSlider(nav.page, doc.pageCount, onJump = { nav.jump(it, 0f) })
             // Çizgi romanda okunacak metin yok.

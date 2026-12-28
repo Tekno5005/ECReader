@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +52,7 @@ fun ReaderChrome(
     onAddNote: () -> Unit,
     onMarks: () -> Unit,
     onSettings: () -> Unit,
+    onShare: () -> Unit,
     /** null: kitabın içindekiler listesi gösterilmez. */
     onToc: (() -> Unit)? = null,
     bottom: @Composable ColumnScope.() -> Unit,
@@ -83,11 +85,14 @@ fun ReaderChrome(
             }
         }
         Bar(visible, top = false) {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = bottom,
-            )
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, content = bottom)
+                // Üst çubukta değil: dar ekranda (kapalı katlanabilir) oradaki düğmeler kitabın adına yer bırakmazdı.
+                IconButton(onClick = onShare) { Icon(Icons.Filled.Share, contentDescription = "Kitabı paylaş") }
+            }
         }
     }
 }
