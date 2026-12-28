@@ -14,7 +14,7 @@ kodunu kendi sürecine yüklemez; eklentinin `ContentProvider`'ını çağırır
    Ağ kullanacaksanız eklentinin kendi manifestine `INTERNET` izni ekleyin.
    Ayar ekranı gerekiyorsa `io.github.tekno5005.ecreader.PLUGIN_SETTINGS` eylemini karşılayan,
    dışa açık bir Activity ekleyin; ECReader kaynak ekranında ayar düğmesi gösterir.
-4. APK'yı kurun. ECReader'da **⋮ → Eklentiler** ekranında görünür; kullanıcı etkinleştirince
+4. APK'yı kurun. ECReader'da **Ayarlar → Eklentiler** ekranında görünür; kullanıcı etkinleştirince
    kullanılabilir. Eklentinin imzası değişirse (farklı anahtarla güncelleme) eklenti devre dışı kalır.
 
 Uzun süren aramalar: beklemeden `SearchPage(pending = true, message = …)` ile eldeki sonuçları

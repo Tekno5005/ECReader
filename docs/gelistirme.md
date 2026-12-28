@@ -16,7 +16,7 @@ Yöntemler, manifest ve sınırlar [plugin-api/README.md](../plugin-api/README.m
 2. `build.gradle.kts` içinde `namespace` ve `applicationId`, manifestte `android:authorities` değerini değiştirin.
    Üçü de başka eklentilerinkinden farklı olmalı.
 3. `settings.gradle.kts` dosyasına `include(":yeni-plugin")`, `.gitignore` dosyasına `/yeni-plugin/build/` ekleyin.
-4. Derleyip kurun: `.\gradlew.bat :yeni-plugin:assembleDebug`. ECReader'da **⋮ → Eklentiler** ekranından etkinleştirin.
+4. Derleyip kurun: `.\gradlew.bat :yeni-plugin:assembleDebug`. ECReader'da **Ayarlar → Eklentiler** ekranından etkinleştirin.
 
 Unutulmaması gerekenler:
 - İnternete yalnızca eklenti çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki cihazlarla eşitleme içindir;

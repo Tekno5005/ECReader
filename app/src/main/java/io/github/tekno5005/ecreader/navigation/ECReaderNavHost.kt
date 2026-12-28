@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -32,6 +33,8 @@ import io.github.tekno5005.ecreader.appicon.AppIconScreen
 import io.github.tekno5005.ecreader.incoming.IncomingFileException
 import io.github.tekno5005.ecreader.library.LeftoverNotesScreen
 import io.github.tekno5005.ecreader.library.LibraryScreen
+import io.github.tekno5005.ecreader.library.LibraryViewModel
+import io.github.tekno5005.ecreader.library.SettingsScreen
 import io.github.tekno5005.ecreader.licenses.LicensesScreen
 import io.github.tekno5005.ecreader.reader.ReaderScreen
 import io.github.tekno5005.ecreader.reader.pdf.openInOtherViewer
@@ -56,6 +59,7 @@ import kotlinx.coroutines.launch
 object Routes {
     const val LIBRARY = "library"
     const val READER = "reader/{bookId}"
+    const val SETTINGS = "settings"
     const val VOCABULARY = "vocabulary"
     const val STATS = "stats"
     const val LEFTOVERS = "leftovers"
@@ -143,14 +147,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
             LibraryScreen(
                 container = container,
                 onOpenBook = ::openBook,
-                onOpenVocabulary = { open(Routes.VOCABULARY) },
-                onOpenStats = { open(Routes.STATS) },
-                onOpenLeftovers = { open(Routes.LEFTOVERS) },
-                onOpenPlugins = { open(Routes.PLUGINS) },
-                onOpenSync = { open(Routes.SYNC) },
-                onOpenThemes = { open(Routes.THEMES) },
-                onOpenAppIcon = { open(Routes.APP_ICON) },
-                onOpenLicenses = { open(Routes.LICENSES) },
+                onOpenSettings = { open(Routes.SETTINGS) },
                 onOpenNovels = { open(Routes.source(PluginRepository.LNCRAWL)) },
                 onOpenManga = { open(Routes.source(PluginRepository.MANGA)) },
             )
@@ -163,6 +160,23 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 bookId = entry.arguments?.getLong("bookId") ?: -1L,
                 container = container,
                 onBack = { close(Routes.READER) },
+            )
+        }
+        composable(Routes.SETTINGS) { entry ->
+            // Klasör ve raf işleri kütüphanenindir; ayarlar kapanınca yarım kalmaz, sonucu kütüphanede görünür.
+            val library = remember(entry) { nav.getBackStackEntry(Routes.LIBRARY) }
+            SettingsScreen(
+                vm = viewModel(library, factory = LibraryViewModel.factory(container)),
+                settings = container.settings,
+                onOpenVocabulary = { open(Routes.VOCABULARY) },
+                onOpenStats = { open(Routes.STATS) },
+                onOpenLeftovers = { open(Routes.LEFTOVERS) },
+                onOpenPlugins = { open(Routes.PLUGINS) },
+                onOpenSync = { open(Routes.SYNC) },
+                onOpenThemes = { open(Routes.THEMES) },
+                onOpenAppIcon = { open(Routes.APP_ICON) },
+                onOpenLicenses = { open(Routes.LICENSES) },
+                onBack = { close(Routes.SETTINGS) },
             )
         }
         composable(Routes.VOCABULARY) {

@@ -12,7 +12,7 @@ istediğini anlatacak. Göreviniz, anlattığı görünümü aşağıdaki biçim
 - Kullanıcı daha görünümü anlatmadıysa nasıl bir görünüm istediğini sorun. Anlattıysa soru sormadan yapın; söylemediği
   ayrıntıları siz seçin.
 - İstenen bir şey bu biçimle yapılamıyorsa en yakınını yapın ve neyin yapılamadığını kullanıcıya bir cümleyle söyleyin.
-- Dosyadan sonra nasıl kuracağını söyleyin: ECReader'da Kütüphane > ⋮ > Tema kur > Dosyadan tema kur ile bu dosya seçilir.
+- Dosyadan sonra nasıl kuracağını söyleyin: ECReader'da Kütüphane > Ayarlar > Tema kur > Dosyadan tema kur ile bu dosya seçilir.
 - Kullanıcı ECReader'ın verdiği bir hata listesini yapıştırırsa her satırı düzeltip dosyanın tamamını yeniden verin.
   Listede bu tarifte olan bir "type" kabul edilmiyorsa uygulama eskidir; kullanıcıya ECReader'ı güncellemesini söyleyin.
 

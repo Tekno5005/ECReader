@@ -7,7 +7,7 @@ package io.github.tekno5005.ecreader.themes
 
 import io.github.tekno5005.ecreader.settings.ThemeMode
 
-/** Kütüphanedeki "Tema" menüsünün bir satırı. */
+/** Ayarlardaki "Tema" menüsünün bir satırı. */
 sealed interface Look {
     val label: String
 }

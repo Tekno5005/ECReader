@@ -53,10 +53,10 @@ import kotlinx.coroutines.launch
 private const val LARGE_SCREEN_DP = 600
 
 /**
- * Okuma ekranının ayarları: yön, çubuklar, dokunma. Kütüphane menüsünden de açılır.
+ * Okuma ekranının ayarları: yön, çubuklar, dokunma. Ayarlar ekranından da açılır.
  *
- * @param kind açık okuyucu; onda işe yaramayan ayarlar gösterilmez. null: kütüphane, hepsi gösterilir.
- * @param onBack okuma ayarlarına dönüş; null: panel kütüphaneden açıldı
+ * @param kind açık okuyucu; onda işe yaramayan ayarlar gösterilmez. null: ayarlar ekranı, hepsi gösterilir.
+ * @param onBack okuma ayarlarına dönüş; null: panel ayarlar ekranından açıldı
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
