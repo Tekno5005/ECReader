@@ -127,13 +127,13 @@ import org.readium.r2.shared.util.AbsoluteUrl
 import kotlin.math.abs
 
 @Composable
-fun EpubReaderScreen(vm: EpubReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit) {
+fun EpubReaderScreen(vm: EpubReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit, onShare: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
         when (val s = state) {
             EpubUiState.Loading -> OnPage { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
             is EpubUiState.Error -> ReaderMessage(s.message, onBack)
-            is EpubUiState.Ready -> EpubContent(s, vm, bookId, container, onBack)
+            is EpubUiState.Ready -> EpubContent(s, vm, bookId, container, onBack, onShare)
         }
     }
 }
@@ -172,7 +172,14 @@ private fun epubPreferences(pageTheme: ThemeMode, style: ReadingStyle, turn: Pag
 
 @OptIn(ExperimentalReadiumApi::class, FlowPreview::class)
 @Composable
-private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit) {
+private fun EpubContent(
+    ready: EpubUiState.Ready,
+    vm: EpubReaderViewModel,
+    bookId: Long,
+    container: AppContainer,
+    onBack: () -> Unit,
+    onShare: () -> Unit,
+) {
     val settings = container.settings
     val annotations = container.annotations
     val readAloud = container.readAloud
@@ -425,6 +432,7 @@ private fun EpubContent(ready: EpubUiState.Ready, vm: EpubReaderViewModel, bookI
         onAddNote = { locator?.let { panels.newNote = markAt(it, label = null) } },
         onMarks = { panels.marks = true },
         onSettings = { panels.settings = true },
+        onShare = onShare,
         onToc = { showToc = true },
     ) {
         Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
