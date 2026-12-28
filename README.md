@@ -21,9 +21,10 @@ isteğe bağlı ayrı APK'lardır.
 ## Özellikler (v0.1)
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
   Artımlı tarama, PDF ve EPUB kapakları, EPUB'dan başlık/yazar, ızgara/liste, arama, sıralama,
-  "Okumaya devam et" satırı (⋮ menüsünden gizlenebilir), aşağı çekerek yenileme.
+  "Okumaya devam et" satırı (ayarlardan gizlenebilir), aşağı çekerek yenileme.
+- **Ayarlar:** kütüphanenin sağ üstündeki dişli; klasörler, yeni raf, Sözlüğüm, istatistikler, görünüm, eşitleme ve eklentiler tek ekrandadır.
 - **Raflar:** aynı serinin kitapları kütüphanede tek kart olur; kapakları bir kitaplığın tahtalarına
-  dizili durur. Dokununca raf açılır. EPUB dosyalarında yazan seri kendiliğinden rafa toplanır (en az iki kitapsa); **⋮ → Yeni raf** ile
+  dizili durur. Dokununca raf açılır. EPUB dosyalarında yazan seri kendiliğinden rafa toplanır (en az iki kitapsa); **Ayarlar → Yeni raf** ile
   birçok kitap birden elle seçilir. Elle yapılan seçim geçerlidir: raftan çıkarılan kitap kendiliğinden geri dönmez.
 - **Seriler:** kitap kartındaki **Seri** düğmesiyle seçilen kitaplar (örneğin Dune'un ciltleri) tek kitap gibi paketlenir:
   kütüphanede tek kitap olarak durur (ilk kitabın kapağı önde, diğerleri arkasında), dokununca hangisinin okunacağı seçilir.
@@ -55,12 +56,12 @@ isteğe bağlı ayrı APK'lardır.
 - **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
   üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
-  kütüphane menüsünden açılır.
-- **Okuma istatistikleri** (⋮ menüsünde): okunan kitap, toplam süre, günlük ortalama, okuma serisi, son 7 günün dakikaları ve
+  **Ayarlar → Okuma ekranı**ndan açılır.
+- **Okuma istatistikleri** (ayarlarda): okunan kitap, toplam süre, günlük ortalama, okuma serisi, son 7 günün dakikaları ve
   son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Yalnızca bu
   cihazda tutulur, eşitlenmez.
 - **Yer imleri ve notlar:** PDF ve EPUB için; EPUB notları metinde vurgulanır.
-- **Kalan notlar** (⋮ menüsünde): kütüphanede olmayan kitaplardan kalan yer imi, not ve vurgular kitap kitap listelenir;
+- **Kalan notlar** (ayarlarda): kütüphanede olmayan kitaplardan kalan yer imi, not ve vurgular kitap kitap listelenir;
   seçilenler onaylanınca bu cihazdan kalıcı olarak silinir.
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
 - **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
@@ -92,15 +93,15 @@ isteğe bağlı ayrı APK'lardır.
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
-  Arayüz rengi varsayılan olarak gridir, kütüphane menüsünden veya okuma ayarlarından değiştirilir.
-- **Uygulama simgesi:** ana ekrandaki simge **⋮ → Uygulama simgesi** ekranından seçilir.
+  Arayüz rengi varsayılan olarak gridir, kütüphanenin veya okuyucunun ayarlarından değiştirilir.
+- **Uygulama simgesi:** ana ekrandaki simge **Ayarlar → Uygulama simgesi** ekranından seçilir.
 - **Tema kurma:** menülerin, kütüphanenin ve pencerelerin görünümü tek bir JSON dosyasıyla değişir: renkler, yazı tipi,
-  köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **⋮ → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay
+  köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **Ayarlar → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay
   zekânıza verip istediğiniz görünümü anlatın, hazırladığı dosyayı aynı ekrandan seçin. Tema kod içermez; hatalı ya da
   yazıları okunmayan dosya kurulmaz, neyin yanlış olduğu söylenir. Kitap sayfaları değişmez. Biçim:
   [tema-tarifi.txt](app/src/main/assets/themes/tema-tarifi.txt).
 - **Menü yazısı:** menülerin, kütüphanenin ve pencerelerin yazı boyutu (%80–150) ve tipi kitap sayfasınınkinden ayrı seçilir
-  (**⋮ → Menü yazısı**). Telefondan eklenen yazı tipleri de kullanılır. Seçilen yazı tipi kurulu temanınkinin yerine geçer.
+  (**Ayarlar → Menü yazısı**). Telefondan eklenen yazı tipleri de kullanılır. Seçilen yazı tipi kurulu temanınkinin yerine geçer.
 
 ## Mimari
 Tek modül, paketlere bölünmüş:
@@ -112,7 +113,7 @@ Tek modül, paketlere bölünmüş:
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
 | `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
-| `library` | Kütüphane ekranı ve ViewModel'i |
+| `library` | Kütüphane ve ayarlar ekranları, ViewModel'i |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
@@ -173,7 +174,7 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
 - **AccessibleDfA** (© Orange), **iA Writer Duospace** (IBM Plex üzerine) yazı tipleri: SIL Open Font License 1.1.
 - **OpenDyslexic** yazı tipi (Abelardo Gonzalez): CC BY 3.0; özgün Bitstream Vera yazı tipleri kendi lisansıyla.
 
-Lisans metinleri uygulamada **⋮ → Lisanslar** ekranında, eklentilerde ayar ekranındaki "Lisanslar" düğmesindedir
+Lisans metinleri uygulamada **Ayarlar → Lisanslar** ekranında, eklentilerde ayar ekranındaki "Lisanslar" düğmesindedir
 (`app/src/main/assets/licenses/` ve eklentilerin `src/main/assets/licenses.txt` dosyaları).
 
 ## Deneme kitapları

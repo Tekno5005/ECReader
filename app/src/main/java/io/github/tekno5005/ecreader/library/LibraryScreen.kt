@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -34,35 +33,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Square
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TravelExplore
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
@@ -70,14 +52,12 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -97,7 +77,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -109,24 +88,14 @@ import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
-import io.github.tekno5005.ecreader.data.isOpenedFiles
 import io.github.tekno5005.ecreader.data.treeRoot
 import io.github.tekno5005.ecreader.plugins.PluginRepository
-import io.github.tekno5005.ecreader.reader.ReadingScreenSheet
-import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
-import io.github.tekno5005.ecreader.settings.ThemeMode
-import io.github.tekno5005.ecreader.themes.BuiltInLook
-import io.github.tekno5005.ecreader.themes.Look
-import io.github.tekno5005.ecreader.ui.components.AppMenu
-import io.github.tekno5005.ecreader.ui.components.AppMenuItem
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.FittingText
-import io.github.tekno5005.ecreader.ui.components.dialogBorder
-import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,23 +103,12 @@ import kotlinx.coroutines.launch
 fun LibraryScreen(
     container: AppContainer,
     onOpenBook: (Long) -> Unit,
-    onOpenVocabulary: () -> Unit,
-    onOpenStats: () -> Unit,
-    onOpenLeftovers: () -> Unit,
-    onOpenPlugins: () -> Unit,
-    onOpenSync: () -> Unit,
-    onOpenThemes: () -> Unit,
-    onOpenAppIcon: () -> Unit,
-    onOpenLicenses: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenNovels: () -> Unit,
     onOpenManga: () -> Unit,
 ) {
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
-    val theme by container.settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-    val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
-    val themes by container.settings.themes.all.collectAsStateWithLifecycle()
-    val installedTheme by container.settings.installedTheme.collectAsStateWithLifecycle(initialValue = null)
     val snackbar = remember { SnackbarHostState() }
 
     // Ekran her öne geldiğinde yeniden bakılır: eklenti kurulmuş, kaldırılmış veya kapatılmış olabilir.
@@ -165,9 +123,6 @@ fun LibraryScreen(
     }
 
     var searching by rememberSaveable { mutableStateOf(false) }
-    var showFolders by remember { mutableStateOf(false) }
-    var showScreen by remember { mutableStateOf(false) }
-    var showMenuText by remember { mutableStateOf(false) }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.addFolder(uri)
@@ -191,20 +146,11 @@ fun LibraryScreen(
     var dissolveSeries by remember { mutableStateOf<LibraryEntry.Series?>(null) }
     var removeFor by remember { mutableStateOf<LibraryBook?>(null) }
     var editFor by remember { mutableStateOf<LibraryBook?>(null) }
-    var shelfEditor by remember { mutableStateOf<ShelfEditorTarget?>(null) }
+    var shelfEditor by remember { mutableStateOf<ShelfEntity?>(null) }
     var deleteShelf by remember { mutableStateOf<ShelfEntity?>(null) }
     val openShelf = state.openShelf
 
-    LaunchedEffect(Unit) {
-        vm.messages.collect { message ->
-            val result = snackbar.showSnackbar(
-                message.text,
-                actionLabel = message.undo?.let { "Geri al" },
-                duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) message.undo?.invoke()
-        }
-    }
+    LibraryMessages(vm, snackbar)
 
     fun setSearching(on: Boolean) {
         searching = on
@@ -214,8 +160,8 @@ fun LibraryScreen(
     BackHandler(enabled = searching) { setSearching(false) }
     // Raftan dönünce liste kaldığı yerdedir. Izgara ve liste ayrı kayar: görünüm değişince baştan başlar.
     val gridState = key(state.viewMode) { rememberLazyGridState() }
-    // Satır listenin en üstüne eklenir; başa dönülmezse ekranın üstünde kalır ve görünmez.
-    var rowShown by remember { mutableStateOf(state.showContinueReading) }
+    // Satır listenin en üstüne eklenir; başa dönülmezse ekranın üstünde kalır ve görünmez. Ayarlardan dönünce de bakılır.
+    var rowShown by rememberSaveable { mutableStateOf(state.showContinueReading) }
     LaunchedEffect(state.showContinueReading) {
         if (rowShown != state.showContinueReading) {
             rowShown = state.showContinueReading
@@ -256,13 +202,13 @@ fun LibraryScreen(
         )
     }
 
-    shelfEditor?.let { target ->
+    shelfEditor?.let { shelf ->
         ShelfEditor(
-            shelf = target.shelf,
+            shelf = shelf,
             shelves = state.shelves,
             books = state.allBooks,
             onSave = { name, add, remove ->
-                vm.saveShelf(target.shelf, name, add, remove)
+                vm.saveShelf(shelf, name, add, remove)
                 shelfEditor = null
             },
             onClose = { shelfEditor = null },
@@ -289,24 +235,11 @@ fun LibraryScreen(
             LibraryTopBar(
                 vm = vm,
                 state = state,
-                looks = ThemeMode.entries.map(::BuiltInLook) + themes.mapNotNull { it.look },
-                look = installedTheme?.look ?: BuiltInLook(theme),
-                accent = accent,
                 searching = searching,
                 onSearchChange = ::setSearching,
-                onEditShelf = { shelfEditor = ShelfEditorTarget(it) },
+                onEditShelf = { shelfEditor = it },
                 onDeleteShelf = { deleteShelf = it },
-                onFolders = { showFolders = true },
-                onVocabulary = onOpenVocabulary,
-                onStats = onOpenStats,
-                onLeftovers = onOpenLeftovers,
-                onPlugins = onOpenPlugins,
-                onSync = onOpenSync,
-                onThemes = onOpenThemes,
-                onMenuText = { showMenuText = true },
-                onAppIcon = onOpenAppIcon,
-                onScreen = { showScreen = true },
-                onLicenses = onOpenLicenses,
+                onSettings = onOpenSettings,
             )
         },
         floatingActionButton = {
@@ -473,28 +406,22 @@ fun LibraryScreen(
             )
         }
     }
-
-    if (showScreen) {
-        ReadingScreenSheet(settings = container.settings, kind = null, onDismiss = { showScreen = false })
-    }
-
-    if (showMenuText) MenuTextSheet(container.settings, onDismiss = { showMenuText = false })
-
-    if (showFolders) {
-        FoldersDialog(
-            folders = state.folders,
-            onRemove = vm::removeFolder,
-            onAdd = {
-                showFolders = false
-                pickFolder.launch(null)
-            },
-            onDismiss = { showFolders = false },
-        )
-    }
 }
 
-/** Raf düzenleme ekranı; [shelf] null ise yeni raf. */
-private class ShelfEditorTarget(val shelf: ShelfEntity?)
+/** Kütüphane işlerinin bildirimleri; hangi ekran açıksa onda gösterilir. */
+@Composable
+fun LibraryMessages(vm: LibraryViewModel, snackbar: SnackbarHostState) {
+    LaunchedEffect(Unit) {
+        vm.messages.collect { message ->
+            val result = snackbar.showSnackbar(
+                message.text,
+                actionLabel = message.undo?.let { "Geri al" },
+                duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) message.undo?.invoke()
+        }
+    }
+}
 
 /** Seri düzenleme ekranı; [series] null ise [first] ile başlayan yeni seri. */
 private class SeriesEditorTarget(val series: String?, val first: LibraryBook?)
@@ -504,30 +431,13 @@ private class SeriesEditorTarget(val series: String?, val first: LibraryBook?)
 private fun LibraryTopBar(
     vm: LibraryViewModel,
     state: LibraryUiState,
-    looks: List<Look>,
-    look: Look,
-    accent: AccentColor,
     searching: Boolean,
     onSearchChange: (Boolean) -> Unit,
-    /** null = yeni raf */
-    onEditShelf: (ShelfEntity?) -> Unit,
+    onEditShelf: (ShelfEntity) -> Unit,
     onDeleteShelf: (ShelfEntity) -> Unit,
-    onFolders: () -> Unit,
-    onVocabulary: () -> Unit,
-    onStats: () -> Unit,
-    onLeftovers: () -> Unit,
-    onPlugins: () -> Unit,
-    onSync: () -> Unit,
-    onThemes: () -> Unit,
-    onMenuText: () -> Unit,
-    onAppIcon: () -> Unit,
-    onScreen: () -> Unit,
-    onLicenses: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     var sortMenu by remember { mutableStateOf(false) }
-    var moreMenu by remember { mutableStateOf(false) }
-    var themeMenu by remember { mutableStateOf(false) }
-    var accentMenu by remember { mutableStateOf(false) }
     val shelf = state.openShelf
 
     TopAppBar(
@@ -599,49 +509,8 @@ private fun LibraryTopBar(
                     }
                     ChoiceMenu(sortMenu, { sortMenu = false }, LibrarySort.entries, state.sort, { it.label }, onSelect = vm::setSort)
                 }
-                Box {
-                    IconButton(onClick = { moreMenu = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "Diğer")
-                    }
-                    AppMenu(expanded = moreMenu, onDismiss = { moreMenu = false }) {
-                        @Composable
-                        fun Item(text: String, icon: ImageVector, action: () -> Unit) = AppMenuItem(
-                            text = text,
-                            icon = icon,
-                            onClick = {
-                                moreMenu = false
-                                action()
-                            },
-                        )
-                        Item("Yeni raf", Icons.Outlined.CollectionsBookmark) { onEditShelf(null) }
-                        Item("Klasörler", Icons.Filled.Folder, onFolders)
-                        Item("Sözlüğüm", Icons.AutoMirrored.Filled.MenuBook, onVocabulary)
-                        Item("Okuma istatistikleri", Icons.Filled.BarChart, onStats)
-                        Item("Kalan notlar", Icons.Filled.DeleteSweep, onLeftovers)
-                        Item("Eklentiler", Icons.Filled.Extension, onPlugins)
-                        Item("Eşitleme", Icons.Filled.Sync, onSync)
-                        Item("Tema", Icons.Filled.Contrast) { themeMenu = true }
-                        // Kurulu tema vurgu rengini kendisi belirler.
-                        if (look is BuiltInLook) Item("Arayüz rengi", Icons.Filled.Palette) { accentMenu = true }
-                        Item("Tema kur", Icons.Filled.Brush, onThemes)
-                        Item("Menü yazısı", Icons.Filled.TextFields, onMenuText)
-                        Item("Uygulama simgesi", Icons.Filled.Apps, onAppIcon)
-                        Item(
-                            if (state.showContinueReading) "Son okunanları gizle" else "Son okunanları göster",
-                            Icons.Filled.History,
-                            vm::toggleContinueReading,
-                        )
-                        Item("Okuma ekranı", Icons.Filled.TouchApp, onScreen)
-                        Item("Lisanslar", Icons.Filled.Info, onLicenses)
-                    }
-                    val night = LocalUiTheme.current == ThemeMode.NIGHT
-                    ChoiceMenu(
-                        accentMenu, { accentMenu = false }, AccentColor.entries, accent, { it.label },
-                        icon = Icons.Filled.Square,
-                        iconTint = { Color(if (night) it.dark else it.light) },
-                        onSelect = vm::setAccent,
-                    )
-                    ChoiceMenu(themeMenu, { themeMenu = false }, looks, look, { it.label }, onSelect = vm::setLook)
+                IconButton(onClick = onSettings) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Ayarlar")
                 }
             }
         },
@@ -783,7 +652,7 @@ private fun ContinueReadingRow(
 }
 
 @Composable
-private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = modifier)
 }
 
@@ -800,68 +669,6 @@ private fun EmptyMessage(text: String, action: String? = null, onAction: () -> U
         if (action != null) {
             Spacer(Modifier.height(16.dp))
             FilledTonalButton(onClick = onAction, shape = MaterialTheme.shapes.small) { Text(action) }
-        }
-    }
-}
-
-@Composable
-private fun FoldersDialog(
-    folders: List<FolderEntity>,
-    onRemove: (FolderEntity) -> Unit,
-    onAdd: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var confirm by remember { mutableStateOf<FolderEntity?>(null) }
-
-    AlertDialog(
-        modifier = Modifier.dialogBorder(),
-        onDismissRequest = onDismiss,
-        title = { Text("Klasörler") },
-        text = {
-            if (folders.isEmpty()) {
-                Text("Henüz klasör yok.")
-            } else {
-                LazyColumn {
-                    items(folders, key = { it.id }) { folder ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Folder, contentDescription = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                folder.displayName,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            // Uygulamanın kendi klasörü kalır; içindeki kitaplar tek tek silinebilir.
-                            if (!folder.isOpenedFiles) {
-                                IconButton(onClick = { confirm = folder }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Kaldır")
-                                }
-                            }
-                        }
-                        HorizontalDivider()
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } },
-        dismissButton = { TextButton(onClick = onAdd) { Text("Klasör ekle") } },
-    )
-
-    confirm?.let { folder ->
-        ConfirmDialog(
-            title = "Klasör kaldırılsın mı?",
-            confirm = "Kaldır",
-            onConfirm = {
-                onRemove(folder)
-                confirm = null
-            },
-            onDismiss = { confirm = null },
-        ) {
-            Text(
-                "\"${folder.displayName}\" kütüphaneden kaldırılacak. " +
-                    "Dosyalarınız silinmez, yalnızca listeden çıkar.",
-            )
         }
     }
 }

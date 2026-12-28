@@ -88,7 +88,7 @@ fun LeftoverNotesScreen(annotations: AnnotationRepository, onBack: () -> Unit) {
                     Text(
                         "Şu klasörlerin tamamı okunamadı: ${found.folders.joinToString()}.\n\nKitaplar orada duruyor olabilir; notları " +
                             "yanlışlıkla silinmesin diye liste gösterilmiyor. Kart takılı değilse takıp yeniden deneyin; klasör artık " +
-                            "yoksa ⋮ → Klasörler'den kaldırın.",
+                            "yoksa Ayarlar → Klasörler'den kaldırın.",
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -5,7 +5,7 @@ site eklentileriyle, sunucu olmadan doğrudan telefondan açar. İçinde hazır 
 eklentisi dosyasını kullanıcı seçer.
 
 ## Kullanım
-1. APK'yı kurun, ECReader'da **⋮ → Eklentiler** ekranında "Manga kaynağı"nı etkinleştirin.
+1. APK'yı kurun, ECReader'da **Ayarlar → Eklentiler** ekranında "Manga kaynağı"nı etkinleştirin.
 2. Kaynak ekranındaki ayar düğmesine dokunun, **Eklenti dosyası seç** ile telefondaki bir site eklentisi APK'sını gösterin.
 3. Paket adını, sürümü ve imzanın SHA-256 özetini denetleyip onaylayın.
 
