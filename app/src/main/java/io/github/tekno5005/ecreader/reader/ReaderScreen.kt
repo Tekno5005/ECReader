@@ -16,10 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
+import io.github.tekno5005.ecreader.library.shareBook
 import io.github.tekno5005.ecreader.reader.epub.EpubReaderScreen
 import io.github.tekno5005.ecreader.reader.epub.EpubReaderViewModel
 import io.github.tekno5005.ecreader.reader.pdf.PdfReaderScreen
@@ -36,6 +38,7 @@ private sealed interface Lookup {
 /** Kitabın biçimine göre doğru okuyucuyu açar. */
 @Composable
 fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
+    val context = LocalContext.current
     BackHandler(onBack = onBack)
     DisposableEffect(bookId) {
         container.library.setOpened(bookId, true)
@@ -62,6 +65,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                         bookId = bookId,
                         container = container,
                         onBack = onBack,
+                        onShare = { shareBook(context, l.book) },
                     )
                 }
             }
@@ -71,6 +75,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                 bookId = bookId,
                 container = container,
                 onBack = onBack,
+                onShare = { shareBook(context, l.book) },
             )
         }
     }

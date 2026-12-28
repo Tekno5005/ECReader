@@ -35,6 +35,7 @@ isteğe bağlı ayrı APK'lardır.
 - **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, seri, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, okunacak, kapağı gizleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
   Favoriler, Okunacaklar, Okundu ve Kaldırılanlar kütüphanede filtredir.
+- **Okurken paylaşma:** açık kitabın dosyası, okuma ekranının alt çubuğundaki paylaşma düğmesiyle gönderilir.
 - **PDF okuyucu:** dikey kaydırma veya yatay sayfa çevirme (yatay ekranda iki sayfa), iki parmakla ve çift dokunmayla yakınlaştırma,
   sayfa kaydırıcısı, tam ekran.
 - **EPUB okuyucu:** sayfalı veya kaydırmalı görünüm, kenara dokunarak sayfa çevirme, içindekiler.
