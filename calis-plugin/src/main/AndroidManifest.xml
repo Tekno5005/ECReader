@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Ağ izni yok. Kelimeler ECReader'dan gelir, ilerleme ECReader'da saklanır. -->
     <queries>
-        <provider android:authorities="io.github.tekno5005.ecreader.vocabulary" />
+        <provider android:authorities="io.github.tekno5005.ecreader.deneme.vocabulary" />
     </queries>
 
     <application

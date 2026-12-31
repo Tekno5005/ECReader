@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.tekno5005.ecreader"
+        applicationId = "io.github.tekno5005.ecreader.deneme"
         minSdk = 26
         targetSdk = 36
         versionCode = 8

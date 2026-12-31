@@ -11,7 +11,7 @@ android {
         }
     }
     defaultConfig {
-        applicationId = "io.github.tekno5005.ecreader.plugin.calis"
+        applicationId = "io.github.tekno5005.ecreader.plugin.calis.deneme"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
