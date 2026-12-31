@@ -21,6 +21,17 @@ enum class BookFormat {
 
     val extension: String get() = name.lowercase()
 
+    /** Ayarlardaki adı. */
+    val label: String
+        get() = when (this) {
+            PDF, EPUB, FB2 -> name
+            TXT -> "Metin (TXT)"
+            CBZ -> "Çizgi roman (CBZ)"
+            DOCX -> "Word"
+            XLSX -> "Excel"
+            PPTX -> "PowerPoint"
+        }
+
     /** Paylaşırken bildirilen tür. */
     val mimeType: String
         get() = when (this) {

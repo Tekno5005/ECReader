@@ -47,10 +47,17 @@ class SettingsRepository(private val context: Context) {
     /** Kullanıcının kurduğu temalar. */
     val themes = ThemeStore(context)
 
-    /** Seçili kurulu tema; null = uygulamanın kendi görünümü. Menüleri değiştirir, kitap sayfalarını değil: onlar hep [themeMode] ile çizilir. */
+    /** Seçili kurulu tema; null = uygulamanın kendi görünümü. Menüleri değiştirir, kitap sayfalarını değil: onlar [pageColors] ve [themeMode] ile çizilir. */
     val installedTheme: Flow<InstalledTheme?> = combine(read { it[KEY_INSTALLED_THEME] }, themes.all) { id, all ->
         all.firstOrNull { it.id == id && it.theme != null }
     }.distinctUntilChanged()
+
+    /** Her dosya türünün sayfa rengi. Seçilmemişse temaya uyar; çizgi romanın resimleri ise ters çevrilmesin diye kendi renginde kalır. */
+    val pageColors: Flow<Map<BookFormat, PageColor>> = read { prefs ->
+        BookFormat.entries.associateWith {
+            enumOr(prefs[pageColorKey(it)], if (it == BookFormat.CBZ) PageColor.ORIGINAL else PageColor.THEME)
+        }
+    }
 
     val librarySort: Flow<LibrarySort> = enumPref(KEY_SORT, LibrarySort.TITLE)
     /** Kütüphanenin üstündeki "Okumaya devam et" satırı. */
@@ -130,6 +137,7 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setPageColor(format: BookFormat, color: PageColor) = put(pageColorKey(format), color.name)
     suspend fun setAccent(accent: AccentColor) = put(KEY_ACCENT, accent.name)
     suspend fun setMenuFont(font: ReadingFont) = put(KEY_MENU_FONT, font.id)
     suspend fun setMenuTextSize(size: Double) = put(KEY_MENU_SIZE, size)
@@ -213,6 +221,7 @@ class SettingsRepository(private val context: Context) {
     companion object {
         private val KEY_THEME = stringPreferencesKey("theme_mode")
         private val KEY_INSTALLED_THEME = stringPreferencesKey("installed_theme")
+        private fun pageColorKey(format: BookFormat) = stringPreferencesKey("page_color_${format.extension}")
         private val KEY_ACCENT = stringPreferencesKey("accent_color")
         private val KEY_MENU_FONT = stringPreferencesKey("menu_font")
         private val KEY_MENU_SIZE = doublePreferencesKey("menu_text_size")
