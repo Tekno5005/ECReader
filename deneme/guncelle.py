@@ -26,7 +26,7 @@ for tb in TB:
     kayip=[r for r in once[tb] if not any(all(s.get(k)==x for k,x in z(r).items()) for s in son[tb])]; ok(f'{tb}: {len(once[tb])} satir duruyor',not kayip,(kayip,son[tb]))
 p2=adb('exec-out',f'cat /data/data/{P}/files/datastore/settings.preferences_pb',bin=True); ok('ayarlar duruyor',all(x in p2 for x in (b'NIGHT',b'CONTINUOUS',b'VERTICAL')),(pr,p2))
 ok('listede',any('Alice (benim)' in x for x in t),t)
-start(5); sh('input swipe 950 350 100 350 300'); time.sleep(1.5); ok('raf dugmesi',bool(nodes('Raf Deneme')),texts()); tap('Raf Deneme'); time.sleep(2); u=texts(); cek('raf'); ok('rafta iki kitap','Alice (benim)' in u and any('alice' in x.lower() and 'benim' not in x for x in u),u); geri()
+start(5); [sh('input swipe 500 1800 500 700 300') for _ in range(4)]; time.sleep(1.5); ok('raf listede',bool(nodes('Raf Deneme')),texts()); tap('Raf Deneme'); time.sleep(2); u=texts(); cek('raf'); ok('rafta iki kitap','Alice (benim)' in u and any('alice' in x.lower() and 'benim' not in x for x in u),u); geri()
 print('# kitap acilisi'); stop(); start(5); tap('Alice (benim)',last=True); time.sleep(7); p=wait(current,20); cek('kitap'); ok('kaldigi yerde',p and '2-h-2' in (ev(p,'location.href+[...document.querySelectorAll("iframe")].map(x=>x.src).join()') or '') or bool(p and visible(p)),p and p['url'])
 print(db('select key,locator from reading_positions')); geri(); geri(); start(3)
 def git(x):
