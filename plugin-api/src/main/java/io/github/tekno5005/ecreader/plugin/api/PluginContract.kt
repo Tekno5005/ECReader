@@ -34,7 +34,7 @@ object PluginContract {
     const val API_VERSION = 1
 
     /** Eklentiyi çağıran uygulama. */
-    const val ECREADER_PACKAGE = "io.github.tekno5005.ecreader.deneme"
+    const val ECREADER_PACKAGE = "io.github.tekno5005.ecreader"
 
     /**
      * İsteğe bağlı ayar ekranı: eklenti bu eylemi karşılayan, dışa açık bir Activity tanımlarsa

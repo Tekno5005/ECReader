@@ -136,7 +136,7 @@
         <!-- Dışarıdan açılan dosyaların kopyaları. Android bu üç özelliği şart koşar; izni yalnızca sistem alabilir. -->
         <provider
             android:name=".data.OpenedFilesProvider"
-            android:authorities="io.github.tekno5005.ecreader.deneme.opened"
+            android:authorities="io.github.tekno5005.ecreader.opened"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS" />
@@ -144,7 +144,7 @@
         <!-- "Sözlüğüm"ü çalışma eklentisine açar. Yalnızca kullanıcının etkinleştirdiği eklentiye yanıt verir; denetim sınıfın içindedir. -->
         <provider
             android:name=".vocabulary.StudyWordsProvider"
-            android:authorities="io.github.tekno5005.ecreader.deneme.vocabulary"
+            android:authorities="io.github.tekno5005.ecreader.vocabulary"
             android:exported="true" />
     </application>
 </manifest>

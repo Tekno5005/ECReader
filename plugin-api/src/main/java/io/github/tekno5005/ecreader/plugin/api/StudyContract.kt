@@ -35,7 +35,7 @@ object StudyContract {
     const val ACTION = "io.github.tekno5005.ecreader.STUDY_PLUGIN"
 
     /** ECReader'daki sağlayıcı. */
-    const val AUTHORITY = "io.github.tekno5005.ecreader.deneme.vocabulary"
+    const val AUTHORITY = "io.github.tekno5005.ecreader.vocabulary"
 
     /** Yanıt [KEY_WORDS] içinde, gzip edilmiş JSON'dur. */
     const val METHOD_WORDS = "words"
