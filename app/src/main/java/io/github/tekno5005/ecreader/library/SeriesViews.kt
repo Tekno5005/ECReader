@@ -113,7 +113,7 @@ fun SeriesSheet(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(item.book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        DottedProgress(item.book)
+                        DottedProgress(item)
                     }
                     Toggle(item.finished, Icons.Filled.DoneAll, "Okundu", Modifier) { onToggleFinished(item) }
                     if (books.size > 1) DragHandle(order, item.id)
