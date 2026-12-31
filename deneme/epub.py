@@ -20,7 +20,7 @@ print('# yeniden acilis'); O.EK={}; stop(); start(6); p=current(); cek('yeniden'
 tap('Sil',True); time.sleep(1); n=notlar(); ok('silindi',n[0][2]==1,n); xy(*m(w)) if turn!='HORIZONTAL' else None; ok('silinen vurguda cubuk yok',not cubuk(),cubuk())
 print('# sozluk kelimesi + vurgu'); p=ac(); v=[x for x in visible(p,'[A-Za-z]{4,}') if O.H*.15<x[2]<O.H*.85]; w=orta(p,'[a-z]{6,}',.5)
 stop(); open_book('alice.epub','NIGHT',turn,[w[0]],loc(A%2,0.3)); p=current(); w=next(x for x in visible(p,'[A-Za-z]{4,}') if x[0]==w[0]); press(w); tap('Vurgula',True); tap('Sarı',True); time.sleep(1); cek('gece-sozluk-vurgu'); ok('gece: vurgu yazildi',(2,w[0]) in canli(),canli())
-if api>=30: ok('altcizgi duruyor',counts(marked(p)).get(w[0].lower(),0)>0,marked(p))
+n=ev(p,'(function(){'+DOCS+'return DOCS.map(d=>[...d[0].querySelectorAll("svg path")].length)})()'); ok('altcizgi ve vurgu cizimleri',bool(n) and sum(n)>=2,n)
 print('# dokunma menusu hala calisiyor'); xy(O.W/2,O.H*.12) if turn=='HORIZONTAL' else xy(O.W-20,O.H*.5); ok('bos yere dokununca menu',menude(),texts()); tap('Yer imleri ve notlar'); tap('Vurgular'); cek('liste'); t=texts(); ok('listede vurgu',any(w[0] in x for x in t) and 'Sarı' in t,t)
 tap('Yer imleri (',False); ok('sekmeler',bool(nodes('Notlar (')) and bool(nodes('Vurgular (')))
 end()

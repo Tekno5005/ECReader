@@ -28,7 +28,7 @@ class Dev:
         say('   !! bulunamadi:',s.ad,label,s.texts()); return False
     def sql(s,q):
         open(f'/tmp/{s.ad}.sql','w').write(q); s.adb('push',f'/tmp/{s.ad}.sql','/data/local/tmp/q.sql'); s.sh('chmod 644 /data/local/tmp/q.sql')
-        return s.sh(f"cd /data/data/{P}; sqlite3 databases/ecreader.db < /data/local/tmp/q.sql; chown -R $(stat -c %u:%g .) databases; restorecon -R databases").strip()
+        return s.sh(f"cd /data/data/{P}; sqlite3 databases/ecreader.db < /data/local/tmp/q.sql; chown -R $(stat -c %u:%g .) databases; restorecon -R databases >/dev/null 2>&1").strip()
     def start(s): s.sh(f'am start -n {P}/.MainActivity')
     def stop(s): s.sh(f'am force-stop {P}')
     def home(s): s.sh('input keyevent 3')

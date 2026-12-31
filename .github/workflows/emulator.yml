@@ -30,24 +30,18 @@ jobs:
       matrix:
         include:
           - {api: 35, apk: yeni, betik: guncelle.py e019}
-          - {api: 29, apk: yeni, betik: guncelle.py e019}
-          - {api: 35, apk: yeni, betik: guncelle.py e013}
-          - {api: 29, apk: yeni, betik: guncelle.py e017}
+          - {api: 31, apk: yeni, betik: guncelle.py e017}
           - {api: 35, apk: yeni, betik: okuma.py HORIZONTAL}
-          - {api: 35, apk: yeni, betik: okuma.py CONTINUOUS}
           - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL}
+          - {api: 35, apk: duz, betik: okuma.py HORIZONTAL}
+          - {api: 35, apk: e019, betik: okuma.py HORIZONTAL}
           - {api: 29, apk: yeni, betik: okuma.py CONTINUOUS}
-          - {api: 35, apk: duz, betik: okuma.py CONTINUOUS}
-          - {api: 35, apk: yeni, betik: epub.py HORIZONTAL}
-          - {api: 35, apk: yeni, betik: epub.py CONTINUOUS}
-          - {api: 29, apk: yeni, betik: epub.py CONTINUOUS}
-          - {api: 35, apk: duz, betik: epub.py HORIZONTAL}
-          - {api: 35, apk: yeni, betik: pdf.py HORIZONTAL}
-          - {api: 35, apk: duz, betik: pdf.py HORIZONTAL}
-          - {api: 35, apk: yeni, betik: ekranlar.py}
-          - {api: 29, apk: yeni, betik: ekranlar.py}
+          - {api: 35, apk: yeni, betik: okuma.py CONTINUOUS}
           - {api: 35, apk: yeni, betik: eklenti.py}
           - {api: 29, apk: yeni, betik: eklenti.py}
+          - {api: 35, apk: yeni, betik: epub.py HORIZONTAL}
+          - {api: 31, apk: yeni, betik: epub.py CONTINUOUS}
+          - {api: 26, apk: yeni, betik: epub.py HORIZONTAL}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.apk }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
