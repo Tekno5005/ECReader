@@ -23,7 +23,7 @@ jobs:
           K=app/src/release/keepRules/ecreader.keep
           case ${{ matrix.v }} in
             B) sed -i '/^-dontobfuscate/d' $K ;;
-            C) printf '\nconfigurations.configureEach { exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect") }\n' >> app/build.gradle.kts
+            C) printf '\nconfigurations.matching { it.name.endsWith("ReleaseRuntimeClasspath", true) }.configureEach { exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect") }\n' >> app/build.gradle.kts
                printf '\n-dontwarn kotlin.reflect.**\n' >> $K ;;
             D) sed -i '/^-keep,allowshrinking/d' $K ;;
             E) for m in calis-plugin lncrawl-plugin; do printf '\nandroid { buildTypes { getByName("release") { optimization { enable = true } } } }\n' >> $m/build.gradle.kts; mkdir -p $m/src/release/keepRules; echo '-dontobfuscate' > $m/src/release/keepRules/x.keep; done ;;
@@ -37,12 +37,6 @@ jobs:
                for f in $(find . -path '*/reports/lint-results*'); do cp $f cikti/$(echo $f | tr / _); done ;;
             *) ./gradlew --no-daemon :app:assembleRelease ;;
           esac
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Rapor
         if: always()
-        with:
-          name: olcum-${{ matrix.v }}
-          path: |
-            */build/outputs/apk/release/*.apk
-            */build/outputs/mapping/release/*.txt
-            cikti/
-          retention-days: 2
+        run: python3 olcum/rapor.py

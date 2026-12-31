@@ -5,10 +5,8 @@
  */
 package io.github.tekno5005.ecreader.ui.theme.sea
 
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
-import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
