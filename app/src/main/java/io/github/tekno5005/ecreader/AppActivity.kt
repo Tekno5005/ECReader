@@ -15,24 +15,23 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.tekno5005.ecreader.incoming.IncomingFiles
 import io.github.tekno5005.ecreader.navigation.ECReaderNavHost
 import io.github.tekno5005.ecreader.offline.NewChapterNotice
 import io.github.tekno5005.ecreader.reader.SelectionMenu
 import io.github.tekno5005.ecreader.reader.VolumeKeys
 import io.github.tekno5005.ecreader.reader.epub.OfflinePages
-import io.github.tekno5005.ecreader.settings.AccentColor
-import io.github.tekno5005.ecreader.settings.MenuText
-import io.github.tekno5005.ecreader.settings.ThemeMode
-import io.github.tekno5005.ecreader.themes.AppTheme
 import io.github.tekno5005.ecreader.ui.theme.ECReaderTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Tek Activity. FragmentActivity çünkü Readium'un EPUB navigator'ı bir Fragment
@@ -44,8 +43,6 @@ class AppActivity : FragmentActivity() {
 
     /** "Birlikte aç" veya "Paylaş" ile gelen dosya; açılınca null olur. */
     private val incomingFile = MutableStateFlow<Uri?>(null)
-
-    private class Selected(val theme: AppTheme?, val menuText: MenuText)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -79,6 +76,11 @@ class AppActivity : FragmentActivity() {
         SelectionMenu.start(this, callback, type) ?: super.onWindowStartingActionMode(callback, type)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val container = AppContainer.of(this)
+        // Pencere hazırlanırken ayarlar ve veritabanı arka planda açılır; ilk ekran ikisini de bekler.
+        val appearance = container.appearance
+        container.appScope.launch { container.library.books.first() }
+
         enableEdgeToEdge()
         // Kayıtlı durum bilerek verilmiyor: Readium'in EpubNavigatorFragment'ı yalnızca kendi
         // FragmentFactory'siyle oluşturulabilir. Süreç ölümünden sonra FragmentManager onu
@@ -88,41 +90,37 @@ class AppActivity : FragmentActivity() {
         supportFragmentManager.registerFragmentLifecycleCallbacks(OfflinePages, true)
         // Yeniden oluşturulan Activity aynı intent'i taşır; dokunuş yalnızca ilk açılışta geçerlidir.
         if (savedInstanceState == null) handle(intent)
-        val container = AppContainer.of(this)
 
         // Eşitleme: öne gelince diğer cihazların değişikliklerini al, arka plana geçince
         // (okuyucular konumu kaydettikten sonra) kendi durumunu yaz. Klasör seçilmediyse ve cihaz
-        // eşleştirilmediyse işlem yok.
+        // eşleştirilmediyse işlem yok. Uygulama açılırken kütüphanenin ilk listesi beklenir: bu işler onu geciktirmesin.
+        val libraryDrawn = CompletableDeferred<Unit>()
+        fullyDrawnReporter.addOnReportDrawnListener { libraryDrawn.complete(Unit) }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                libraryDrawn.await()
+                // Kütüphane Readium'u beklemez, ilk açılan kitap da beklemesin.
+                container.appScope.launch { container.readium }
+                container.sync.syncInBackground()
+                container.directSync.onForeground()
+                container.offline.onForeground()
+            }
+        }
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
-                when (event) {
-                    Lifecycle.Event.ON_START -> {
-                        container.sync.syncInBackground()
-                        container.directSync.onForeground()
-                        container.offline.onForeground()
-                    }
-                    Lifecycle.Event.ON_STOP -> {
-                        container.sync.syncInBackground(delayMs = 1500)
-                        container.directSync.onBackground()
-                    }
-                    else -> Unit
+                if (event == Lifecycle.Event.ON_STOP) {
+                    container.sync.syncInBackground(delayMs = 1500)
+                    container.directSync.onBackground()
                 }
             },
         )
 
         setContent {
-            val themeMode by container.settings.themeMode
-                .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-            val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.GRAY)
-            val orientation by container.settings.orientation.collectAsStateWithLifecycle(initialValue = null)
-            LaunchedEffect(orientation) { orientation?.let { requestedOrientation = it.request } }
             // null = ayar henüz okunmadı; o anda çizilseydi kurulu temadan önce uygulamanın kendi görünümü parlardı.
-            val selected by produceState<Selected?>(null) {
-                combine(container.settings.installedTheme, container.settings.menuText) { theme, text -> Selected(theme?.theme, text) }
-                    .collect { value = it }
-            }
-            selected?.let {
-                ECReaderTheme(themeMode, accent, it.theme, it.menuText, container.settings.userFonts) {
+            val current by appearance.collectAsStateWithLifecycle()
+            current?.let {
+                LaunchedEffect(it.orientation) { requestedOrientation = it.orientation.request }
+                ECReaderTheme(it.themeMode, it.accent, it.theme, it.menuText, container.settings.userFonts) {
                     ECReaderNavHost(container = container, noticeBook = noticeBook, incomingFile = incomingFile)
                 }
             }

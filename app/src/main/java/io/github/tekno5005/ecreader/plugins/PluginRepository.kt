@@ -183,10 +183,8 @@ class PluginRepository(
     suspend fun setTrusted(plugin: InstalledPlugin, trusted: Boolean) =
         settings.setPluginTrusted(plugin.trustKey, trusted)
 
-    /** Kurulu, uyumlu ve etkin mi; kullanıcı eklentiyi açıp kapattıkça yeniden bildirilir. */
-    fun enabled(packageName: String): Flow<Boolean> = trusted.map { keys ->
-        discover().any { it.kind == PluginKind.SOURCE && it.packageName == packageName && it.compatible && it.trustKey in keys }
-    }
+    /** Kurulu, uyumlu ve etkin eklentiler; kullanıcı eklentiyi açıp kapattıkça yeniden bildirilir. */
+    val enabled: Flow<List<InstalledPlugin>> = trusted.map { keys -> discover().filter { it.compatible && it.trustKey in keys } }
 
     /** Yalnızca kurulu, uyumlu ve kullanıcının (aynı imzayla) etkinleştirdiği eklenti. */
     private suspend fun authorityFor(packageName: String): String {

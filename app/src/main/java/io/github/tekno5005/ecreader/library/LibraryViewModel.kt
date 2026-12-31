@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -103,7 +104,8 @@ class LibraryViewModel(
     private val _writeRequest = MutableStateFlow<WriteRequest?>(null)
     val writeRequest: StateFlow<WriteRequest?> = _writeRequest
 
-    private val collator = Collator.getInstance(Locale.forLanguageTag("tr"))
+    /** Yüklenmesi uzun sürebilir; ilk kez arka planda, liste sıralanırken istenir. */
+    private val collator by lazy { Collator.getInstance(Locale.forLanguageTag("tr")) }
 
     val state: StateFlow<LibraryUiState> =
         combine(
@@ -177,8 +179,11 @@ class LibraryViewModel(
     }
 
     init {
-        // Liste Room'dan hemen çizilir; değişiklikler sessizce arka planda taranır.
-        viewModelScope.launch { scan(announce = false) }
+        // Liste önce Room'dan çizilir; değişiklikler ardından sessizce arka planda taranır.
+        viewModelScope.launch {
+            state.first { it.loaded }
+            scan(announce = false)
+        }
     }
 
     fun refresh() {
