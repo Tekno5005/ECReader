@@ -13,8 +13,11 @@ var ecrWords = (function () {
   var INLINE = /^(?:a|abbr|b|bdi|bdo|big|cite|code|dfn|del|em|font|i|ins|kbd|mark|q|s|samp|small|span|strong|tt|u|var)$/i;
   var SVG = 'http://www.w3.org/2000/svg';
   // Kitabın kendi svg kuralları karışmasın diye !important.
+  // Boyu html kadardır: Chromium SVG'nin kutusunu tam ekran pikseline yuvarlar ve içini yuvarlama oranında ölçekler.
+  // Küçük kutuda bu oran büyüktür (1,33 yoğunlukta 1 px için 1 / 1,33 = 0,75) ve çizgiler başka yere düşer.
   var LAYER_STYLE = important({
-    display: 'block', visibility: 'visible', position: 'absolute', left: '0', top: '0', width: '1px', height: '1px',
+    display: 'block', visibility: 'visible', position: 'absolute', left: '0', top: '0', width: '100%', height: '100%',
+    'max-width': 'none', 'max-height': 'none', background: 'none',
     margin: '0', padding: '0', border: '0', overflow: 'visible', transform: 'none', filter: 'none', opacity: '1',
     'mix-blend-mode': 'normal', 'pointer-events': 'none'
   });
