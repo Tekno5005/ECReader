@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.library
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -90,6 +91,7 @@ import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.data.treeRoot
+import io.github.tekno5005.ecreader.plugins.PluginKind
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.studyLauncher
 import io.github.tekno5005.ecreader.settings.LibrarySort
@@ -112,6 +114,8 @@ fun LibraryScreen(
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    // Açılışta bekletilen arka plan işlerini başlatır (bkz. AppActivity).
+    ReportDrawnWhen { state.loaded }
 
     // Ekran her öne geldiğinde yeniden bakılır: eklenti kurulmuş, kaldırılmış veya kapatılmış olabilir.
     var novelsEnabled by rememberSaveable { mutableStateOf(false) }
@@ -121,9 +125,12 @@ fun LibraryScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            launch { container.plugins.enabled(PluginRepository.LNCRAWL).collect { novelsEnabled = it } }
-            launch { container.plugins.enabled(PluginRepository.MANGA).collect { mangaEnabled = it } }
-            launch { studyEnabled = container.plugins.studyPlugin() != null }
+            container.plugins.enabled.collect { plugins ->
+                val sources = plugins.filter { it.kind == PluginKind.SOURCE }.map { it.packageName }
+                novelsEnabled = PluginRepository.LNCRAWL in sources
+                mangaEnabled = PluginRepository.MANGA in sources
+                studyEnabled = plugins.any { it.kind == PluginKind.STUDY }
+            }
         }
     }
 

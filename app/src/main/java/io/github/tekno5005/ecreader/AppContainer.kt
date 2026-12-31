@@ -20,6 +20,7 @@ import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.FolderScanner
+import io.github.tekno5005.ecreader.settings.Appearance
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.speech.ReadAloud
 import io.github.tekno5005.ecreader.stats.ReadingTimer
@@ -30,7 +31,12 @@ import io.github.tekno5005.ecreader.sync.SyncManager
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
 
 /**
  * Elle yazılmış basit bağımlılık kabı. Uygulama ömrü boyunca tek örnek ([of]).
@@ -41,6 +47,11 @@ class AppContainer private constructor(val appContext: Context) {
     val appScope = CoroutineScope(SupervisorJob())
 
     val settings: SettingsRepository by lazy { SettingsRepository(appContext) }
+
+    /** Null = ayarlar henüz okunmadı. İlk istekte arka planda okunmaya başlar; kurulu temalar da orada çözülür, ana iş parçacığı beklemez. */
+    val appearance: StateFlow<Appearance?> by lazy {
+        flow { emitAll(settings.appearance) }.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
 
     val database: AppDatabase by lazy { AppDatabase.create(appContext) }
 
@@ -53,7 +64,7 @@ class AppContainer private constructor(val appContext: Context) {
             context = appContext,
             db = database,
             scanner = FolderScanner(appContext.contentResolver),
-            metadata = BookMetadataExtractor(appContext, readium, converted),
+            metadata = BookMetadataExtractor(appContext, { readium }, converted),
             appScope = appScope,
             releaseFolder = ::releaseFolder,
         )
