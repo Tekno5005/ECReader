@@ -99,6 +99,8 @@ class AppActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 libraryDrawn.await()
+                // Kütüphane Readium'u beklemez, ilk açılan kitap da beklemesin.
+                container.appScope.launch { container.readium }
                 container.sync.syncInBackground()
                 container.directSync.onForeground()
                 container.offline.onForeground()
