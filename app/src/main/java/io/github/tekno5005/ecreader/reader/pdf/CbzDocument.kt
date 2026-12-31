@@ -11,6 +11,7 @@ import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.data.Container
 import org.readium.r2.shared.util.getOrElse
 import org.readium.r2.shared.util.resource.Resource
+import org.readium.r2.shared.util.use
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
@@ -36,7 +37,7 @@ class CbzDocument private constructor(
     private suspend fun read(index: Int, limit: Long? = null): ByteArray? {
         if (closed) return null
         val resource = container[pages[index]] ?: return null
-        return resource.read(limit?.let { 0L until it }).getOrElse { null }
+        return resource.use { it.read(limit?.let { end -> 0L until end }) }.getOrElse { null }
     }
 
     companion object {

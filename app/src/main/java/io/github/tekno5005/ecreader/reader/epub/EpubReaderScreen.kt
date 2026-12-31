@@ -186,14 +186,15 @@ private fun EpubContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pageTheme = LocalPageTheme.current
-    // Ayarlar okunmadan kitap açılmaz; yoksa varsayılanlarla açılıp hemen yeniden sayfalanır.
-    val style = settings.readingStyle.collectAsStateWithLifecycle(initialValue = null).value ?: return
-    val chosenTurn = settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    // Ayarlar okunmadan kitap açılmaz; yoksa varsayılanlarla açılıp hemen yeniden sayfalanır. Hepsi aynı anda istenir.
+    val style = settings.readingStyle.collectAsStateWithLifecycle(initialValue = null).value
+    val chosenTurn = settings.epubPageTurn.collectAsStateWithLifecycle(initialValue = null).value
+    val twoPages = settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = null).value
+    val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value
+    val tapZones = settings.tapZones.collectAsStateWithLifecycle(initialValue = null).value
+    if (style == null || chosenTurn == null || twoPages == null || screen == null || tapZones == null) return
     // Sayfalı görünümde yana kaydırmak sayfa çevirir; geniş tablonun kalanı görülemezdi.
     val pageTurn = if (ready.sheet) PageTurn.CONTINUOUS else chosenTurn
-    val twoPages = settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = null).value ?: return
-    val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value ?: return
-    val tapZones = settings.tapZones.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
     val preferences = remember(pageTheme, style, pageTurn, twoPages) { epubPreferences(pageTheme, style, pageTurn, twoPages) }
