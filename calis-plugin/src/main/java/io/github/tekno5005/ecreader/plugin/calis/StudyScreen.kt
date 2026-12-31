@@ -56,6 +56,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -171,7 +172,7 @@ private fun Question(state: StudyState.Asking, wide: Boolean, onReveal: () -> Un
         } else {
             Column(
                 Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // Uzun yazı kendi içinde kayar, düğmeler ekranda kalır.
                 CardText(state, Modifier.weight(1f, fill = false).fillMaxWidth(), onReveal)
@@ -201,11 +202,12 @@ private fun CardText(state: StudyState.Asking, modifier: Modifier, onReveal: () 
             )
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        // Ortalanmaz: anlam açılınca cümle yerinde kalır, anlam altına eklenir.
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Cümle yoksa ya da kelime cümlede bulunamıyorsa neyin sorulduğu ayrıca yazılır.
         if (place == null) Text(sentence.word, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        if (sentence.text.isNotBlank()) Text(bold(sentence.text, place), style = MaterialTheme.typography.titleLarge)
+        if (sentence.text.isNotBlank()) Text(marked(sentence.text, place), style = MaterialTheme.typography.titleLarge)
         sentence.bookTitle?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -307,12 +309,12 @@ internal fun wordIn(text: String, word: String): IntRange? {
     return null
 }
 
-private fun bold(text: String, place: IntRange?): AnnotatedString = buildAnnotatedString {
+private fun marked(text: String, place: IntRange?): AnnotatedString = buildAnnotatedString {
     if (place == null) {
         append(text)
         return@buildAnnotatedString
     }
     append(text.substring(0, place.first))
-    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(place)) }
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append(text.substring(place)) }
     append(text.substring(place.last + 1))
 }
