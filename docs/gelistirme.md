@@ -48,7 +48,8 @@ Ayrı bir Gradle projesinde tutun: bu deponun JitPack ayarı yalnızca QuickJS'e
 ### Kod
 Sınıf `HttpSource`'tan (veya `ParsedHttpSource`, `SourceFactory`) türer. ECReader yalnızca şunları çağırır: arama
 (`getSearchManga`, varsayılan filtrelerle), seri (`getMangaUpdate`), sayfalar (`getPageList`, gerekiyorsa `getImageUrl`)
-ve resim (`getImage`). 1.4'ün `fetch…` ve `…Request`/`…Parse` yöntemleri bunlara kendiliğinden bağlanır.
+ve resim (`getImage`); ayrıca bölüm adı için `prepareNewChapter`, kapak için kaynağın `client` ve `headers` değerleri.
+1.4'ün `fetch…` ve `…Request`/`…Parse` yöntemleri bunlara kendiliğinden bağlanır.
 Bölümleri Mihon'daki gibi **yeniden eskiye** verin; ECReader sırayı çevirir.
 
 Arayüz sınıfları, OkHttp, jsoup, RxJava, Injekt, coroutines, kotlinx.serialization ve Kotlin kitaplığı manga
@@ -90,6 +91,8 @@ GitHub'a giriş gerekir. Otomatik test yoktur; yeşil işaret yalnızca derlemen
    denetlenir ve **Releases** sayfasına taslak olarak yüklenir; taslağı yalnızca depoya yazma izni olanlar görür.
 5. Taslaktaki APK'ları telefona kurup deneyin: kütüphane, PDF, EPUB, CBZ, sözlük, eklentiler.
 6. Sorun yoksa taslağı açıp **Edit → Publish release** ile yayımlayın; etiket bu adımda oluşur.
+   Telefonda denenmeden yayımlanacak sürümde **Set as a pre-release** işaretlenir: GitHub onu "Latest" göstermez. Deneme
+   sorunsuz geçince işaret kaldırılır.
 
 Aynı işi Windows'ta yapan betik: `tools\surum.ps1` (GitHub CLI ve `%USERPROFILE%\.ecreader\release.jks` ister).
 

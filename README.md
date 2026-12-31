@@ -18,9 +18,9 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2, CBZ,
 APK'lar [Releases](https://github.com/Tekno5005/ECReader/releases) sayfasındadır; Android 8.0 ve üstü gerekir. Eklentiler
 isteğe bağlı ayrı APK'lardır.
 
-## Özellikler (v0.1)
+## Özellikler
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
-  Artımlı tarama, PDF ve EPUB kapakları, EPUB'dan başlık/yazar, ızgara/liste, arama, sıralama,
+  Artımlı tarama, PDF, EPUB, FB2 ve CBZ kapakları, EPUB ve FB2'den başlık/yazar, ızgara/liste, arama, sıralama,
   "Okumaya devam et" satırı (ayarlardan gizlenebilir), aşağı çekerek yenileme.
 - **Ayarlar:** kütüphanenin sağ üstündeki dişli; klasörler, yeni raf, Sözlüğüm, istatistikler, görünüm, eşitleme ve eklentiler tek ekrandadır.
 - **Raflar:** aynı serinin kitapları kütüphanede tek kart olur; kapakları bir kitaplığın tahtalarına
@@ -43,9 +43,11 @@ isteğe bağlı ayrı APK'lardır.
 - **Sözlük ve çeviri:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
+  Eklenen kelimenin altı, kitaplarda geçtiği yerlerde çizilir.
 - **Kelime çalışma (isteğe bağlı eklenti):** Sözlüğüm'deki kelimeler geçtikleri cümleyle, unutulmaya yakın günde sorulur (FSRS).
   "Bildim", "zorlandım" ya da "unuttum" cevabı sonraki günü belirler; günde kaç yeni kelime sorulacağı ayarlanır. Öğrenilen
-  kelimenin kitaplardaki alt çizgisi kalkar. İlerleme ECReader'da durur ve onunla eşitlenir.
+  kelimenin kitaplardaki alt çizgisi kalkar. İlerleme ECReader'da durur ve onunla eşitlenir. Etkinken kütüphanede ve
+  Sözlüğüm'de "Çalış" düğmesi görünür.
 - **Renkli vurgu:** seçilen metin sarı, yeşil, pembe ya da mor vurgulanır; vurguya dokununca rengi değişir ya da silinir.
   Hepsi yer imleri ve notların yanındaki listede durur, eşitlenir. PDF'te Android 15+ gerekir; uzun basıp sürükleyerek seçilir.
 - **Metin seçme ayarları:** menünün düğmeleri gizlenir ve sıralanır; istenirse menü yerine seçilen iş (çeviri, sözlüğe ekleme,
@@ -55,7 +57,7 @@ isteğe bağlı ayrı APK'lardır.
   hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
 - **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
   vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
-  eklenti bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
+  Word, Excel, PowerPoint, eklentilerin metin bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
 - **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
   üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
@@ -63,21 +65,21 @@ isteğe bağlı ayrı APK'lardır.
 - **Okuma istatistikleri** (ayarlarda): okunan kitap, toplam süre, günlük ortalama, okuma serisi, son 7 günün dakikaları ve
   son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Yalnızca bu
   cihazda tutulur, eşitlenmez.
-- **Yer imleri ve notlar:** PDF ve EPUB için; EPUB notları metinde vurgulanır.
+- **Yer imleri ve notlar:** kütüphanedeki her biçimde; metin seçilerek alınan not metinde renkli görünür.
 - **Kalan notlar** (ayarlarda): kütüphanede olmayan kitaplardan kalan yer imi, not ve vurgular kitap kitap listelenir;
   seçilenler onaylanınca bu cihazdan kalıcı olarak silinir.
 - **Ses tuşlarıyla sayfa çevirme** ve isteğe bağlı olarak açılışta son kitabı açma.
-- **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni).
+- **Eklentiler:** ayrı APK olarak kurulan kaynak eklentileri (arama, bölüm listesi, bölüm metni veya resimleri) ve çalışma eklentisi.
   Eklenti kendi sürecinde çalışır, kullanıcı onayıyla etkinleşir; ayrıntılar `plugin-api/README.md`.
 - **Resimli bölümler:** eklenti manga veya çizgi roman bölümü verirse, sayfalar arasında boşluk olmadan dikey kayar;
   bölüm okunurken sonraki de hazırlanır.
 - **Bölüm listesi:** kitap sayfasındaki ve okurken üstteki (resimli bölümde alttaki) "Bölümler" düğmesi, okunan bölümden
-  başlayan listeyi açar; numara veya adla aranır. EPUB, TXT ve FB2'deki "İçindekiler" düğmesi de aynı listeyi açar.
+  başlayan listeyi açar; numara veya adla aranır. EPUB, TXT, FB2 ve Office belgelerindeki "İçindekiler" düğmesi de aynı listeyi açar.
 - **Web romanda kaldığın yer:** her bölüm, yazı boyutu veya ekran değişse de aynı paragraftan sürer.
 - **Yeni bölüm bildirimi:** otomatik güncelleme yeni bölüm indirince kitap adı ve bölüm sayısıyla haber verir.
 - **Çevrimdışı indirme:** eklentideki kitabın bütün bölümleri indirilir (uygulama içinde, istenirse ayrıca EPUB
   veya TXT dosyası; EPUB'un ilk sayfası içindekilerdir). Durdurulup sürdürülebilir; kitap başına isteğe bağlı otomatik yeni bölüm denetimi vardır.
-  Yalnızca Wi-Fi (varsayılan) veya mobil ağla da indirme seçilebilir.
+  Yalnızca Wi-Fi (varsayılan) veya mobil ağla da indirme seçilebilir. Resimli bölümler indirilemez.
 - **lncrawl eklentisi:** kendi [lightnovel-crawler](https://github.com/lncrawl/lightnovel-crawler) (v4.14) sunucunuzdan
   web roman arama, bağlantıyla ekleme ve okuma. Etkinken kütüphanede "Web romanlar" düğmesi görünür; arama ve
   indirilenler aynı sayfadadır. Sunucu adresi, giriş bilgileri ve (sunucu istiyorsa) `X-Reader-Key` gizli anahtarı eklentinin ayar ekranından girilir,
@@ -88,7 +90,8 @@ isteğe bağlı ayrı APK'lardır.
 - **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).
-- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve kelime çalışma ilerlemesi, yer imleri, notlar, vurgular ve son açılanlar; sunucu veya hesap gerekmez.
+- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve kelime çalışma ilerlemesi, yer imleri, notlar, vurgular, seriler ve son açılanlar;
+  sunucu veya hesap gerekmez. Kitap dosyaları, raflar, favoriler ve okundu işaretleri eşitlenmez.
   - *Aynı Wi-Fi'da, doğrudan:* cihazlar iki ekrandaki altı haneli kod karşılaştırılarak bir kez eşleştirilir. Sonra ECReader
     ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
@@ -108,18 +111,19 @@ isteğe bağlı ayrı APK'lardır.
   (**Ayarlar → Menü yazısı**). Telefondan eklenen yazı tipleri de kullanılır. Seçilen yazı tipi kurulu temanınkinin yerine geçer.
 
 ## Mimari
-Tek modül, paketlere bölünmüş:
+`app` modülünün paketleri:
 
 | Paket | İçerik |
 |---|---|
-| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `reading_days`, `study_progress`), `LibraryRepository` |
+| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `series_books`, `reading_days`, `study_progress`), `LibraryRepository` |
 | `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
-| `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
+| `scanner` | SAF klasör tarayıcı, kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
 | `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
 | `library` | Kütüphane ve ayarlar ekranları, ViewModel'i |
-| `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |
-| `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |
+| `reader` | Okuyucuların ortak çubukları, ayar panelleri, not ve seçim pencereleri |
+| `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu; CBZ ve resimli bölümler de bununla gösterilir |
+| `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) ve dikey (devamlı) görünümün kendi WebView okuyucusu |
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
 | `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
@@ -127,9 +131,11 @@ Tek modül, paketlere bölünmüş:
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
 | `sync` | Klasörle ve aynı Wi-Fi'da doğrudan eşitleme, cihaz eşleştirme |
 | `licenses` | Bileşenler ve lisans metinleri ekranı |
-| `settings` | DataStore tercihleri |
+| `settings` | DataStore tercihleri, eklenen yazı tipleri |
 | `appicon` | Ana ekran simgesini seçme; simge eklemek için `AppIcon.kt`, `AndroidManifest.xml` ve `res/mipmap-anydpi-v26` |
 | `themes` | Kurulan temalar: dosya biçimi, denetimi, saklanması ve "Tema kur" ekranı (çizimi `ui/theme`) |
+| `ui` | Ortak arayüz parçaları, renkler ve tema çizimi |
+| `navigation` | Ekranlar arası geçiş |
 
 ## Modüller
 - `app`: ECReader
@@ -160,7 +166,7 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
 ([plugin-api/LICENSE](plugin-api/LICENSE)); eklentiler farklı lisanslarla dağıtılabilir.
 
 ### Üçüncü taraf bileşenler
-- **Readium Kotlin Toolkit**: Copyright © Readium Foundation. BSD-3-Clause lisansı.
+- **Readium Kotlin Toolkit, Readium CSS**: Copyright © Readium Foundation. BSD-3-Clause lisansı.
   <https://github.com/readium/kotlin-toolkit/blob/develop/LICENSE>
 - **AndroidX, Jetpack Compose, Room, DataStore, Media3, Kotlin, kotlinx**: Apache-2.0.
 - **Coil, Okio, PhotoView, Timber, Koi**: Apache-2.0.
@@ -171,7 +177,7 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
   Apache-2.0; metni [manga-plugin/MIHON-LICENSE](manga-plugin/MIHON-LICENSE). <https://github.com/mihonapp/mihon>
 - **FSRS-6** (`calis-plugin` içindeki tekrar günü hesabı): Copyright © 2022 Open Spaced Repetition. MIT.
   <https://github.com/open-spaced-repetition/py-fsrs>
-- **OkHttp, Okio, RxJava, kotlinx.serialization, xmlutil, QuickJS Android** (`manga-plugin`): Apache-2.0.
+- **OkHttp, Okio, zstd-kmp, RxJava, kotlinx.serialization, xmlutil, QuickJS Android** (`manga-plugin`): Apache-2.0.
   **jsoup, Injekt, QuickJS, Brotli** (`manga-plugin`): MIT. **Zstandard** (`manga-plugin`): BSD-3-Clause.
   **Public Suffix List** (OkHttp içinde, `manga-plugin`): MPL-2.0; kaynağı <https://publicsuffix.org/list/>.
 - **FreeDict English-Turkish 0.3** (sözlük verisi): GPL-2.0-or-later. Kaynak: <https://freedict.org/>;
