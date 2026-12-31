@@ -201,8 +201,9 @@ private fun PdfPages(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     // Ayar okunmadan çizilmez; yoksa önce yanlış görünüm açılır.
-    val pageTurn = settings.pdfPageTurn.collectAsStateWithLifecycle(initialValue = null).value ?: return
-    val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    val pageTurn = settings.pdfPageTurn.collectAsStateWithLifecycle(initialValue = null).value
+    val screen = settings.readingScreen.collectAsStateWithLifecycle(initialValue = null).value
+    if (pageTurn == null || screen == null) return
     val tapZones by settings.tapZones.collectAsStateWithLifecycle(initialValue = TapZones())
     val twoPages by settings.twoPagesLandscape.collectAsStateWithLifecycle(initialValue = true)
     val volumeKeys by settings.volumeKeys.collectAsStateWithLifecycle(initialValue = true)
@@ -521,7 +522,7 @@ internal fun VerticalPages(
                 .collect { currentOnScrollStart() }
         }
 
-        // Görünen sayfaların ±2 komşusunu önceden render et.
+        // Önce görünen sayfalar, sonra ±2 komşusu render edilir; sayfalar tek sırada çizilir.
         LaunchedEffect(listState, pageWidthPx) {
             var job: Job? = null
             snapshotFlow {
@@ -532,7 +533,7 @@ internal fun VerticalPages(
                 .collect { (first, last) ->
                     job?.cancel()
                     job = launch {
-                        for (i in (last + 1)..(last + 2)) doc.render(i, pageWidthPx)
+                        for (i in first..(last + 2)) doc.render(i, pageWidthPx)
                         for (i in (first - 1) downTo (first - 2)) doc.render(i, pageWidthPx)
                     }
                 }

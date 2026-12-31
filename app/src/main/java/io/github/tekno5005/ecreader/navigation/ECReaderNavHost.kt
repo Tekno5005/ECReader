@@ -6,6 +6,9 @@
 package io.github.tekno5005.ecreader.navigation
 
 import android.net.Uri
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -78,6 +81,9 @@ object Routes {
     fun reader(bookId: Long) = "reader/$bookId"
 }
 
+/** Ekran değişirken geçişin süresi; Navigation'ın kendi süresi 700 ms. */
+private const val SCREEN_FADE_MS = 200
+
 /** Başka uygulamaya verilemeyen kitap. */
 private class HandOffError(val bookId: Long, val message: String)
 
@@ -142,7 +148,12 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
             incomingFile.compareAndSet(file, null)
         }
     }
-    NavHost(navController = nav, startDestination = Routes.LIBRARY) {
+    NavHost(
+        navController = nav,
+        startDestination = Routes.LIBRARY,
+        enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+        exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+    ) {
         composable(Routes.LIBRARY) {
             LibraryScreen(
                 container = container,

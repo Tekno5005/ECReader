@@ -107,7 +107,8 @@ class ReadiumServices(context: Context, private val userFonts: UserFonts) {
     /** Zip dosyasını (CBZ) rastgele erişimle açar; çağıran kapatır. Hataları [open] ile aynıdır. */
     suspend fun openZip(uri: Uri): Container<Resource> {
         val url = uri.toAbsoluteUrl() ?: throw EpubOpenException("Geçersiz dosya adresi.")
-        val file = SafFileResource.open(appContext.contentResolver, uri, url)
+        // content: adresi bildirilmez: Readium onu görünce, yalnızca başı istenen resmi de baştan sona okur.
+        val file = SafFileResource.open(appContext.contentResolver, uri, url.takeUnless { it.isContent })
             ?: throw EpubOpenException("Dosya okunamadı.")
         return zipOpener.open(ZIP, file).getOrElse {
             file.close()

@@ -86,11 +86,13 @@ abstract class PagedDocument(val pageCount: Int, defaultAspect: Float, private v
         while (start < pageCount && !closed) {
             val end = min(start + aspectBatch, pageCount)
             val next = _aspects.value.copyOf()
-            for (i in start until end) readAspect(i)?.let { next[i] = it }
+            for (i in start until end) {
+                readAspect(i)?.let { next[i] = it }
+                // Bekleyen render işlerine sıra ver; ilk sayfa bütün öbeği beklemesin.
+                yield()
+            }
             _aspects.value = next
             start = end
-            // Bekleyen render işlerine sıra ver.
-            yield()
         }
     }
 
