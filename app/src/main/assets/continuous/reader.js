@@ -34,7 +34,7 @@ var ECR = (function () {
     frame.setAttribute('sandbox', 'allow-same-origin');
     frame.style.height = vh() + 'px';
     wrap.appendChild(frame);
-    var item = { i: i, wrap: wrap, frame: frame, doc: null, height: 0, observer: null, tappable: [] };
+    var item = { i: i, wrap: wrap, frame: frame, doc: null, height: 0, observer: null, marked: [], spoken: null };
     frame.addEventListener('load', function () {
       if (gen !== generation || item.doc) return;
       item.doc = frame.contentDocument;
@@ -62,11 +62,7 @@ var ECR = (function () {
     head.appendChild(style(doc, fixText(css.after)));
     head.appendChild(style(doc,
       'html,body{height:auto!important;min-height:0!important;max-height:none!important}' +
-      'html{overflow-x:auto;overflow-y:hidden}' +
-      Object.keys(css.markColors).map(function (kind) {
-        return '::highlight(ecr-mark-' + kind + '){background-color:' + css.markColors[kind] + '}';
-      }).join('') +
-      '::highlight(ecr-speech){background-color:' + css.speechColor + '}'));
+      'html{overflow-x:auto;overflow-y:hidden}'));
     if (css.rtl && !root.hasAttribute('dir')) root.setAttribute('dir', 'rtl');
     applyLook(item);
   }
@@ -299,23 +295,24 @@ var ECR = (function () {
     return range;
   }
 
-  /** Notları ve vurguları metni değiştirmeden renklendirir (CSS Custom Highlight, WebView 105+). */
+  /** Notları ve vurguları bulup renklendirir. */
   function highlight(item) {
-    var win = item.frame.contentWindow;
-    if (!win || !win.CSS || !win.CSS.highlights || !win.Highlight) return;
-    var found = {}, bare = null;
-    Object.keys(css.markColors).forEach(function (kind) { found[kind] = new win.Highlight(); });
-    item.tappable = [];
+    var bare = null;
+    item.marked = [];
     marks.forEach(function (m) {
       if (m.i !== item.i) return;
       // Metin bir kez toplanır; çok vurgulu uzun bölümde her biri için yeniden okumak yavaş olurdu.
       bare = bare || bareText(item);
       var range = findText(item, m.text, m.progression, bare);
-      if (!range) return;
-      found[m.kind].add(range);
-      if (m.tappable) item.tappable.push({ uid: m.uid, range: range });
+      if (range) item.marked.push({ range: range, color: css.markColors[m.kind], uid: m.tappable ? m.uid : null });
     });
-    Object.keys(found).forEach(function (kind) { win.CSS.highlights.set('ecr-mark-' + kind, found[kind]); });
+    color(item);
+  }
+
+  /** Notların, vurguların ve okunan cümlenin rengini çizer (bkz. words.js). */
+  function color(item) {
+    var spoken = item.spoken ? [{ range: item.spoken, color: css.speechColor }] : [];
+    ecrWords.color(item.doc, item.marked.concat(spoken), look.blend);
   }
 
   /** Dokunulan yerdeki vurgunun kimliği; üst üste binenlerde bölümde sonra başlayan. */
@@ -323,8 +320,8 @@ var ECR = (function () {
     var uid = null;
     items.forEach(function (item) {
       if (item.doc !== event.target.ownerDocument) return;
-      item.tappable.forEach(function (t) {
-        Array.prototype.forEach.call(t.range.getClientRects(), function (r) {
+      item.marked.forEach(function (t) {
+        if (t.uid) Array.prototype.forEach.call(t.range.getClientRects(), function (r) {
           if (event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) uid = t.uid;
         });
       });
@@ -338,15 +335,11 @@ var ECR = (function () {
     if (text !== null) ecrWords.draw(item.doc, JSON.parse(EcrNative.savedWordsIn(text)));
   }
 
-  /** Okunan cümlenin aralığı; bu bölümde değilse null. */
+  /** Okunan cümleyi renklendirir ve aralığını verir; bu bölümde değilse null. */
   function highlightSpeech(item) {
-    var range = speech && speech.i === item.i ? findText(item, speech.text, speech.progression) : null;
-    var win = item.frame.contentWindow;
-    if (win && win.CSS && win.CSS.highlights && win.Highlight) {
-      if (range) win.CSS.highlights.set('ecr-speech', new win.Highlight(range));
-      else win.CSS.highlights.delete('ecr-speech');
-    }
-    return range;
+    item.spoken = speech && speech.i === item.i ? findText(item, speech.text, speech.progression) : null;
+    color(item);
+    return item.spoken;
   }
 
   /** Cümle rahat okunan bölgeden çıkmadıkça sayfa kaymaz. */
@@ -471,6 +464,7 @@ var ECR = (function () {
       look = next;
       document.documentElement.style.background = look.background;
       items.forEach(applyLook);
+      items.forEach(color);
       items.forEach(fit);
       restore();
       ensure();

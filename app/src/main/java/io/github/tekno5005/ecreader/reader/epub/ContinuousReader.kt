@@ -261,6 +261,7 @@ class ContinuousReader(
         val json = JSONObject()
         properties.forEach { (name, value) -> json.put(name, value ?: JSONObject.NULL) }
         return JSONObject().put("background", background()).put("properties", json)
+            .put("blend", if (pageTheme == ThemeMode.NIGHT) "screen" else "multiply")
     }
 
     private fun css(): JSONObject {
