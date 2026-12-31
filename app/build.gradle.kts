@@ -39,8 +39,10 @@ android {
 
     buildTypes {
         release {
-            // Küçültülmüş sürüm telefonda hiç denenmedi; açmadan önce docs/gelistirme.md, "Küçültme".
-            isMinifyEnabled = false
+            // Kullanılmayan kodu ve kaynakları atar; kuralları src/release/keepRules, anlatımı docs/gelistirme.md, "Küçültme".
+            optimization {
+                enable = true
+            }
         }
     }
 
@@ -49,6 +51,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         // Readium core library desugaring istiyor.
         isCoreLibraryDesugaringEnabled = true
+    }
+
+    androidResources {
+        // Uygulamanın yazıları Türkçe; kitaplıkların öbür dillerdeki çevirileri yer kaplamasın. Varsayılan dil İngilizce kalır.
+        localeFilters += "tr"
+        // Readium'un çizgi roman oynatıcısı; ECReader kullanmaz.
+        ignoreAssetsPatterns += "!<dir>divina"
     }
 
     buildFeatures {
@@ -68,7 +77,6 @@ dependencies {
     implementation(libs.androidx.fragment.compose)
 
     implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
     implementation(libs.coil.compose)
@@ -87,8 +95,12 @@ dependencies {
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
-    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
-    debugImplementation(libs.compose.ui.tooling)
+}
+
+// Readium'un getirdiği yansıma kitaplığı. Tek kullanıldığı yer (FileResource.close içindeki isLazyInitialized) ona hiç
+// ulaşmadan döner; sınıf adları için Kotlin'in kendi kitaplığı yeter.
+configurations.matching { it.name.endsWith("RuntimeClasspath") }.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
 }
