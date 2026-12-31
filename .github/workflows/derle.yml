@@ -20,7 +20,8 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - run: ./gradlew --no-daemon :app:assembleDebug :calis-plugin:assembleDebug
+      - run: ./gradlew --no-daemon :app:assembleDebug :calis-plugin:assembleDebug :app:assembleRelease :lncrawl-plugin:assembleRelease :manga-plugin:assembleRelease :calis-plugin:assembleRelease
+      - run: ls -la */build/outputs/apk/release/
       - run: |
           mkdir cikti
           mv app/build/outputs/apk/debug/app-debug.apk cikti/ECReader-Deneme.apk
