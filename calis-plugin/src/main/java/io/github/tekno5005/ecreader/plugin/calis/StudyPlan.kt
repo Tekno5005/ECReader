@@ -15,13 +15,18 @@ const val LEARNED_DAYS = 1
 /** Bir günde en çok, günlük yeni kelimenin bu katı kadar kart sorulur; ara verilen günlerin kartları tek güne yığılmaz. */
 const val CARDS_PER_NEW_WORD = 10
 
-/** Bir kelimenin tekrar bilgisi. Günler epoch günüdür (yerel takvim). ECReader'da [toJson] biçiminde saklanır. */
-data class Schedule(val memory: Memory, val firstDay: Long, val lastDay: Long, val dueDay: Long) {
+/**
+ * Bir kelimenin tekrar bilgisi. Günler epoch günüdür (yerel takvim). ECReader'da [toJson] biçiminde saklanır.
+ *
+ * @param lastGrade son cevap; eklentinin 1.0 sürümü yazmıyordu, onun kayıtlarında null
+ */
+data class Schedule(val memory: Memory, val firstDay: Long, val lastDay: Long, val dueDay: Long, val lastGrade: Grade?) {
     val learned: Boolean get() = dueDay - lastDay > LEARNED_DAYS
 
     fun toJson(): String = JSONObject()
         .put("stability", memory.stability).put("difficulty", memory.difficulty)
         .put("first", firstDay).put("last", lastDay).put("due", dueDay)
+        .put("grade", lastGrade?.rating)
         .toString()
 
     companion object {
@@ -30,6 +35,7 @@ data class Schedule(val memory: Memory, val firstDay: Long, val lastDay: Long, v
             return Schedule(
                 Memory(o.getDouble("stability"), o.getDouble("difficulty")),
                 o.getLong("first"), o.getLong("last"), o.getLong("due"),
+                if (o.has("grade")) o.getInt("grade").let { rating -> Grade.entries.first { it.rating == rating } } else null,
             )
         }
     }
@@ -49,7 +55,7 @@ class StudyCard(val word: StudyWord, val schedule: Schedule?) {
             // Saat ya da saat dilimi geri alındıysa gün eksiye düşmesin.
             Fsrs.next(schedule.memory, (today - schedule.lastDay).toInt().coerceAtLeast(0), grade)
         }
-        return Schedule(memory, schedule?.firstDay ?: today, today, today + Fsrs.interval(memory))
+        return Schedule(memory, schedule?.firstDay ?: today, today, today + Fsrs.interval(memory), grade)
     }
 
     /** Günü geldi ya da son çalışmadan sonra yeniden sözlüğe eklendi: yani unutuldu. */
@@ -60,6 +66,8 @@ class StudyCard(val word: StudyWord, val schedule: Schedule?) {
 /** Bugünün kartları ve genel durum. */
 class StudyPlan(
     val cards: List<StudyCard>,
+    /** Bugün cevaplanan kelimeler ([StudyWord.key]) ve son cevapları; eşitlenen diğer cihazdakiler dahil. */
+    val answers: Map<String, Grade>,
     val total: Int,
     val learned: Int,
     /** Henüz hiç sorulmamış, bugüne de girmeyen kelimeler. */
@@ -86,6 +94,8 @@ fun planDay(words: List<StudyWord>, today: Long, newPerDay: Int): StudyPlan {
     val new = fresh.take(minOf(newPerDay - newToday, room).coerceAtLeast(0))
     return StudyPlan(
         cards = reviews + new,
+        answers = seen.filter { it.schedule?.lastDay == today }
+            .mapNotNull { card -> card.schedule?.lastGrade?.let { card.word.key to it } }.toMap(),
         total = cards.size,
         learned = seen.count { it.schedule?.learned == true },
         waiting = fresh.size - new.size,

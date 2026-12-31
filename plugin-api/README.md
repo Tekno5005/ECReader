@@ -51,8 +51,8 @@ Burada yön terstir: eklentinin kendi ekranı vardır ve o ekran ECReader'ı ça
 
 1. Manifeste ekranı `StudyContract` belgesindeki gibi ekleyin: dışa açık Activity, intent-filter
    `io.github.tekno5005.ecreader.STUDY_PLUGIN`, meta-data `PLUGIN_API = 1` ve ECReader'ın sağlayıcısı için `<queries>`.
-2. Kullanıcı eklentiyi **Ayarlar → Eklentiler** ekranında etkinleştirince **Sözlüğüm**'ün üst çubuğunda **Çalış** düğmesi çıkar.
-   Düğme ekranı açar; `StudyColors.from(intent)` ECReader'ın o anki renklerini verir.
+2. Kullanıcı eklentiyi **Ayarlar → Eklentiler** ekranında etkinleştirince kütüphanede ve **Sözlüğüm**'ün üst çubuğunda **Çalış**
+   düğmesi çıkar. Düğme ekranı açar; `StudyColors.from(intent)` ECReader'ın o anki renklerini verir.
 3. `StudyClient(context).words()` kelimeleri verir. Aynı sözlük maddesine bağlanan yazılışlar (running, runs → run) tek
    `StudyWord`'dür; geçtiği cümlelerin hepsi içindedir.
 4. Her cevaptan sonra `save(key, state, learned)` çağırın. `state` eklentinin kendi biçimidir (en çok

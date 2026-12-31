@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.tekno5005.ecreader.deneme"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.1.7"
+        versionCode = 10
+        versionName = "0.1.9"
     }
 
     signingConfigs {

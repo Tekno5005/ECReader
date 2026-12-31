@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Square
 import androidx.compose.material.icons.filled.Sync
@@ -119,6 +120,7 @@ fun SettingsScreen(
     var newShelf by remember { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
     var showScreen by remember { mutableStateOf(false) }
+    var showPageColor by remember { mutableStateOf(false) }
     var showMenuText by remember { mutableStateOf(false) }
     var themeMenu by remember { mutableStateOf(false) }
     var accentMenu by remember { mutableStateOf(false) }
@@ -189,6 +191,7 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Item("Sayfa rengi", Icons.Filled.InvertColors) { showPageColor = true }
                 Item("Tema kur", Icons.Filled.Brush, onClick = onOpenThemes)
                 Item("Menü yazısı", Icons.Filled.TextFields) { showMenuText = true }
                 Item("Uygulama simgesi", Icons.Filled.Apps, onClick = onOpenAppIcon)
@@ -202,6 +205,7 @@ fun SettingsScreen(
     }
 
     if (showScreen) ReadingScreenSheet(settings, kind = null, onDismiss = { showScreen = false })
+    if (showPageColor) PageColorSheet(settings, onDismiss = { showPageColor = false })
     if (showMenuText) MenuTextSheet(settings, onDismiss = { showMenuText = false })
     if (showFolders) {
         FoldersDialog(

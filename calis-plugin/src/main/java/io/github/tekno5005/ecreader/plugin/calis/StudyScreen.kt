@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.plugin.calis
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,13 +27,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -41,6 +42,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -58,6 +62,16 @@ private val TURKISH = Locale.forLanguageTag("tr")
 private val MAX_WIDTH = 640.dp
 
 private const val MAX_SENSES = 8
+
+/**
+ * Cevabın adı ve renkleri. Renkler temadan bağımsızdır: yazı kendi zemininin üstünde durduğundan açık, koyu ve kurulu
+ * temaların hepsinde aynı okunur.
+ */
+private enum class GradeLook(val grade: Grade, val label: String, val fill: Color, val text: Color) {
+    FORGOT(Grade.FORGOT, "Unuttum", Color(0xFFC62828), Color.White),
+    HARD(Grade.HARD, "Zorlandım", Color(0xFFF9A825), Color(0xFF1C1C1C)),
+    KNEW(Grade.KNEW, "Bildim", Color(0xFF2E7D32), Color.White),
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +105,14 @@ internal fun StudyScreen(vm: StudyViewModel, onOpenSettings: () -> Unit, onBack:
     Screen(
         title = "Çalış",
         onBack = onBack,
-        actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, contentDescription = "Ayarlar") } },
+        actions = {
+            when (val state = vm.state) {
+                is StudyState.Asking -> TodaysAnswers(state.answers.values)
+                is StudyState.Done -> TodaysAnswers(state.plan.answers.values)
+                StudyState.Loading, is StudyState.Failed -> Unit
+            }
+            IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, contentDescription = "Ayarlar") }
+        },
     ) {
         when (val state = vm.state) {
             StudyState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -147,9 +168,9 @@ private fun Question(state: StudyState.Asking, onReveal: () -> Unit, onAnswer: (
         }
         if (state.revealed) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Answer("Unuttum", !state.saving, Modifier.weight(1f)) { onAnswer(Grade.FORGOT) }
-                Answer("Zorlandım", !state.saving, Modifier.weight(1f)) { onAnswer(Grade.HARD) }
-                Answer("Bildim", !state.saving, Modifier.weight(1f)) { onAnswer(Grade.KNEW) }
+                GradeLook.entries.forEach { look ->
+                    Answer(look, !state.saving, Modifier.weight(1f)) { onAnswer(look.grade) }
+                }
             }
         } else {
             Button(onClick = onReveal, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
@@ -160,14 +181,37 @@ private fun Question(state: StudyState.Asking, onReveal: () -> Unit, onAnswer: (
 }
 
 @Composable
-private fun Answer(text: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(
+private fun Answer(look: GradeLook, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Button(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.small,
+        // Kayıt bir an sürer; o sırada düğme grileşip yanıp sönmesin.
+        colors = ButtonDefaults.buttonColors(look.fill, look.text, look.fill, look.text),
         contentPadding = PaddingValues(horizontal = 4.dp),
         modifier = modifier.heightIn(min = 52.dp),
-    ) { Text(text, maxLines = 1) }
+    ) { Text(look.label, maxLines = 1) }
+}
+
+/** Bugünkü cevapların sayısı; renkleri ve sırası cevap düğmelerininkiyle aynıdır. */
+@Composable
+private fun TodaysAnswers(answers: Collection<Grade>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        GradeLook.entries.forEach { look ->
+            val count = answers.count { it == look.grade }
+            Text(
+                "$count",
+                color = look.text,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clearAndSetSemantics { contentDescription = "Bugün ${look.label}: $count" }
+                    .background(look.fill)
+                    .widthIn(min = 28.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+        }
+    }
 }
 
 @Composable
