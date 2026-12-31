@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,8 +59,8 @@ import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
 
 /**
- * Seriye dokununca açılır: okunacak kitap seçilir. Uzun basınca kitabın kartı (işlemleri) gösterilir, sağdaki tutamak
- * sürüklenince kitapların sırası değişir.
+ * Seriye dokununca açılır: okunacak kitap seçilir. Uzun basınca kitabın kartı (işlemleri) gösterilir, satırdaki düğme
+ * kitabı okundu yapar, sağdaki tutamak sürüklenince kitapların sırası değişir.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +68,7 @@ fun SeriesSheet(
     series: LibraryEntry.Series,
     onOpen: (LibraryBook) -> Unit,
     onLongPress: (LibraryBook) -> Unit,
+    onToggleFinished: (LibraryBook) -> Unit,
     onReorder: (List<Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -113,6 +115,7 @@ fun SeriesSheet(
                         Text(item.book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         DottedProgress(item.book)
                     }
+                    Toggle(item.finished, Icons.Filled.DoneAll, "Okundu", Modifier) { onToggleFinished(item) }
                     if (books.size > 1) DragHandle(order, item.id)
                 }
             }
