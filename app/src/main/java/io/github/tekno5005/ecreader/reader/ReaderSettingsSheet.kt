@@ -75,6 +75,8 @@ import io.github.tekno5005.ecreader.settings.UserFonts
 import io.github.tekno5005.ecreader.ui.components.ChoiceMenu
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.menuBorder
+import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
+import io.github.tekno5005.ecreader.ui.theme.pageThemeFor
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -126,10 +128,14 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
         ) {
             OptionSetting(
                 "Renk düzeni", ThemeMode.entries, theme, { it.label },
-                hint = listOfNotNull(
-                    if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) "Sayfalar orijinal renkleriyle gösterilir." else null,
-                    if (installedTheme != null) "Kurulu tema menüleri değiştirir, bu ayar yalnızca sayfayı." else null,
-                ).joinToString(" ").ifEmpty { null },
+                hint = if (LocalPageTheme.current != pageThemeFor(theme)) {
+                    "Bu dosya türünün sayfa rengi ayrı seçilir: Ayarlar → Sayfa rengi."
+                } else {
+                    listOfNotNull(
+                        if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) "Sayfalar orijinal renkleriyle gösterilir." else null,
+                        if (installedTheme != null) "Kurulu tema menüleri değiştirir, bu ayar yalnızca sayfayı." else null,
+                    ).joinToString(" ").ifEmpty { null }
+                },
                 first = true,
             ) { scope.launch { settings.setThemeMode(it) } }
             if (installedTheme == null) {

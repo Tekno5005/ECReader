@@ -138,8 +138,6 @@ private const val TAP_EDGE = 0.25f
 @Composable
 fun PdfReaderScreen(vm: PdfReaderViewModel, bookId: Long, container: AppContainer, onBack: () -> Unit, onShare: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
-    // Boşluk rengi arayüzü izler (sistem karanlıksa koyu); sayfa içeriği ise yalnızca
-    // kullanıcı Gece/Sepya seçtiyse filtrelenir.
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
         when (val s = state) {
             PdfUiState.Loading -> OnPage { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
@@ -321,12 +319,15 @@ private fun PdfPages(
         nav.selection = null
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // Kendi rengindeki sayfanın çevresi arayüzü izler (sistem karanlıksa koyu), Gece ve Sepya sayfanınki sayfayı.
+    val pageTheme = LocalPageTheme.current
+    val around = if (pageTheme == ThemeMode.LIGHT) LocalUiTheme.current else pageTheme
+    Box(Modifier.fillMaxSize().background(readerBackground(around))) {
         PageFrame(
             screen,
             info = PageInfo(ready.title, nav.page + 1, doc.pageCount),
-            theme = LocalUiTheme.current,
-            paper = readerBackground(LocalUiTheme.current),
+            theme = around,
+            paper = readerBackground(around),
         ) {
             if (pageTurn == PageTurn.VERTICAL) {
                 VerticalPages(

@@ -231,6 +231,7 @@ val LocalUiTheme = staticCompositionLocalOf { ThemeMode.LIGHT }
  * Sayfa içeriğine uygulanacak tema. Yalnızca kullanıcı Gece veya Sepya'yı açıkça
  * seçtiyse onu verir; SYSTEM ve LIGHT'ta LIGHT verir, yani sayfa orijinal renkleriyle
  * gösterilir. Sistem karanlık moddayken arayüz koyu olur ama PDF ters çevrilmez.
+ * Okuyucuda dosya türünün kendi sayfa rengi seçildiyse onu verir.
  */
 val LocalPageTheme = staticCompositionLocalOf { ThemeMode.LIGHT }
 

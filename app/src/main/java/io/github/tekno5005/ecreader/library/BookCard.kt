@@ -307,7 +307,7 @@ private fun SeriesButtons(series: LibraryEntry.Series, actions: BookActions) {
 }
 
 @Composable
-private fun Toggle(checked: Boolean, icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun Toggle(checked: Boolean, icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     IconToggleButton(checked = checked, onCheckedChange = { onClick() }, modifier = modifier) {
         Icon(
             icon,
