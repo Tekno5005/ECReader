@@ -10,7 +10,7 @@ import io.github.tekno5005.ecreader.plugin.api.StudyWord
 import org.json.JSONObject
 
 /** Aralığı bu kadar günü geçen kelime öğrenildi sayılır; kitaplardaki alt çizgisi kalkar. */
-const val LEARNED_DAYS = 90
+const val LEARNED_DAYS = 1
 
 /** Bir günde en çok, günlük yeni kelimenin bu katı kadar kart sorulur; ara verilen günlerin kartları tek güne yığılmaz. */
 const val CARDS_PER_NEW_WORD = 10

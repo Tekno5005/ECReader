@@ -21,7 +21,7 @@ import java.io.FileNotFoundException
 private const val ROOT = "opened"
 
 /** Başka uygulamalardan açılan dosyaların klasörü. */
-val OPENED_FILES: Uri = DocumentsContract.buildTreeDocumentUri("io.github.tekno5005.ecreader.opened", ROOT)
+val OPENED_FILES: Uri = DocumentsContract.buildTreeDocumentUri("io.github.tekno5005.ecreader.deneme.opened", ROOT)
 
 val FolderEntity.isOpenedFiles: Boolean get() = treeUri == OPENED_FILES.toString()
 
