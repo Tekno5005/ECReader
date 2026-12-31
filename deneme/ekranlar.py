@@ -43,6 +43,6 @@ n=nodes('metin');
 if n: x1,y1,x2,y2=box(n[-1]); sh(f'input swipe {(x1+x2)//2} {(y1+y2)//2} {(x1+x2)//2} {(y1+y2)//2} 900'); time.sleep(2); print(texts()); cek('kitap-karti'); geri()
 print('\n# disaridan dosya acma'); sh('mkdir -p /sdcard/Download'); adb('push','/tmp/k/metin.txt','/sdcard/Download/disari.txt'); sh('content insert --uri content://media/external/file --bind _data:s:/sdcard/Download/disari.txt --bind mime_type:s:text/plain'); q=sh("content query --uri content://media/external/file --projection _id --where \"_data like '%disari.txt'\""); print(q); m_=re.findall(r'_id=(\d+)',q)
 if m_:
-    sh('logcat -c'); c=sh(f'cmd package query-activities --brief -a android.intent.action.VIEW -t text/plain -d content://media/external/file/{m_[0]} | grep {P}').strip().splitlines(); print(c)
+    topla(); c=sh(f'cmd package query-activities --brief -a android.intent.action.VIEW -t text/plain -d content://media/external/file/{m_[0]} | grep {P}').strip().splitlines(); print(c)
     if c: print(sh(f'am start -W --grant-read-uri-permission -a android.intent.action.VIEW -t text/plain -d content://media/external/file/{m_[0]} -n {c[0].strip()}')); time.sleep(9); cek('disaridan'); print(texts()[:8]); print(db('select fileName from books'))
 end()

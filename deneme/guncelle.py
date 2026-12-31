@@ -19,7 +19,7 @@ def seed(c):
 edit(seed); prefs(theme_mode='NIGHT',epub_page_turn='CONTINUOUS',pdf_page_turn='VERTICAL',auto_open_last=False,library_view='LIST')
 def tablolar(): return {t:(lambda c,r:[dict(zip(c,x)) for x in r])([x[1] for x in db(f'pragma table_info({t})')],db(f'select * from {t}')) for t in TB}
 start(6); cek('eski'); stop(); once=tablolar(); pr=adb('exec-out',f'cat /data/data/{P}/files/datastore/settings.preferences_pb',bin=True); print({t:len(r) for t,r in once.items()})
-print(adb('install','-r',f'/tmp/{O.APK}.apk').strip()[-80:]); sh('logcat -c'); start(9); time.sleep(6); cek('yeni'); t=texts(); print(t); stop(); son=tablolar(); print('yeni veritabani surumu',db('pragma user_version'),db('pragma integrity_check')); ok('surum 11',db('pragma user_version')[0][0]==11)
+print(adb('install','-r',f'/tmp/{O.APK}.apk').strip()[-80:]); topla(); start(9); time.sleep(6); cek('yeni'); t=texts(); print(t); stop(); son=tablolar(); print('yeni veritabani surumu',db('pragma user_version'),db('pragma integrity_check')); ok('surum 11',db('pragma user_version')[0][0]==11)
 ATLA={'books':('coverPath','coverState','lastModified','title','author')}
 for tb in TB:
     z=lambda r:{k:x for k,x in r.items() if k not in ATLA.get(tb,())}

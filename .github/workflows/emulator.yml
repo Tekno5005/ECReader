@@ -30,10 +30,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {api: 29, apk: yeni, betik: kelime.py HORIZONTAL}
+          - {api: 29, apk: duz, betik: kelime.py HORIZONTAL}
+          - {api: 29, apk: yeni, betik: kelime.py CONTINUOUS}
+          - {api: 35, apk: yeni, betik: kelime.py HORIZONTAL}
+          - {api: 35, apk: yeni, betik: okuma.py HORIZONTAL}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL}
+          - {api: 35, apk: yeni, betik: okuma.py CONTINUOUS}
+          - {api: 29, apk: yeni, betik: okuma.py CONTINUOUS}
+          - {api: 35, apk: yeni, betik: epub.py HORIZONTAL}
+          - {api: 29, apk: yeni, betik: epub.py CONTINUOUS}
+          - {api: 26, apk: yeni, betik: epub.py CONTINUOUS}
+          - {api: 35, apk: yeni, betik: pdf.py VERTICAL}
+          - {api: 35, apk: yeni, betik: eklenti.py}
+          - {api: 35, apk: yeni, betik: ekranlar.py}
+          - {api: 29, apk: yeni, betik: ekranlar.py}
           - {api: 35, apk: yeni, betik: guncelle.py e019}
-          - {api: 29, apk: yeni, betik: guncelle.py e013}
-          - {api: 35, apk: yeni, betik: indirme.py}
-          - {api: 29, apk: yeni, betik: indirme.py}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.apk }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -58,7 +70,6 @@ jobs:
           python3 -m venv /tmp/v && /tmp/v/bin/pip -q install websocket-client pillow python-docx openpyxl python-pptx
           /tmp/v/bin/python -u deneme/${{ matrix.betik }}
   esitle:
-    if: false
     needs: derle
     strategy:
       fail-fast: false

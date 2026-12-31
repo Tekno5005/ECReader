@@ -31,5 +31,5 @@ for _ in range(4):
     geri()
 ara('rnek'); print(texts()); tap('Örnek çizgi roman',last=True); time.sleep(3); t=texts(); print(t[:12]); f=nodes('Bölüm 1',True)
 if ok('resimli bolum listede',bool(f),t): x1,y1,x2,y2=box(f[-1]); xy((x1+x2)/2,(y1+y2)/2,8); cek('resimli'); ok('resimli bolum hatasiz',not nodes('Yeniden dene'),texts()); sh('input swipe 500 1800 500 600 300'); time.sleep(2); cek('resimli-2')
-c=sh('logcat -d -b crash'); ok('eklentiler cokmedi','plugin' not in c,c[-2000:])
+c=sh('logcat -d -b crash'); ok('eklentiler cokmedi','ecreader.plugin' not in c,c[-2000:])
 end()

@@ -82,6 +82,12 @@ def prefs(**kw):
     open('/tmp/p','wb').write(out); adb('push','/tmp/p','/data/local/tmp/p'); sh('chmod 644 /data/local/tmp/p')
     ic(f"mkdir -p files/datastore; cp /data/local/tmp/p files/datastore/settings.preferences_pb")
 SINIF='ClassNotFoundException|NoClassDefFoundError|NoSuchMethod|NoSuchField|VerifyError|AbstractMethodError|IncompatibleClassChange|IllegalAccessError|ExceptionInInitializer|UnsatisfiedLink'
+COKME=[]; SINIFLAR=[]
+def topla():
+    """Gunlugu biriktirip temizler: aradaki cokmeler kaybolmasin (Java ve yerel)."""
+    c=sh('logcat -d -b crash'); (COKME.append(c) if re.search(r'(Process: |>>> )'+re.escape(P),c) else None)
+    SINIFLAR.extend(l for l in sh('logcat -d').splitlines() if re.search(SINIF,l)); sh('logcat -c')
+def onde(): return P in sh('dumpsys activity activities | grep -iE "mResumedActivity|topResumedActivity|ResumedActivity:"')
 KEYS={}; EK={}
 def words(*ws):
     def f(c):
@@ -98,7 +104,7 @@ def open_book(name,theme='LIGHT',turn='HORIZONTAL',vocab=None,at=None,more=None,
         c.execute('delete from reading_positions')
         if at is not None: c.execute('insert into reading_positions(key,locator,progress,updatedAt) values(?,?,0.1,5)',(key,at if isinstance(at,str) else json.dumps(at)))
         if more: more(c,key)
-    edit(f); sh('logcat -c'); start(t)
+    edit(f); topla(); start(t)
 def loc(href,prog=0.0): return {'href':href,'type':'application/xhtml+xml','locations':{'progression':prog}}
 def setup(files,apk=None):
     global api
@@ -157,9 +163,11 @@ def size(w,h,d,rot=0):
     else: sh('wm size reset'); sh('wm density reset'); W,H=1080,2340
     time.sleep(3)
 def end():
-    c=sh('logcat -d -b crash'); ok('cokme yok','Process: '+P not in c,c[-3000:])
-    c=sh('logcat -d -s chromium:E'); print('chromium hatalari:',c[-1500:])
-    c=sh('logcat -d'); k=[l for l in c.splitlines() if re.search(SINIF,l) and not re.search('AndroidRuntime.*(monkey|uiautomator)',l)]; print('SINIF HATALARI',len(k),*k[:40],sep='\n'); print('\nSONUC API',api,APK,sys.argv,'KALAN:',fails); sys.exit(bool(fails))
+    c=sh('logcat -d -s chromium:E'); print('chromium hatalari:',c[-900:]); topla()
+    ok('cokme yok',not COKME); print('\n'.join(COKME)[:9000])
+    x=sh(f'dumpsys activity exit-info {P}') if api>=30 else ''; x=[l.strip() for l in x.splitlines() if 'reason=' in l]; print('CIKISLAR',{r:sum(r in l for l in x) for r in sorted({re.search(r'reason=\d+ \([^)]*\)',l).group(0) for l in x if re.search(r'reason=\d+ \([^)]*\)',l)})})
+    print('SINIF HATALARI',len(SINIFLAR),*SINIFLAR[:20],sep='\n')
+    print('\nSONUC API',api,APK,sys.argv,'KALAN:',fails); sys.exit(bool(fails))
 # --- kitaplar
 XH='<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>%s</body></html>'
 def epub(path,chapters,title):
