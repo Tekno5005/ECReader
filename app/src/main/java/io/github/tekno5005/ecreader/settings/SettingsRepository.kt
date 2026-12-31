@@ -84,6 +84,10 @@ class SettingsRepository(private val context: Context) {
     val autoOpenLast: Flow<Boolean> = pref(KEY_AUTO_OPEN, false)
     val orientation: Flow<ScreenOrientation> = enumPref(KEY_ORIENTATION, ScreenOrientation.SYSTEM)
 
+    val appearance: Flow<Appearance> = combine(themeMode, accent, installedTheme, menuText, orientation) { mode, accent, theme, text, orientation ->
+        Appearance(mode, accent, theme?.theme, text, orientation)
+    }
+
     /** Okurken ekran kendiliğinden kapanmaz. */
     val keepScreenOn: Flow<Boolean> = pref(KEY_KEEP_SCREEN_ON, false)
     val tapZones: Flow<TapZones> = read { TapZones.parse(it[KEY_TAP_ZONES]) }

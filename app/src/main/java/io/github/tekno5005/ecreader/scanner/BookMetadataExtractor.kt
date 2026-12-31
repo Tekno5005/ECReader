@@ -21,9 +21,11 @@ import kotlin.math.roundToInt
 /** Kitaplardan başlık, yazar, seri ve kapak çıkarır. Kapaklar filesDir/covers altında JPEG olarak durur. */
 class BookMetadataExtractor(
     private val context: Context,
-    private val readium: ReadiumServices,
+    /** Yalnızca kapak üretilirken istenir: kütüphanenin açılması Readium'un yüklenmesini beklemesin. */
+    readium: () -> ReadiumServices,
     private val converted: ConvertedBooks,
 ) {
+    private val readium by lazy(readium)
     private val dir = File(context.filesDir, "covers")
 
     data class Result(
