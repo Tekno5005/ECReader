@@ -9,6 +9,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,6 +26,17 @@ interface VocabularyDao {
     /** Silme işareti; eşitlemeyle diğer cihazlardan da silinir. */
     @Query("UPDATE vocabulary SET deleted = :deleted, updatedAt = :at WHERE id = :id")
     suspend fun setDeleted(id: Long, deleted: Boolean, at: Long)
+
+    // --- Çalışma ilerlemesi ---
+
+    @Query("SELECT * FROM study_progress")
+    fun observeProgress(): Flow<List<StudyProgressEntity>>
+
+    @Query("SELECT * FROM study_progress WHERE word = :word")
+    suspend fun progress(word: String): StudyProgressEntity?
+
+    @Upsert
+    suspend fun upsertProgress(item: StudyProgressEntity)
 
     // --- Eşitleme ---
 

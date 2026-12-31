@@ -13,8 +13,10 @@ import io.github.tekno5005.ecreader.data.BookMarksEntity
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
 import io.github.tekno5005.ecreader.data.SeriesBookEntity
+import io.github.tekno5005.ecreader.data.StudyProgressEntity
 import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.data.putInSeries
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -23,7 +25,7 @@ import org.json.JSONObject
  * Eşitlenen verinin JSON'a yazılması ve başka cihazdan gelenin birleştirilmesi. Klasörle ve doğrudan eşitleme aynı
  * biçimi kullanır. Birleştirmede kayıt başına en son değişiklik kazanır.
  *
- * Eşitlenen: okuma konumları ve ilerleme (parmak izine göre), kelime defteri, yer imleri ve
+ * Eşitlenen: okuma konumları ve ilerleme (parmak izine göre), kelime defteri ve çalışma ilerlemesi, yer imleri ve
  * notlar ve vurgular (silmeler dahil), kitapların son açılma zamanı, seriler. Kitap dosyalarının kendisi eşitlenmez.
  */
 class SyncData(private val db: AppDatabase) {
@@ -48,6 +50,9 @@ class SyncData(private val db: AppDatabase) {
                     .put("headword", it.headword).put("translation", it.translation).put("sentence", it.sentence)
                     .put("bookTitle", it.bookTitle).put("location", it.location)
                     .put("createdAt", it.createdAt).put("updatedAt", it.updatedAt).put("deleted", it.deleted)
+            }))
+            .put("study", JSONArray(vocab.observeProgress().first().map {
+                JSONObject().put("word", it.word).put("state", it.state).put("learned", it.learned).put("updatedAt", it.updatedAt)
             }))
             .put("annotations", JSONArray(db.annotationDao().allForSync().filterNot { it.bookKey.startsWith("uri:") }.map {
                 JSONObject().put("uid", it.uid).put("bookKey", it.bookKey).put("kind", it.kind)
@@ -120,6 +125,12 @@ class SyncData(private val db: AppDatabase) {
                     ),
                 )
                 words++
+            }
+            // 0.1.7 ve öncesi göndermez, gelirse yok sayar; bu cihazdaki ilerleme öyle bir eşitlemede değişmez.
+            json.optJSONArray("study")?.forEachObject { o ->
+                val remote = StudyProgressEntity(o.getString("word"), o.getString("state"), o.getBoolean("learned"), o.getLong("updatedAt"))
+                val local = vocab.progress(remote.word)
+                if (local == null || remote.updatedAt > local.updatedAt) vocab.upsertProgress(remote)
             }
             json.optJSONArray("annotations")?.forEachObject { o ->
                 val uid = o.getString("uid")

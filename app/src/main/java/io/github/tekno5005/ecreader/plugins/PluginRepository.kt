@@ -5,10 +5,14 @@
  */
 package io.github.tekno5005.ecreader.plugins
 
+import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
+import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +30,8 @@ import io.github.tekno5005.ecreader.plugin.api.PluginContract
 import io.github.tekno5005.ecreader.plugin.api.PluginInfo
 import io.github.tekno5005.ecreader.plugin.api.PluginJson
 import io.github.tekno5005.ecreader.plugin.api.SearchPage
+import io.github.tekno5005.ecreader.plugin.api.StudyColors
+import io.github.tekno5005.ecreader.plugin.api.StudyContract
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -44,17 +50,28 @@ import java.util.zip.GZIPInputStream
 
 class PluginException(message: String) : RuntimeException(message)
 
+enum class PluginKind {
+    /** Kitap getirir. Bkz. [PluginContract]. */
+    SOURCE,
+
+    /** "Sözlüğüm"deki kelimeleri öğretir. Bkz. [StudyContract]. */
+    STUDY,
+}
+
 /** Cihazda kurulu bir eklenti APK'sı. */
 data class InstalledPlugin(
     val packageName: String,
-    val authority: String,
+    val kind: PluginKind,
+    /** Kaynakta ContentProvider'ın authority'si, çalışma eklentisinde Activity'nin sınıf adı. */
+    val entry: String,
     val label: String,
     val versionName: String?,
     val apiVersion: Int,
     /** İmza sertifikasının SHA-256'sı (onaltılık). Güncellemede imza değişirse eklenti devre dışı kalır. */
     val certSha256: String,
 ) {
-    val trustKey: String get() = "$packageName:$certSha256"
+    /** Türü de taşır: kitap getirmesine izin verilen eklenti güncellenip sözlüğe kendiliğinden erişemesin. */
+    val trustKey: String get() = "$packageName:$certSha256" + if (kind == PluginKind.STUDY) ":study" else ""
     val compatible: Boolean get() = apiVersion == PluginContract.API_VERSION
 }
 
@@ -63,6 +80,7 @@ data class InstalledPlugin(
  *
  * Eklenti kodu ECReader sürecine yüklenmez: eklenti kendi sürecinde ContentProvider
  * olarak çalışır, ECReader [ContentResolver] üzerinden çağırır ve yalnızca JSON alır.
+ * Çalışma eklentisi tersine kendi ekranından ECReader'ı çağırır (bkz. vocabulary/StudyWordsProvider.kt).
  */
 class PluginRepository(
     private val context: Context,
@@ -108,39 +126,58 @@ class PluginRepository(
 
     suspend fun discover(): List<InstalledPlugin> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
-        val intent = Intent(PluginContract.ACTION)
-        val infos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentContentProviders(intent, PackageManager.ResolveInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+        val sources = pm.providers(PluginContract.ACTION).mapNotNull { p ->
+            val authority = p.authority?.split(';')?.firstOrNull() ?: return@mapNotNull null
+            installed(pm, p, PluginKind.SOURCE, authority)
+        }
+        val studies = pm.activities(StudyContract.ACTION).mapNotNull { installed(pm, it, PluginKind.STUDY, it.name) }
+        // Bir APK'da birden çok kaynak olabilir.
+        (sources + studies).sortedBy { it.label.lowercase() }.distinctBy { it.packageName to it.kind }
+    }
+
+    private fun PackageManager.providers(action: String): List<ProviderInfo> {
+        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            queryIntentContentProviders(Intent(action), PackageManager.ResolveInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
         } else {
             @Suppress("DEPRECATION")
-            pm.queryIntentContentProviders(intent, PackageManager.GET_META_DATA)
+            queryIntentContentProviders(Intent(action), PackageManager.GET_META_DATA)
         }
-        infos.mapNotNull { ri ->
-            val p = ri.providerInfo ?: return@mapNotNull null
-            if (!p.exported || p.packageName == context.packageName) return@mapNotNull null
-            val authority = p.authority?.split(';')?.firstOrNull() ?: return@mapNotNull null
-            val meta = p.metaData
+        return found.mapNotNull { it.providerInfo }
+    }
+
+    private fun PackageManager.activities(action: String): List<ActivityInfo> {
+        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            queryIntentActivities(Intent(action), PackageManager.ResolveInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+        } else {
             @Suppress("DEPRECATION")
-            val api = meta?.get(PluginContract.META_API)?.toString()?.toIntOrNull() ?: 0
-            val cert = try {
-                PackageInfoCompat.getSignatures(pm, p.packageName).firstOrNull()?.toByteArray()?.let(::sha256)
-            } catch (e: PackageManager.NameNotFoundException) {
-                null
-            } ?: return@mapNotNull null
-            val version = try {
-                pm.getPackageInfo(p.packageName, 0).versionName
-            } catch (e: PackageManager.NameNotFoundException) {
-                null
-            }
-            InstalledPlugin(
-                packageName = p.packageName,
-                authority = authority,
-                label = p.loadLabel(pm).toString(),
-                versionName = version,
-                apiVersion = api,
-                certSha256 = cert,
-            )
-        }.sortedBy { it.label.lowercase() }.distinctBy { it.packageName } // bir APK'da birden çok kaynak olabilir
+            queryIntentActivities(Intent(action), PackageManager.GET_META_DATA)
+        }
+        return found.mapNotNull { it.activityInfo }
+    }
+
+    private fun installed(pm: PackageManager, c: ComponentInfo, kind: PluginKind, entry: String): InstalledPlugin? {
+        if (!c.exported || c.packageName == context.packageName) return null
+        val cert = try {
+            PackageInfoCompat.getSignatures(pm, c.packageName).firstOrNull()?.toByteArray()?.let(::sha256)
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        } ?: return null
+        val version = try {
+            pm.getPackageInfo(c.packageName, 0).versionName
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+        @Suppress("DEPRECATION")
+        val api = c.metaData?.get(PluginContract.META_API)?.toString()?.toIntOrNull() ?: 0
+        return InstalledPlugin(
+            packageName = c.packageName,
+            kind = kind,
+            entry = entry,
+            label = c.loadLabel(pm).toString(),
+            versionName = version,
+            apiVersion = api,
+            certSha256 = cert,
+        )
     }
 
     suspend fun setTrusted(plugin: InstalledPlugin, trusted: Boolean) =
@@ -148,17 +185,35 @@ class PluginRepository(
 
     /** Kurulu, uyumlu ve etkin mi; kullanıcı eklentiyi açıp kapattıkça yeniden bildirilir. */
     fun enabled(packageName: String): Flow<Boolean> = trusted.map { keys ->
-        discover().any { it.packageName == packageName && it.compatible && it.trustKey in keys }
+        discover().any { it.kind == PluginKind.SOURCE && it.packageName == packageName && it.compatible && it.trustKey in keys }
     }
 
     /** Yalnızca kurulu, uyumlu ve kullanıcının (aynı imzayla) etkinleştirdiği eklenti. */
     private suspend fun authorityFor(packageName: String): String {
-        val plugin = discover().firstOrNull { it.packageName == packageName }
+        val plugin = discover().firstOrNull { it.kind == PluginKind.SOURCE && it.packageName == packageName }
             ?: throw PluginException("Eklenti kurulu değil.")
         if (!plugin.compatible) throw PluginException("Eklenti bu ECReader sürümüyle uyumlu değil (API ${plugin.apiVersion}).")
         if (plugin.trustKey !in trusted.first()) throw PluginException("Eklenti etkin değil.")
-        return plugin.authority
+        return plugin.entry
     }
+
+    /** Etkin çalışma eklentisi. İlerlemenin biçimi eklentiye özgü olduğundan aynı anda yalnızca biri (ilk bulunan) kullanılır. */
+    suspend fun studyPlugin(): InstalledPlugin? {
+        val keys = trusted.first()
+        return discover().firstOrNull { it.kind == PluginKind.STUDY && it.compatible && it.trustKey in keys }
+    }
+
+    /** @throws PluginException [packageName] etkin çalışma eklentisi değil */
+    suspend fun requireStudyPlugin(packageName: String?) {
+        val active = studyPlugin() ?: throw PluginException("Eklenti etkin değil. ECReader'da Ayarlar → Eklentiler ekranından açın.")
+        if (active.packageName != packageName) {
+            throw PluginException("ECReader'da ${active.label} etkin; aynı anda tek çalışma eklentisi kullanılabilir.")
+        }
+    }
+
+    /** Çalışma eklentisinin ekranı. */
+    fun studyIntent(plugin: InstalledPlugin, colors: StudyColors): Intent =
+        colors.putInto(Intent(StudyContract.ACTION).setComponent(ComponentName(plugin.packageName, plugin.entry)))
 
     suspend fun info(pkg: String): PluginInfo = PluginJson.info(call(pkg, PluginContract.METHOD_INFO, null))
 

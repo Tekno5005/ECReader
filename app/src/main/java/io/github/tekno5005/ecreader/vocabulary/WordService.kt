@@ -5,14 +5,19 @@
  */
 package io.github.tekno5005.ecreader.vocabulary
 
+import io.github.tekno5005.ecreader.data.StudyProgressEntity
 import io.github.tekno5005.ecreader.data.VocabularyDao
 import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.plugin.api.StudyContract
+import io.github.tekno5005.ecreader.plugin.api.StudyWord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -34,8 +39,8 @@ class WordService(
 
     fun observeAll(): Flow<List<VocabularyEntity>> = dao.observeAll()
 
-    /** Kitaplarda altı çizilecek kelimeler. */
-    fun observeSaved(): Flow<SavedWords> = dao.observeAll()
+    /** Kitaplarda altı çizilecek kelimeler: öğrenilenler dışındakiler. */
+    fun observeSaved(): Flow<SavedWords> = combine(dao.observeAll(), dao.observeProgress(), ::unlearned)
         .map { items -> items.map { it.word }.distinct() }
         .distinctUntilChanged()
         .map(::SavedWords)
@@ -65,6 +70,16 @@ class WordService(
             ),
         )
         return true
+    }
+
+    /** Çalışma eklentisine verilen kelimeler. */
+    suspend fun studyWords(): List<StudyWord> = studyWords(dao.observeAll().first(), dao.observeProgress().first())
+
+    /** @param key [StudyWord.key] */
+    suspend fun saveProgress(key: String, state: String, learned: Boolean) {
+        require(state.length <= StudyContract.MAX_STATE_CHARS) { "İlerleme kaydı çok uzun." }
+        require(dao.observeAll().first().any { it.studyKey == key }) { "Bu kelime artık Sözlüğüm'de yok." }
+        dao.upsertProgress(StudyProgressEntity(key, state, learned, System.currentTimeMillis()))
     }
 
     suspend fun delete(item: VocabularyEntity) = dao.setDeleted(item.id, true, System.currentTimeMillis())

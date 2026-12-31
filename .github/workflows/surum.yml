@@ -36,7 +36,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: ./gradlew --no-daemon :app:assembleRelease :lncrawl-plugin:assembleRelease :manga-plugin:assembleRelease
+      - run: ./gradlew --no-daemon :app:assembleRelease :lncrawl-plugin:assembleRelease :manga-plugin:assembleRelease :calis-plugin:assembleRelease
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: imzasiz
@@ -78,6 +78,7 @@ jobs:
           imzala app ECReader
           imzala lncrawl-plugin ECReader-lncrawl-eklentisi
           imzala manga-plugin ECReader-manga-eklentisi
+          imzala calis-plugin ECReader-calis-eklentisi
       - name: Taslağı yükle
         env:
           GH_TOKEN: ${{ github.token }}

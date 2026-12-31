@@ -23,6 +23,9 @@
             <action android:name="io.github.tekno5005.ecreader.SOURCE_PLUGIN" />
         </intent>
         <intent>
+            <action android:name="io.github.tekno5005.ecreader.STUDY_PLUGIN" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <intent>
@@ -124,5 +127,11 @@
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS" />
+
+        <!-- "Sözlüğüm"ü çalışma eklentisine açar. Yalnızca kullanıcının etkinleştirdiği eklentiye yanıt verir; denetim sınıfın içindedir. -->
+        <provider
+            android:name=".vocabulary.StudyWordsProvider"
+            android:authorities="io.github.tekno5005.ecreader.vocabulary"
+            android:exported="true" />
     </application>
 </manifest>

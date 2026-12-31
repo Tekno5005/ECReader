@@ -65,8 +65,8 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "Eşitlenenler: okuma konumları ve ilerleme, yer imleri, notlar ve vurgular, Sözlüğüm, son açılan kitaplar, seriler. Kitap dosyaları " +
-                    "eşitlenmez; aynı kitap diğer cihazda da kütüphanede olmalıdır. " +
+                "Eşitlenenler: okuma konumları ve ilerleme, yer imleri, notlar ve vurgular, Sözlüğüm ve çalışma ilerlemesi, " +
+                    "son açılan kitaplar, seriler. Kitap dosyaları eşitlenmez; aynı kitap diğer cihazda da kütüphanede olmalıdır. " +
                     "Bir kayıt iki cihazda değiştiyse en son değişiklik geçerli olur.",
                 style = MaterialTheme.typography.bodyMedium,
             )

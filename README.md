@@ -43,6 +43,9 @@ isteğe bağlı ayrı APK'lardır.
 - **Sözlük ve çeviri:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
+- **Kelime çalışma (isteğe bağlı eklenti):** Sözlüğüm'deki kelimeler geçtikleri cümleyle, unutulmaya yakın günde sorulur (FSRS).
+  "Bildim", "zorlandım" ya da "unuttum" cevabı sonraki günü belirler; günde kaç yeni kelime sorulacağı ayarlanır. Öğrenilen
+  kelimenin kitaplardaki alt çizgisi kalkar. İlerleme ECReader'da durur ve onunla eşitlenir.
 - **Renkli vurgu:** seçilen metin sarı, yeşil, pembe ya da mor vurgulanır; vurguya dokununca rengi değişir ya da silinir.
   Hepsi yer imleri ve notların yanındaki listede durur, eşitlenir. PDF'te Android 15+ gerekir; uzun basıp sürükleyerek seçilir.
 - **Metin seçme ayarları:** menünün düğmeleri gizlenir ve sıralanır; istenirse menü yerine seçilen iş (çeviri, sözlüğe ekleme,
@@ -85,7 +88,7 @@ isteğe bağlı ayrı APK'lardır.
 - **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).
-- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm, yer imleri, notlar, vurgular ve son açılanlar; sunucu veya hesap gerekmez.
+- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve kelime çalışma ilerlemesi, yer imleri, notlar, vurgular ve son açılanlar; sunucu veya hesap gerekmez.
   - *Aynı Wi-Fi'da, doğrudan:* cihazlar iki ekrandaki altı haneli kod karşılaştırılarak bir kez eşleştirilir. Sonra ECReader
     ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
@@ -108,7 +111,7 @@ Tek modül, paketlere bölünmüş:
 
 | Paket | İçerik |
 |---|---|
-| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `reading_days`), `LibraryRepository` |
+| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `reading_days`, `study_progress`), `LibraryRepository` |
 | `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
 | `scanner` | SAF klasör tarayıcı, PDF kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
@@ -117,7 +120,7 @@ Tek modül, paketlere bölünmüş:
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu |
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) |
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
-| `vocabulary` | Kelime defteri ekranı ve servisi |
+| `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `stats` | Okuma süresi sayacı ve istatistik ekranı |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
@@ -133,6 +136,7 @@ Tek modül, paketlere bölünmüş:
 - `sample-plugin`: çevrimdışı örnek kaynak eklentisi (ayrı APK)
 - `lncrawl-plugin`: lncrawl sunucusu eklentisi (ayrı APK)
 - `manga-plugin`: Mihon site eklentileriyle manga eklentisi (ayrı APK; bkz. [manga-plugin/README.md](manga-plugin/README.md))
+- `calis-plugin`: "Sözlüğüm"deki kelimeleri aralıklı tekrarla öğreten eklenti (ayrı APK, internet izni yok)
 
 İnternete yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki cihazlarla eşitleme
 içindir (Android yerel ağı da bu izne bağlar): uygulama yerel ağın dışına bağlanmaz. Kitapların içindeki uzak adresler açılmaz
@@ -164,6 +168,8 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
 - **desugar_jdk_libs**: GPL-2.0, Classpath Exception ile.
 - **Mihon** (`manga-plugin` içindeki kaynak arayüzü): Copyright © 2015 Javier Tomás, © 2024 Mihon Open Source Project.
   Apache-2.0; metni [manga-plugin/MIHON-LICENSE](manga-plugin/MIHON-LICENSE). <https://github.com/mihonapp/mihon>
+- **FSRS-6** (`calis-plugin` içindeki tekrar günü hesabı): Copyright © 2022 Open Spaced Repetition. MIT.
+  <https://github.com/open-spaced-repetition/py-fsrs>
 - **OkHttp, Okio, RxJava, kotlinx.serialization, xmlutil, QuickJS Android** (`manga-plugin`): Apache-2.0.
   **jsoup, Injekt, QuickJS, Brotli** (`manga-plugin`): MIT. **Zstandard** (`manga-plugin`): BSD-3-Clause.
   **Public Suffix List** (OkHttp içinde, `manga-plugin`): MPL-2.0; kaynağı <https://publicsuffix.org/list/>.

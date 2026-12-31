@@ -18,9 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class,
         AnnotationEntity::class, BookMarksEntity::class, ShelfEntity::class, ShelfBookEntity::class,
-        ReadingDayEntity::class, SeriesBookEntity::class,
+        ReadingDayEntity::class, SeriesBookEntity::class, StudyProgressEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
@@ -39,6 +39,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 8, to = 9),
         // v10: annotations tablosuna bookTitle eklendi.
         AutoMigration(from = 9, to = 10),
+        // v11: study_progress (kelime çalışma ilerlemesi) tablosu eklendi.
+        AutoMigration(from = 10, to = 11),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
