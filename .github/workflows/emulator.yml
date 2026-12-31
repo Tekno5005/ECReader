@@ -30,8 +30,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 35, apk: yeni, betik: disaridan.py}
-          - {api: 29, apk: yeni, betik: disaridan.py}
+          - {api: 26, apk: yeni, betik: epub.py CONTINUOUS}
+          - {api: 26, apk: duz, betik: epub.py CONTINUOUS}
+          - {api: 35, apk: yeni, betik: guncelle.py e019}
+          - {api: 35, apk: yeni, betik: guncelle.py e017}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.apk }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40

@@ -41,7 +41,13 @@ def pull():
         d=adb('exec-out',f'cat /data/data/{P}/databases/ecreader.db{s} 2>/dev/null',bin=True)
         if d: open(f,'wb').write(d)
 def db(q):
-    pull(); c=sqlite3.connect('/tmp/t.db'); r=c.execute(q).fetchall(); c.close(); return r
+    for k in range(5): # uygulama yazarken alinan kopya bozuk olabilir
+        pull(); c=sqlite3.connect('/tmp/t.db')
+        try: return c.execute(q).fetchall()
+        except sqlite3.DatabaseError as e:
+            if k==4: raise
+            time.sleep(1)
+        finally: c.close()
 def edit(fn):
     pull(); c=sqlite3.connect('/tmp/t.db'); fn(c); c.commit(); c.execute('pragma wal_checkpoint(truncate)'); c.close()
     adb('push','/tmp/t.db','/data/local/tmp/t.db'); sh('chmod 644 /data/local/tmp/t.db')
