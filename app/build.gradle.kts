@@ -96,8 +96,12 @@ dependencies {
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
-    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
-    debugImplementation(libs.compose.ui.tooling)
+}
+
+// Readium'un getirdiği yansıma kitaplığı. Tek kullanıldığı yer (FileResource.close içindeki isLazyInitialized) ona hiç
+// ulaşmadan döner; sınıf adları için Kotlin'in kendi kitaplığı yeter.
+configurations.matching { it.name.endsWith("RuntimeClasspath") }.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
 }

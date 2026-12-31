@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [A, B, C, D, E, F]
+        v: [A, G, F]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -20,21 +20,14 @@ jobs:
           cache: gradle
       - name: Hazirla
         run: |
-          K=app/src/release/keepRules/ecreader.keep
           case ${{ matrix.v }} in
-            B) sed -i '/^-dontobfuscate/d' $K ;;
-            C) printf '\nconfigurations.matching { it.name.endsWith("ReleaseRuntimeClasspath", true) }.configureEach { exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect") }\n' >> app/build.gradle.kts
-               printf '\n-dontwarn kotlin.reflect.**\n' >> $K ;;
-            D) sed -i '/^-keep,allowshrinking/d' $K ;;
-            E) for m in calis-plugin lncrawl-plugin; do printf '\nandroid { buildTypes { getByName("release") { optimization { enable = true } } } }\n' >> $m/build.gradle.kts; mkdir -p $m/src/release/keepRules; echo '-dontobfuscate' > $m/src/release/keepRules/x.keep; done ;;
+            G) sed -i '/libs.room.ktx/d' app/build.gradle.kts ;;
           esac
       - name: Derle
         run: |
           case ${{ matrix.v }} in
-            E) ./gradlew --no-daemon :calis-plugin:assembleRelease :lncrawl-plugin:assembleRelease ;;
-            F) mkdir -p cikti; ./gradlew --no-daemon --no-configuration-cache :app:dependencies --configuration releaseRuntimeClasspath > cikti/dep.txt
-               ./gradlew --no-daemon :app:lintRelease :lncrawl-plugin:lintRelease :plugin-api:lintRelease :manga-plugin:lintRelease --continue > cikti/lint.log 2>&1 || true
-               for f in $(find . -path '*/reports/lint-results*'); do cp $f cikti/$(echo $f | tr / _); done ;;
+            F) mkdir -p cikti; ./gradlew --no-daemon :app:lintRelease :lncrawl-plugin:lintRelease :plugin-api:lintRelease :manga-plugin:lintRelease --continue > cikti/lint.log 2>&1 || true
+               for m in app lncrawl-plugin plugin-api manga-plugin; do cp $(find $m/build -name 'lint-results-release.txt' | head -1) cikti/lint-$m.txt || true; done ;;
             *) ./gradlew --no-daemon :app:assembleRelease ;;
           esac
       - name: Rapor

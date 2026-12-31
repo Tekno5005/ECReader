@@ -13,6 +13,7 @@ for p in sorted(glob.glob('*/build/outputs/apk/release/*.apk')):
     d=collections.Counter('/'.join(c[1:].split('/')[:3]) for c in C)
     print('  SINIF',len(C),'YONTEM',sum(len(v['m']) for v in C.values())); print('  ',d.most_common(30))
     dump(p,'\n'.join('%s|%s|%s|%s'%(c,v['sup'],','.join(v['m']),','.join(v['f'])) for c,v in sorted(C.items())))
+    dump(p+'.metin','\n'.join(sorted(x for x in S if re.fullmatch(r'[\w$]+([./][\w$]+){2,}',x))))
     import zipfile
     dump(p+'.liste','\n'.join('%d %d %s'%(i.compress_size,i.file_size,i.filename) for i in zipfile.ZipFile(p).infolist()))
 for m in glob.glob('*/build/outputs/mapping/release'):
