@@ -39,8 +39,10 @@ android {
 
     buildTypes {
         release {
-            // Küçültülmüş sürüm telefonda hiç denenmedi; açmadan önce docs/gelistirme.md, "Küçültme".
-            isMinifyEnabled = false
+            // Kullanılmayan kodu ve kaynakları atar; kuralları src/release/keepRules, anlatımı docs/gelistirme.md, "Küçültme".
+            optimization {
+                enable = true
+            }
         }
     }
 
@@ -49,6 +51,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         // Readium core library desugaring istiyor.
         isCoreLibraryDesugaringEnabled = true
+    }
+
+    androidResources {
+        // Uygulamanın yazıları Türkçe; kitaplıkların öbür dillerdeki çevirileri yer kaplamasın. Varsayılan dil İngilizce kalır.
+        localeFilters += "tr"
+        // Readium'un çizgi roman oynatıcısı; ECReader kullanmaz.
+        ignoreAssetsPatterns += "!<dir>divina"
     }
 
     buildFeatures {

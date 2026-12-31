@@ -20,7 +20,7 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - run: ./gradlew --no-daemon :app:assembleDebug :lncrawl-plugin:assembleDebug :manga-plugin:assembleDebug :calis-plugin:assembleDebug
+      - run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :lncrawl-plugin:assembleDebug :manga-plugin:assembleDebug :calis-plugin:assembleDebug
       # Dört ayrı dosya, zip'siz: telefonda açmadan kurulabilsin.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

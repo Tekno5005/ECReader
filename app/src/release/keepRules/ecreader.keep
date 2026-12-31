@@ -1,0 +1,7 @@
+# Adlar olduğu gibi kalır: çökme kaydı eşleme dosyası olmadan okunur, adıyla aranan sınıf kaybolmaz.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+
+# Readium 3.4.0 kendi kurallarını getirmez ve bazı işleri sınıf adıyla eşler (yayın hizmetleri, vurgu biçimleri).
+# Kullanılmayan sınıfları yine atılır; kalanlar birleştirilmez ve değiştirilmez.
+-keep,allowshrinking class org.readium.r2.** { *; }
