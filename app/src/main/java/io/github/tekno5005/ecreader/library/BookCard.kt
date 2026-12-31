@@ -107,7 +107,7 @@ fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modif
         detail = listOfNotNull(book.format.name, formatSize(book.sizeBytes)).joinToString(", "),
         clickLabel = "Kitabı aç",
         onClick = { actions.open(item) },
-        progress = { DottedProgress(book) },
+        progress = { DottedProgress(item) },
         buttons = { CardButtons(item, actions) },
         modifier = modifier,
     )
@@ -217,19 +217,22 @@ private val BookEntity.atEnd: Boolean
 
 private val LibraryBook.isRead: Boolean get() = finished || book.atEnd
 
-/** Kitapların ortalaması; okunmuş kitap tam sayılır. */
-internal val LibraryEntry.Series.progress: Float
-    get() = books.map { if (it.isRead) 1f else it.book.progress.coerceIn(0f, 1f) }.average().toFloat()
+/** Okunmuş kitap, kalınan yer neresi olursa olsun tam sayılır. */
+internal val LibraryBook.progress: Float get() = if (isRead) 1f else book.progress.coerceIn(0f, 1f)
+
+/** Kitapların ortalaması. */
+internal val LibraryEntry.Series.progress: Float get() = books.map { it.progress }.average().toFloat()
 
 @Composable
-internal fun DottedProgress(book: BookEntity) {
-    val atEnd = book.atEnd
+internal fun DottedProgress(item: LibraryBook) {
+    val book = item.book
     val text = when {
+        item.finished -> book.pageCount?.let { "Sayfa $it / $it" } ?: "Okundu"
         book.page != null && book.pageCount != null -> "Sayfa ${book.page} / ${book.pageCount}"
         book.progress > 0f -> "Okunuyor"
         else -> "Başlanmadı"
     }
-    DottedProgress(if (atEnd) 1f else book.progress.coerceIn(0f, 1f), atEnd, text)
+    DottedProgress(item.progress, item.isRead, text)
 }
 
 /** İki ucunda nokta olan ilerleme çizgisi ve okunan sayfa. */

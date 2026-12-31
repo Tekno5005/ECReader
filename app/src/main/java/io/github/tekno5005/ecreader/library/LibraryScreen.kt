@@ -629,7 +629,7 @@ private fun Books(
                 is LibraryEntry.Book -> {
                     val book = entry.item
                     if (grid) {
-                        BookGridItem(book.book, onClick = { actions.open(book) }, onLongClick = { onLongPress(book) })
+                        BookGridItem(book, onClick = { actions.open(book) }, onLongClick = { onLongPress(book) })
                     } else {
                         BookCard(book, actions)
                     }
@@ -661,7 +661,7 @@ private fun ContinueReadingRow(
         ) {
             items(books, key = { "c" + it.id }) { book ->
                 BookGridItem(
-                    book.book,
+                    book,
                     onClick = { actions.open(book) },
                     onLongClick = { onLongPress(book) },
                     modifier = Modifier.width(96.dp),
