@@ -78,7 +78,8 @@ internal object TxtParser {
         val lower = line.replace('İ', 'i').lowercase(java.util.Locale.ROOT)
         val turkish = line.lowercase(java.util.Locale.forLanguageTag("tr"))
         // Büyük harf koşulu özgün satırda aranır: "Part of the ..." ya da "bölüm iki kişi" başlık değildir.
-        return matches(line, lower) || matches(line, turkish)
+        // İkisi çoğu satırda aynıdır; aynı arama iki kez yapılmaz.
+        return matches(line, lower) || (turkish != lower && matches(line, turkish))
     }
 
     private fun matches(line: String, lower: String): Boolean {

@@ -18,7 +18,9 @@ import androidx.fragment.app.FragmentManager
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.readium.r2.shared.util.ThrowableError
 import org.readium.r2.shared.util.Try
 import org.readium.r2.shared.util.http.HttpClient
@@ -40,7 +42,9 @@ import kotlin.coroutines.resume
 
 /** Uygulamadaki bütün WebView'ların bağlantılarını hiçbir yere çıkmayan bir vekil sunucuya yönlendirir; yürürlüğe girince döner. */
 suspend fun blockWebViewInternet() {
-    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return // 2019'dan eski WebView
+    // İlk soru WebView'un kodunu da yükler; ana iş parçacığı bunu beklemez.
+    val supported = withContext(Dispatchers.IO) { WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) }
+    if (!supported) return // 2019'dan eski WebView
     // 9 numaralı kapıyı cihazda kimse dinlemez.
     val nowhere = ProxyConfig.Builder().addProxyRule("127.0.0.1:9").removeImplicitRules().build()
     suspendCancellableCoroutine { applied ->

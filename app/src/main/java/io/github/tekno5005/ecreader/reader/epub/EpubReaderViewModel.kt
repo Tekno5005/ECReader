@@ -21,6 +21,7 @@ import io.github.tekno5005.ecreader.reader.PositionSaver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -108,6 +109,8 @@ class EpubReaderViewModel(
     }
 
     private suspend fun load() {
+        // WebView'un ilk kurulumu uzun sürebilir; dosya bu sırada okunur.
+        val offline = viewModelScope.async { blockWebViewInternet() }
         val initial = repo.book(bookId) ?: return fail("Kitap bulunamadı. Kütüphaneyi yenileyin.")
         val saved = repo.loadPosition(initial)
         val current = repo.book(bookId) ?: initial
@@ -128,7 +131,8 @@ class EpubReaderViewModel(
             return fail("Kitap açılamadı. Klasör izni kaldırılmış olabilir.")
         }
 
-        blockWebViewInternet()
+        offline.await()
+        timing.mark("WebView kurulumunun kalanı")
         val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
         this.pages = pages
         _state.value = EpubUiState.Ready(

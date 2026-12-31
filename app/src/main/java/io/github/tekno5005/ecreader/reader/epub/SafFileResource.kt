@@ -27,7 +27,7 @@ import java.io.IOException
 class SafFileResource private constructor(
     private val pfd: ParcelFileDescriptor,
     private val size: Long,
-    override val sourceUrl: AbsoluteUrl,
+    override val sourceUrl: AbsoluteUrl?,
 ) : Resource {
 
     override suspend fun properties(): Try<Resource.Properties, ReadError> = Try.success(Resource.Properties())
@@ -78,7 +78,7 @@ class SafFileResource private constructor(
          * @throws SecurityException izin kaldırılmış
          * @throws IOException dosyaya ulaşılamıyor
          */
-        fun open(resolver: ContentResolver, uri: Uri, url: AbsoluteUrl): SafFileResource? {
+        fun open(resolver: ContentResolver, uri: Uri, url: AbsoluteUrl?): SafFileResource? {
             val pfd = resolver.openForReading(uri)
             val size = pfd.statSize
             if (size <= 0) {
