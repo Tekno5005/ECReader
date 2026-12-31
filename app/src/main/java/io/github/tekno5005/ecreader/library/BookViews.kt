@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.data.LibraryBook
 import java.io.File
 
 private val PlaceholderColors = listOf(
@@ -171,9 +172,9 @@ private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 
 /** Dokununca açar, uzun basınca kartı (işlemleri) gösterir. */
 @Composable
-fun BookGridItem(book: BookEntity, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) =
-    ReadableGridItem(book.title, book.progress, "Kitap işlemleri", onClick, onLongClick, modifier) {
-        BookCover(book, Modifier.fillMaxWidth(), book.format.name)
+fun BookGridItem(item: LibraryBook, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) =
+    ReadableGridItem(item.book.title, item.progress, "Kitap işlemleri", onClick, onLongClick, modifier) {
+        BookCover(item.book, Modifier.fillMaxWidth(), item.book.format.name)
     }
 
 /** Kapak ızgarasında seri: kitap gibi durur, kapakları üst üstedir ve köşesinde kitap sayısı yazar. */
