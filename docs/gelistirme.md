@@ -108,6 +108,13 @@ Biri kaybolursa kurulu uygulamalar bir daha güncellenemez; herkesin kaldırıp 
 depoya, sohbete veya ekran görüntüsüne girmez.
 
 ### Küçültme (R8)
-Kapalıdır: Readium ve Room ile küçültülmüş sürüm hiç denenmedi. Açılacaksa `app/build.gradle.kts` içinde
-`isMinifyEnabled` ve `isShrinkResources` açılıp release APK'sı telefonda baştan denenmelidir. `manga-plugin` için hiç
-açılmaz; site eklentileri sınıflara adıyla bağlanır.
+`app` modülünün sürüm APK'sı küçültülür: kullanılmayan kod ve kaynaklar atılır, kod sadeleştirilir. Deneme (debug) APK'sı
+küçültülmez; bu yüzden **yalnızca küçültmenin bozduğu bir şey deneme APK'sında görünmez, imzalı taslakta görünür.** GitHub
+her kod gönderiminde sürüm APK'sını da derler; yeşil işaret derlendiğini gösterir, çalıştığını göstermez.
+
+- Kurallar `app/src/release/keepRules/ecreader.keep` dosyasındadır. Room, DataStore, WebView gibi kitaplıklar kendi
+  kurallarını getirir. Adıyla ya da yansımayla çağrılan yeni bir sınıf eklenirse buraya kural yazılır.
+- Sınıf ve yöntem adları kısaltılmaz; çökme kaydı olduğu gibi okunur. Satır numarası gerekirse aynı etiketten derleyin ve
+  `app/build/outputs/mapping/release/mapping.txt` dosyasını `retrace` aracına verin.
+- Kitaplıkların Türkçe ve İngilizce dışındaki çevirileri APK'ya girmez (`localeFilters`).
+- `manga-plugin` hiç küçültülmez; site eklentileri sınıflara adıyla bağlanır.
