@@ -316,6 +316,7 @@ fun LibraryScreen(
                 openSeries = null
                 sheetFor = it.id
             },
+            onToggleFinished = { actions.toggleFinished(LibraryEntry.Book(it)) },
             onReorder = vm::orderSeries,
             onDismiss = { openSeries = null },
         )
