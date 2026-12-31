@@ -180,7 +180,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
             )
         }
         composable(Routes.VOCABULARY) {
-            VocabularyScreen(words = container.words, onBack = { close(Routes.VOCABULARY) })
+            VocabularyScreen(words = container.words, plugins = container.plugins, onBack = { close(Routes.VOCABULARY) })
         }
         composable(Routes.STATS) {
             ReadingStatsScreen(database = container.database, onBack = { close(Routes.STATS) })

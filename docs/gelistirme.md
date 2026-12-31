@@ -3,6 +3,7 @@
 | Yapmak istediğiniz | Bölüm |
 |---|---|
 | ECReader'a yeni bir kaynak (kendi APK'sı olan eklenti) | [1](#1-ecreader-kaynak-eklentisi) |
+| "Sözlüğüm"deki kelimeleri çalıştıran eklenti | [plugin-api/README.md](../plugin-api/README.md#çalışma-eklentisi) |
 | Manga eklentisine yeni bir site | [2](#2-manga-eklentisi-için-site-eklentisi) |
 | Telefonda denemek için APK | [3](#3-deneme-apksı) |
 | Herkesin indireceği sürüm | [4](#4-sürüm-çıkarma) |
@@ -24,6 +25,8 @@ Unutulmaması gerekenler:
   `blockNetworkLoads` açılır (bkz. `reader/epub/BookNetwork.kt`).
 - `PluginContract.API_VERSION` artırılırsa eski eklentiler çalışmaz; sözleşmeye yeni alanı isteğe bağlı ekleyin.
 - Şifre, anahtar veya sunucu adresi koda yazılmaz (depo herkese açık); kullanıcı eklentinin ayar ekranına girer.
+- Çalışma eklentisi kaynak değildir: ağ ya da sağlayıcı istemez, ECReader'ın sağlayıcısını (`vocabulary/StudyWordsProvider.kt`)
+  çağırır. Örneği `calis-plugin`. İlerleme `study_progress` tablosunda durur, `sync/SyncData.kt` ile eşitlenir.
 - Kütüphanede kendi düğmesi olsun isteniyorsa `PluginRepository` içindeki `LNCRAWL` ve `MANGA` örneğine bakın.
 
 ## 2. Manga eklentisi için site eklentisi
@@ -65,15 +68,15 @@ eklentisinde hazırdır. Hepsini `compileOnly` ekleyin: paket kendi kopyasını 
 Gerekenler: JDK 17 veya üstü, Android SDK 37.2.
 
 ```powershell
-.\gradlew.bat :app:assembleDebug :lncrawl-plugin:assembleDebug :sample-plugin:assembleDebug :manga-plugin:assembleDebug
+.\gradlew.bat :app:assembleDebug :lncrawl-plugin:assembleDebug :sample-plugin:assembleDebug :manga-plugin:assembleDebug :calis-plugin:assembleDebug
 ```
 
-APK'lar her modülün `build\outputs\apk\debug` klasöründedir. `app`, `lncrawl-plugin` ve `manga-plugin` deneme APK'ları depodaki
+APK'lar her modülün `build\outputs\apk\debug` klasöründedir. `app`, `lncrawl-plugin`, `manga-plugin` ve `calis-plugin` deneme APK'ları depodaki
 `deneme-anahtari.p12` ile imzalanır; hangi bilgisayarda derlenirse derlensin birbirinin üstüne kurulur. Bu anahtar herkese
 açıktır, sürüm imzalamakta kullanılmaz: deneme APK'sı ile yayımlanan sürüm birbirinin üstüne kurulamaz.
 
 ### Bilgisayarsız: GitHub Actions
-Her kod gönderiminde GitHub `app`, `lncrawl-plugin` ve `manga-plugin` deneme APK'larını derler (`.github/workflows/derle.yml`).
+Her kod gönderiminde GitHub `app`, `lncrawl-plugin`, `manga-plugin` ve `calis-plugin` deneme APK'larını derler (`.github/workflows/derle.yml`).
 Depodaki **Actions** sekmesinde çalıştırmayı açın; APK'lar sayfanın altında, **Artifacts** bölümündedir ve indirmek için
 GitHub'a giriş gerekir. Otomatik test yoktur; yeşil işaret yalnızca derlemenin geçtiğini gösterir.
 

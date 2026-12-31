@@ -26,3 +26,5 @@ include(":sample-plugin")
 include(":lncrawl-plugin")
 // Mihon site eklentileriyle telefondan manga okuma eklentisi (ayrı APK).
 include(":manga-plugin")
+// "Sözlüğüm"deki kelimeleri aralıklı tekrarla öğreten eklenti (ayrı APK).
+include(":calis-plugin")

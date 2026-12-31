@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,7 +31,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,8 +51,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.data.VocabularyEntity
+import io.github.tekno5005.ecreader.plugins.InstalledPlugin
+import io.github.tekno5005.ecreader.plugins.PluginRepository
+import io.github.tekno5005.ecreader.plugins.studyLauncher
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.FittingText
@@ -60,18 +68,32 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VocabularyScreen(words: WordService, onBack: () -> Unit) {
+fun VocabularyScreen(words: WordService, plugins: PluginRepository, onBack: () -> Unit) {
     val flow = remember(words) { words.observeAll() }
     val items by flow.collectAsStateWithLifecycle(initialValue = null)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
+    var study by remember { mutableStateOf<InstalledPlugin?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    val openStudy = studyLauncher(plugins)
+
+    // Eklenti kaldırılıp geri dönülünce düğme kalmasın.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshKey++ }
+    LaunchedEffect(refreshKey) { study = plugins.studyPlugin() }
 
     AppScaffold(
         topBar = {
             TopAppBar(
                 title = { FittingText(items?.let { "Sözlüğüm (${it.size})" } ?: "Sözlüğüm") },
                 navigationIcon = { BackButton(onBack) },
+                actions = {
+                    study?.let { plugin ->
+                        Button(onClick = { openStudy(plugin) }, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(end = 8.dp)) {
+                            Text("Çalış")
+                        }
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

@@ -1,5 +1,8 @@
 # ECReader eklenti API'si (v1)
 
+İki tür eklenti vardır: **kaynak eklentisi** kitap getirir (aşağıdaki bölümler), **çalışma eklentisi** "Sözlüğüm"deki
+kelimeleri öğretir ([ayrı bölüm](#çalışma-eklentisi)).
+
 ECReader kaynak eklentileri **ayrı uygulamalardır (APK)**. Bir eklenti, bir siteden (veya
 başka bir kaynaktan) kitap arar, bölüm listesini ve bölüm metnini verir. ECReader eklenti
 kodunu kendi sürecine yüklemez; eklentinin `ContentProvider`'ını çağırır ve yalnızca JSON
@@ -42,6 +45,30 @@ Filtre: `PluginInfo.filters` doluysa arama ekranında filtre düğmesi çıkar; 
 
 Örnek: `lncrawl-plugin/` (ağ, ayar ekranı, uzun arama), `manga-plugin/` (resimli bölüm indirme) ve `sample-plugin/` (çevrimdışı, APK içindeki kamu malı metni ve
 telefonda çizilen bir resimli bölüm sunar).
+
+## Çalışma eklentisi
+Burada yön terstir: eklentinin kendi ekranı vardır ve o ekran ECReader'ı çağırır.
+
+1. Manifeste ekranı `StudyContract` belgesindeki gibi ekleyin: dışa açık Activity, intent-filter
+   `io.github.tekno5005.ecreader.STUDY_PLUGIN`, meta-data `PLUGIN_API = 1` ve ECReader'ın sağlayıcısı için `<queries>`.
+2. Kullanıcı eklentiyi **Ayarlar → Eklentiler** ekranında etkinleştirince **Sözlüğüm**'ün üst çubuğunda **Çalış** düğmesi çıkar.
+   Düğme ekranı açar; `StudyColors.from(intent)` ECReader'ın o anki renklerini verir.
+3. `StudyClient(context).words()` kelimeleri verir. Aynı sözlük maddesine bağlanan yazılışlar (running, runs → run) tek
+   `StudyWord`'dür; geçtiği cümlelerin hepsi içindedir.
+4. Her cevaptan sonra `save(key, state, learned)` çağırın. `state` eklentinin kendi biçimidir (en çok
+   `StudyContract.MAX_STATE_CHARS` karakter); ECReader içine bakmaz, saklar ve cihazlar arasında eşitler. `learned = true`
+   kelimenin kitaplardaki alt çizgisini kaldırır.
+
+Bilinmesi gerekenler:
+- İki yöntem de bekletir; ana iş parçacığında çağırmayın. Hata `StudyException` ile gelir, mesajı kullanıcıya gösterilebilir.
+- ECReader yalnızca etkin çalışma eklentisine yanıt verir ve kelimelerin kendisini değiştirtmez. İzin kaynak eklentisininkinden
+  ayrıdır: aynı APK iki türü de taşırsa kullanıcı ikisini ayrı etkinleştirir.
+- Aynı anda tek çalışma eklentisi kullanılır, çünkü `state` başka eklentinin okuyamayacağı bir biçimdir.
+- Eşitlemede kelime başına son cevap kazanır: aynı kelime iki cihazda eşitlenmeden çalışılırsa önceki cevap düşer.
+- `StudyWord.addedAt`, `progress.updatedAt`'ten yeniyse kullanıcı kelimeyi son çalışmadan sonra yeniden sözlüğe eklemiştir;
+  yani unutmuştur. Öğrenilmiş kelimenin altı bu durumda ECReader'da kendiliğinden yeniden çizilir.
+
+Örnek: `calis-plugin/` (aralıklı tekrar, FSRS-6).
 
 ## Sınırlar
 - Yöntemler binder iş parçacığında çağrılır; uzun süren ağ istekleri serbesttir.

@@ -176,6 +176,7 @@ fun PluginsScreen(
     var plugins by remember { mutableStateOf<List<InstalledPlugin>?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf<InstalledPlugin?>(null) }
+    val openStudy = studyLauncher(repo)
 
     // Eklenti kurulup geri dönülünce liste yenilensin.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshKey++ }
@@ -215,14 +216,19 @@ fun PluginsScreen(
                         Text("Eklentiler", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
-                items(list, key = { it.packageName }) { plugin ->
+                items(list, key = { it.trustKey }) { plugin ->
                     val enabled = plugin.trustKey in trusted
                     Card(
                         border = cardBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(MaterialTheme.shapes.medium)
-                            .clickable(enabled = enabled && plugin.compatible) { onOpen(plugin.packageName) },
+                            .clickable(enabled = enabled && plugin.compatible) {
+                                when (plugin.kind) {
+                                    PluginKind.SOURCE -> onOpen(plugin.packageName)
+                                    PluginKind.STUDY -> openStudy(plugin)
+                                }
+                            },
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -267,7 +273,11 @@ fun PluginsScreen(
             onDismiss = { confirm = null },
         ) {
             Text(
-                "${plugin.label} (${plugin.packageName}) ECReader'a içerik sağlayacak. Eklenti kendi " +
+                "${plugin.label} (${plugin.packageName}) " + when (plugin.kind) {
+                    PluginKind.SOURCE -> "ECReader'a içerik sağlayacak."
+                    PluginKind.STUDY -> "Sözlüğüm'deki kelimeleri, geçtikleri cümleleri ve kitap adlarını okuyacak, " +
+                        "çalışma ilerlemenizi ECReader'a kaydedecek."
+                } + " Eklenti kendi " +
                     "uygulamasında çalışır ve ECReader'daki dosyalarınıza erişemez; yine de yalnızca " +
                     "güvendiğiniz kaynaklardan eklenti kurun.\n\nİmza (SHA-256): " +
                     plugin.certSha256.take(16).chunked(4).joinToString(" ") + "…\n" +

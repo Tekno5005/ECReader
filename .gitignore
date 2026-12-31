@@ -10,6 +10,7 @@
 /sample-plugin/build/
 /lncrawl-plugin/build/
 /manga-plugin/build/
+/calis-plugin/build/
 /captures/
 .externalNativeBuild/
 .cxx/

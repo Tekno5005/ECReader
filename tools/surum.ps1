@@ -72,12 +72,12 @@ try {
         Assert-Ok 'Anahtar oluşturma'
     }
 
-    .\gradlew.bat --no-daemon :app:assembleRelease :lncrawl-plugin:assembleRelease :manga-plugin:assembleRelease
+    .\gradlew.bat --no-daemon :app:assembleRelease :lncrawl-plugin:assembleRelease :manga-plugin:assembleRelease :calis-plugin:assembleRelease
     Assert-Ok 'Derleme'
 
     $out = Join-Path $env:USERPROFILE "ECReader-surum\$version"
     New-Item -ItemType Directory -Force $out | Out-Null
-    $modules = [ordered]@{ 'app' = 'ECReader'; 'lncrawl-plugin' = 'ECReader-lncrawl-eklentisi'; 'manga-plugin' = 'ECReader-manga-eklentisi' }
+    $modules = [ordered]@{ 'app' = 'ECReader'; 'lncrawl-plugin' = 'ECReader-lncrawl-eklentisi'; 'manga-plugin' = 'ECReader-manga-eklentisi'; 'calis-plugin' = 'ECReader-calis-eklentisi' }
     $files = foreach ($module in $modules.GetEnumerator()) {
         $apk = Join-Path $out "$($module.Value)-$version.apk"
         & $apksigner sign --ks $key --ks-key-alias ecreader --ks-pass env:ECREADER_KEY_PASS --v4-signing-enabled false `

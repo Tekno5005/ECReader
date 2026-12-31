@@ -131,6 +131,22 @@ data class VocabularyEntity(
     val deleted: Boolean = false,
 )
 
+/**
+ * Çalışma eklentisinin bir kelime için sakladığı ilerleme (bkz. vocabulary/StudyWords.kt). [VocabularyEntity] satırında
+ * durmaz: bir kelimenin birden çok satırı olabilir, ayrıca eski sürümlü cihaz eşitlerken bilmediği sütunu silerdi.
+ */
+@Entity(tableName = "study_progress")
+data class StudyProgressEntity(
+    /** Kelimenin anahtarı: studyKey. */
+    @PrimaryKey val word: String,
+    /** Eklentinin kendi biçimi; ECReader okumaz. */
+    val state: String,
+    /** Öğrenilen kelimenin kitaplarda altı çizilmez. */
+    val learned: Boolean,
+    /** Son çalışma; eşitlemede yenisi kazanır. */
+    val updatedAt: Long,
+)
+
 /** Eşitleme için: parmak izine göre son açılma zamanı. */
 data class OpenedBook(val fingerprint: String, val lastOpenedAt: Long)
 
