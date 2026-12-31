@@ -17,6 +17,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.data.BookEntity
@@ -26,7 +27,6 @@ import io.github.tekno5005.ecreader.reader.epub.EpubReaderScreen
 import io.github.tekno5005.ecreader.reader.epub.EpubReaderViewModel
 import io.github.tekno5005.ecreader.reader.pdf.PdfReaderScreen
 import io.github.tekno5005.ecreader.reader.pdf.PdfReaderViewModel
-import io.github.tekno5005.ecreader.settings.ThemeMode
 import io.github.tekno5005.ecreader.ui.theme.LocalPageTheme
 
 private sealed interface Lookup {
@@ -50,18 +50,27 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
     val lookup by produceState<Lookup>(Lookup.Loading, bookId) {
         value = container.library.book(bookId)?.let { Lookup.Found(it) } ?: Lookup.Missing
     }
+    val pageColors by container.settings.pageColors.collectAsStateWithLifecycle(initialValue = null)
     when (val l = lookup) {
         Lookup.Loading -> Box(Modifier.fillMaxSize()) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
         Lookup.Missing -> ReaderMessage("Kitap bulunamadı.", onBack)
-        is Lookup.Found -> when (l.book.format) {
-            BookFormat.PDF, BookFormat.CBZ -> {
-                // Çizgi romanda gece/sepya resimlerin renklerini ters çevirmesin; yalnızca arayüz koyulaşır.
-                val pageTheme = if (l.book.format == BookFormat.CBZ) ThemeMode.LIGHT else LocalPageTheme.current
-                CompositionLocalProvider(LocalPageTheme provides pageTheme) {
-                    PdfReaderScreen(
+        is Lookup.Found -> {
+            // Renk ayarı okunmadan kitap açılmaz; yoksa bir an başka renkte görünür.
+            val pageColor = pageColors?.getValue(l.book.format) ?: return
+            CompositionLocalProvider(LocalPageTheme provides (pageColor.mode ?: LocalPageTheme.current)) {
+                when (l.book.format) {
+                    BookFormat.PDF, BookFormat.CBZ -> PdfReaderScreen(
                         vm = viewModel(key = "pdf-$bookId", factory = PdfReaderViewModel.factory(bookId, container)),
+                        bookId = bookId,
+                        container = container,
+                        onBack = onBack,
+                        onShare = { shareBook(context, l.book) },
+                    )
+                    BookFormat.EPUB, BookFormat.TXT, BookFormat.FB2,
+                    BookFormat.DOCX, BookFormat.XLSX, BookFormat.PPTX -> EpubReaderScreen(
+                        vm = viewModel(key = "epub-$bookId", factory = EpubReaderViewModel.factory(bookId, container)),
                         bookId = bookId,
                         container = container,
                         onBack = onBack,
@@ -69,14 +78,6 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
                     )
                 }
             }
-            BookFormat.EPUB, BookFormat.TXT, BookFormat.FB2,
-            BookFormat.DOCX, BookFormat.XLSX, BookFormat.PPTX -> EpubReaderScreen(
-                vm = viewModel(key = "epub-$bookId", factory = EpubReaderViewModel.factory(bookId, container)),
-                bookId = bookId,
-                container = container,
-                onBack = onBack,
-                onShare = { shareBook(context, l.book) },
-            )
         }
     }
 }

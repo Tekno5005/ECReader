@@ -94,7 +94,8 @@ isteğe bağlı ayrı APK'lardır.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
-  kitaplar orijinal renkleriyle görünür.
+  kitaplar orijinal renkleriyle görünür. **Ayarlar → Sayfa rengi** her dosya türüne ayrı renk verir: ör. PDF kendi
+  renginde, EPUB gece.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
   Arayüz rengi varsayılan olarak gridir, kütüphanenin veya okuyucunun ayarlarından değiştirilir.
 - **Uygulama simgesi:** ana ekrandaki simge **Ayarlar → Uygulama simgesi** ekranından seçilir.
