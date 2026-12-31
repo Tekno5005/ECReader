@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TravelExplore
@@ -90,6 +91,7 @@ import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.data.treeRoot
 import io.github.tekno5005.ecreader.plugins.PluginRepository
+import io.github.tekno5005.ecreader.plugins.studyLauncher
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
@@ -114,11 +116,14 @@ fun LibraryScreen(
     // Ekran her öne geldiğinde yeniden bakılır: eklenti kurulmuş, kaldırılmış veya kapatılmış olabilir.
     var novelsEnabled by rememberSaveable { mutableStateOf(false) }
     var mangaEnabled by rememberSaveable { mutableStateOf(false) }
+    var studyEnabled by rememberSaveable { mutableStateOf(false) }
+    val openStudy = studyLauncher(container.plugins)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             launch { container.plugins.enabled(PluginRepository.LNCRAWL).collect { novelsEnabled = it } }
             launch { container.plugins.enabled(PluginRepository.MANGA).collect { mangaEnabled = it } }
+            launch { studyEnabled = container.plugins.studyPlugin() != null }
         }
     }
 
@@ -254,13 +259,20 @@ fun LibraryScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if ((novelsEnabled || mangaEnabled) && !searching && openShelf == null) {
+            if ((novelsEnabled || mangaEnabled || studyEnabled) && !searching && openShelf == null) {
+                // Üç düğme dar ekrana simgesiz sığar.
+                val icons = !(novelsEnabled && mangaEnabled && studyEnabled)
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (novelsEnabled) SourceButton("Web romanlar", Icons.Filled.TravelExplore, onOpenNovels)
-                    if (mangaEnabled) SourceButton("Manga", Icons.Filled.AutoStories, onOpenManga)
+                    if (novelsEnabled) PluginButton("Web romanlar", Icons.Filled.TravelExplore.takeIf { icons }, onOpenNovels)
+                    if (mangaEnabled) PluginButton("Manga", Icons.Filled.AutoStories.takeIf { icons }, onOpenManga)
+                    if (studyEnabled) {
+                        PluginButton("Çalış", Icons.Filled.School.takeIf { icons }) {
+                            scope.launch { container.plugins.studyPlugin()?.let(openStudy) }
+                        }
+                    }
                 }
             }
             if (state.folders.isNotEmpty() && openShelf == null) FilterRow(state, vm::setFilter)
@@ -521,12 +533,19 @@ private fun LibraryTopBar(
 /** Klasör seçici doğrudan ilgili klasörde açılsın diye. */
 private fun folderStartUri(folder: FolderEntity): Uri = treeRoot(Uri.parse(folder.treeUri))
 
-/** Etkin eklentinin kaynak ekranını açar; iki eklenti etkinse düğmeler yan yanadır. */
+/** Etkin eklentinin ekranını açar; düğmeler yan yanadır, yazısı uzun olan daha geniştir. */
 @Composable
-private fun RowScope.SourceButton(label: String, icon: ImageVector, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f)) {
-        Icon(icon, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
+private fun RowScope.PluginButton(label: String, icon: ImageVector?, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier.weight(label.length + 4f),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+        }
         FittingText(label)
     }
 }

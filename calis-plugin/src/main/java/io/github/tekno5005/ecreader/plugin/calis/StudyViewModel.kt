@@ -27,10 +27,12 @@ sealed interface StudyState {
 
     /**
      * @param left bugün kalan kartlar; ilki sorulandır
+     * @param answers bkz. [StudyPlan.answers]
      * @param saving cevap kaydediliyor
      */
     data class Asking(
         val left: List<StudyCard>,
+        val answers: Map<String, Grade>,
         val today: Long,
         val revealed: Boolean = false,
         val saving: Boolean = false,
@@ -75,14 +77,18 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         work {
             val next = asking.card.answered(grade, asking.today)
             client.save(asking.card.word.key, next.toJson(), next.learned)
-            if (asking.left.size > 1) StudyState.Asking(asking.left.drop(1), asking.today) else today()
+            if (asking.left.size > 1) {
+                StudyState.Asking(asking.left.drop(1), asking.answers + (asking.card.word.key to grade), asking.today)
+            } else {
+                today()
+            }
         }
     }
 
     private fun today(): StudyState {
         val today = LocalDate.now().toEpochDay()
         val plan = planDay(client.words(), today, newPerDay)
-        return if (plan.cards.isEmpty()) StudyState.Done(plan) else StudyState.Asking(plan.cards, today)
+        return if (plan.cards.isEmpty()) StudyState.Done(plan) else StudyState.Asking(plan.cards, plan.answers, today)
     }
 
     private fun work(block: () -> StudyState) {
