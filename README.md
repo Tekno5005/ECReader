@@ -103,6 +103,11 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
     cihazda silinen kitap diğerinden silinmez ve silindiği cihaza kendiliğinden geri gelmez.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
     Kitap dosyaları bu yolla taşınmaz.
+  - *Yedek olarak:* klasördeki dosya cihazın ayarlarını da tutar. Uygulama silinip yeniden kurulunca aynı klasör seçilir:
+    eşitlenen kayıtlar kendiliğinden döner, ayarlar **Ayarlar → Eşitleme** ekranında onaylanınca geri gelir. Ayarlar başka
+    cihaza kendiliğinden geçmez. Yedekte olmayanlar: kitap dosyaları ("Açılan dosyalar" ve çevrimdışı indirilenler dahil),
+    elle değiştirilen başlık, yazar ve kapak, kütüphaneden kaldırma işareti, seride olmayan kitabın sırası, eklentilerde kalınan
+    yer, kurulan tema ve yazı tipi dosyaları, uygulama simgesi, klasör izinleri ve eklentilerin kendi ayarları.
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür. **Ayarlar → Sayfa rengi** her dosya türüne ayrı renk verir: ör. PDF kendi

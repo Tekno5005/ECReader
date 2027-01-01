@@ -29,6 +29,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,8 +44,10 @@ import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -51,6 +57,7 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
     val folder by settings.syncFolder.collectAsStateWithLifecycle(initialValue = null)
     val lastSync by settings.lastSyncAt.collectAsStateWithLifecycle(initialValue = 0L)
     val status by sync.status.collectAsStateWithLifecycle()
+    val oldSettings by sync.oldSettings.collectAsStateWithLifecycle()
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) sync.setFolder(uri)
@@ -89,7 +96,7 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
                     Text(folder?.let(::folderLabel) ?: string(R.string.sync_folder_none))
                     if (folder != null) {
                         Text(
-                            if (lastSync > 0) string(R.string.last_sync, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, AppLanguage.locale).format(Date(lastSync)))
+                            if (lastSync > 0) string(R.string.last_sync, shownTime(lastSync))
                             else string(R.string.not_synced_yet),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -110,6 +117,8 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
                     }
                 }
             }
+
+            if (oldSettings.isNotEmpty()) OldSettings(oldSettings, settings)
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picker.launch(null) }) {
@@ -132,6 +141,49 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
         }
     }
 }
+
+/** Önceki kurulumun ayarları; yalnızca kullanıcı seçip onaylayınca geri gelir. */
+@Composable
+private fun OldSettings(backups: List<SettingsBackup>, settings: SettingsRepository) {
+    val scope = rememberCoroutineScope()
+    var chosen by remember { mutableStateOf<SettingsBackup?>(null) }
+    var restored by remember { mutableStateOf(false) }
+
+    Card(border = cardBorder()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(string(R.string.old_settings), style = MaterialTheme.typography.titleSmall)
+            Text(string(R.string.old_settings_hint), style = MaterialTheme.typography.bodySmall)
+            backups.forEach { backup ->
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { chosen = backup }) {
+                    Text(string(R.string.old_settings_of, backup.shownDevice, shownTime(backup.writtenAt)))
+                }
+            }
+            if (restored) {
+                Text(string(R.string.old_settings_restored), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+
+    chosen?.let { backup ->
+        ConfirmDialog(
+            title = string(R.string.restore_settings_title),
+            confirm = string(R.string.restore_settings),
+            onConfirm = {
+                chosen = null
+                scope.launch {
+                    settings.restore(backup.settings)
+                    restored = true
+                }
+            },
+            onDismiss = { chosen = null },
+        ) { Text(string(R.string.restore_settings_text, backup.shownDevice, shownTime(backup.writtenAt))) }
+    }
+}
+
+private val SettingsBackup.shownDevice: String get() = deviceName.ifBlank { string(R.string.unnamed_device) }
+
+private fun shownTime(at: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, AppLanguage.locale).format(Date(at))
 
 /** "primary:Sync/ECReader" → "Sync/ECReader" */
 private fun folderLabel(uri: String): String = try {
