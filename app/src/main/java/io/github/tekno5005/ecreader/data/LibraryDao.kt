@@ -91,6 +91,43 @@ interface LibraryDao {
     )
     suspend fun lastOpenedBookId(): Long?
 
+    // --- Eşitlenen dosyalar ---
+
+    /** Silinen kitapların anahtarları saklanır: eşitleme onları geri getirmesin. */
+    @Query(
+        "INSERT OR IGNORE INTO removed_books (bookKey) SELECT DISTINCT fingerprint FROM books " +
+            "WHERE id IN (:ids) AND fingerprint IS NOT NULL AND fingerprint != ''",
+    )
+    suspend fun rememberRemoved(ids: List<Long>)
+
+    @Query(
+        "INSERT OR IGNORE INTO removed_books (bookKey) SELECT DISTINCT fingerprint FROM books " +
+            "WHERE folderId = :folderId AND fingerprint IS NOT NULL AND fingerprint != ''",
+    )
+    suspend fun rememberRemovedOfFolder(folderId: Long)
+
+    @Query("SELECT bookKey FROM removed_books")
+    suspend fun removedKeys(): List<String>
+
+    /** Yeri değişip yeniden taranan kitap kütüphanededir, sayılmaz. */
+    @Query("SELECT COUNT(*) FROM removed_books WHERE bookKey NOT IN (SELECT fingerprint FROM books WHERE fingerprint IS NOT NULL)")
+    fun observeRemovedCount(): Flow<Int>
+
+    @Query("DELETE FROM removed_books")
+    suspend fun forgetRemoved()
+
+    @Query("SELECT * FROM replaced_books")
+    suspend fun replacedBooks(): List<ReplacedBookEntity>
+
+    @Query("UPDATE replaced_books SET newKey = :to WHERE newKey = :from")
+    suspend fun forwardReplaced(from: String, to: String)
+
+    @Query("DELETE FROM replaced_books WHERE oldKey = :key")
+    suspend fun deleteReplaced(key: String)
+
+    @Upsert
+    suspend fun upsertReplaced(item: ReplacedBookEntity)
+
     // --- Arka plan zenginleştirme ---
     // after: önceki öbeğin son numarası. Dosyası açılamadığı için bekleyen kitap aynı turda yeniden gelmez.
 

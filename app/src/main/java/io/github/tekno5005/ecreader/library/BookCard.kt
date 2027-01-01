@@ -607,7 +607,7 @@ fun ShelvesDialog(
 @Composable
 fun DeleteShelfDialog(shelf: ShelfEntity, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmDialog(title = "Raf silinsin mi?", confirm = "Sil", onConfirm = onConfirm, onDismiss = onDismiss) {
-        Text("\u201c${shelf.name}\u201d rafı silinir. İçindeki kitaplar kütüphanede kalır.")
+        Text("\u201c${shelf.name}\u201d rafı, eşitlediğiniz cihazlarda da silinir. İçindeki kitaplar kütüphanede kalır.")
     }
 }
 

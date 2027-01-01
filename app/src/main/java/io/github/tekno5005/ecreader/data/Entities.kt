@@ -147,6 +147,24 @@ data class StudyProgressEntity(
     val updatedAt: Long,
 )
 
+/**
+ * Dosyası bu cihazdan silinen ya da klasörü kaldırılan kitap. Diğer cihazdaki kopyası silinmez, ama eşitleme onu
+ * kendiliğinden geri getirmez.
+ */
+@Entity(tableName = "removed_books")
+data class RemovedBookEntity(@PrimaryKey val bookKey: String)
+
+/**
+ * İçeriği bu cihazda değişen dosyanın eski ve yeni anahtarı (ör. yeni bölümleri inen roman). Diğer cihaz eski
+ * kopyasını yenisiyle değiştirir; bu cihaz da eski kopyayı geri almaz.
+ */
+@Entity(tableName = "replaced_books")
+data class ReplacedBookEntity(
+    @PrimaryKey val oldKey: String,
+    /** Her zaman en son içeriğin anahtarı. */
+    val newKey: String,
+)
+
 /** Eşitleme için: parmak izine göre son açılma zamanı. */
 data class OpenedBook(val fingerprint: String, val lastOpenedAt: Long)
 

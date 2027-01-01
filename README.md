@@ -67,8 +67,8 @@ isteğe bağlı ayrı APK'lardır.
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
   **Ayarlar → Okuma ekranı**ndan açılır.
 - **Okuma istatistikleri** (ayarlarda): okunan kitap, toplam süre, günlük ortalama, okuma serisi, son 7 günün dakikaları ve
-  son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Yalnızca bu
-  cihazda tutulur, eşitlenmez.
+  son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Eşitlenen
+  cihazların süreleri toplanır.
 - **Yer imleri ve notlar:** kütüphanedeki her biçimde; metin seçilerek alınan not metinde renkli görünür.
 - **Kalan notlar** (ayarlarda): kütüphanede olmayan kitaplardan kalan yer imi, not ve vurgular kitap kitap listelenir;
   seçilenler onaylanınca bu cihazdan kalıcı olarak silinir.
@@ -94,11 +94,14 @@ isteğe bağlı ayrı APK'lardır.
 - **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).
-- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve kelime çalışma ilerlemesi, yer imleri, notlar, vurgular, seriler ve son açılanlar;
-  sunucu veya hesap gerekmez. Kitap dosyaları, raflar, favoriler ve okundu işaretleri eşitlenmez.
+- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve kelime çalışma ilerlemesi, yer imleri, notlar, vurgular, seriler, raflar,
+  favori, okunacak ve okundu işaretleri, okuma istatistikleri ve son açılanlar; sunucu veya hesap gerekmez.
   - *Aynı Wi-Fi'da, doğrudan:* cihazlar iki ekrandaki altı haneli kod karşılaştırılarak bir kez eşleştirilir. Sonra ECReader
-    ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez.
+    ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez. Bir cihazda eksik olan kitap dosyaları da
+    kopyalanır (kapatılabilir). Aktarım yarıda kalırsa yarım kitap kütüphaneye girmez, kalanlar sonraki eşitlemede gelir. Bir
+    cihazda silinen kitap diğerinden silinmez ve silindiği cihaza kendiliğinden geri gelmez.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
+    Kitap dosyaları bu yolla taşınmaz.
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür. **Ayarlar → Sayfa rengi** her dosya türüne ayrı renk verir: ör. PDF kendi
@@ -119,7 +122,7 @@ isteğe bağlı ayrı APK'lardır.
 
 | Paket | İçerik |
 |---|---|
-| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `series_books`, `reading_days`, `study_progress`), `LibraryRepository` |
+| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `series_books`, `reading_days`, `study_progress`, `removed_books`, `replaced_books`), `LibraryRepository` |
 | `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
 | `scanner` | SAF klasör tarayıcı, kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
