@@ -11,22 +11,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 0}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 1}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 2}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 3}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 4}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 5}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 6}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 7}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 8}
-          - {api: 29, apk: yeni, betik: tekrar.py HORIZONTAL 9}
-          - {api: 29, apk: duz, betik: tekrar.py HORIZONTAL 0}
-          - {api: 29, apk: duz, betik: tekrar.py HORIZONTAL 1}
-          - {api: 29, apk: duz, betik: tekrar.py HORIZONTAL 2}
-          - {api: 29, apk: duz, betik: tekrar.py HORIZONTAL 3}
-          - {api: 29, apk: duz, betik: tekrar.py HORIZONTAL 4}
-          - {api: 29, apk: duz, betik: tekrar.py HORIZONTAL 5}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 0}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 1}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 2}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 3}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 4}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 5}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 6}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 7}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 8}
+          - {api: 29, apk: yeni, betik: ilk.py HORIZONTAL 9}
+          - {api: 29, apk: e019, betik: ilk.py HORIZONTAL 0}
+          - {api: 29, apk: e019, betik: ilk.py HORIZONTAL 1}
+          - {api: 29, apk: e019, betik: ilk.py HORIZONTAL 2}
+          - {api: 29, apk: e019, betik: ilk.py HORIZONTAL 3}
+          - {api: 29, apk: e019, betik: ilk.py HORIZONTAL 4}
+          - {api: 29, apk: e019, betik: ilk.py HORIZONTAL 5}
+          - {api: 29, apk: duz, betik: ilk.py HORIZONTAL 0}
+          - {api: 29, apk: duz, betik: ilk.py HORIZONTAL 1}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.apk }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
