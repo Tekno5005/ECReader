@@ -32,8 +32,16 @@ import java.io.InputStream
  *
  * @property percent bu dosyanın ne kadarının geçtiği
  * @property count alınacak kitap sayısı; gönderirken bilinmez, 0'dır
+ * @property chapters dosya değil, kitabın eksik bölümleri aktarılıyor; sıra ve sayı verilmez
  */
-data class CopiedBook(val name: String, val incoming: Boolean, val percent: Int, val number: Int, val count: Int)
+data class CopiedBook(
+    val name: String,
+    val incoming: Boolean,
+    val percent: Int,
+    val number: Int = 0,
+    val count: Int = 0,
+    val chapters: Boolean = false,
+)
 
 /**
  * Kitap dosyalarının eşleştirilmiş iki cihaz arasında taşınması.
@@ -45,6 +53,8 @@ data class CopiedBook(val name: String, val incoming: Boolean, val percent: Int,
  * İstek: anahtar (UTF); boş anahtar "bitti" demektir. Yanıt: parçalar (uzunluk + içerik), sonra [END] ya da [FAILED].
  * Dosya önce geçici klasöre iner, tamamı gelip parmak izi tutunca kütüphaneye girer: bağlantı kopsa da kütüphanede yarım
  * kitap olmaz. Kalanlar sonraki eşitlemede istenir. Silme hiçbir zaman taşınmaz.
+ *
+ * Bir eklentiden iki cihazda da indirilen kitabın eksik bölümleri dosyalardan önce istenir ([ChapterTransfer]).
  */
 class BookTransfer(context: Context, private val library: LibraryRepository, private val offline: OfflineBooks, private val settings: SettingsRepository) {
     private val resolver = context.contentResolver
@@ -54,6 +64,8 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
     private val receiving = Mutex()
 
     val enabled: Flow<Boolean> = settings.syncBooks
+
+    private val chapters = ChapterTransfer(offline, enabled)
 
     /** Aktarımı açar ya da kapatır; süren aktarım o anki kitaptan sonra durur. */
     suspend fun setEnabled(on: Boolean) = settings.setSyncBooks(on)
@@ -72,6 +84,9 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
                 .put("replaces", JSONArray(it.replaces))
         })
     }
+
+    /** Bu cihazın bölümlerini verebileceği kitaplar; ayar kapalıysa null. */
+    suspend fun offerChapters(): JSONArray? = if (enabled.first()) chapters.offer() else null
 
     /** Yeni sürümün tanımadığımız biçimdeki ve bozuk kayıtları atlanır. */
     private fun parse(offered: JSONArray): List<SharedFile> = (0 until offered.length()).mapNotNull { i ->
@@ -105,14 +120,18 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
     /**
      * [offered] içinden eksik olanları ister ve alır. Ardından [finish] çağrılmalıdır.
      *
+     * @param novels diğer cihazın bölüm verebileceği kitaplar; bölümleri tanımayan sürümde boş
      * @param onReceived her kitap kütüphaneye girince
+     * @param onChapters her kaydedilen bölüm öbeğinden sonra, sayısıyla
      * @throws IOException bağlantı koptu ya da dosya kaydedilemedi; o ana kadar gelenler kütüphanededir
      */
     suspend fun receive(
         offered: JSONArray,
+        novels: JSONArray,
         input: DataInputStream,
         output: DataOutputStream,
         onReceived: () -> Unit,
+        onChapters: (Int) -> Unit,
         progress: Progress,
     ): Result {
         var books = 0
@@ -121,6 +140,7 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
             try {
                 // Uygulama aktarırken kapatılmışsa kalan yarım dosya.
                 temporary.listFiles { file -> file.name.startsWith(PREFIX) }?.forEach { it.delete() }
+                chapters.receive(novels, input, output, onChapters, progress)
                 val missing = missing(parse(offered))
                 for ((i, file) in missing.withIndex()) {
                     if (!enabled.first()) break
@@ -151,8 +171,9 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
         return Result(books, noSpace)
     }
 
-    /** Gelen kitapların kapakları ve bilgileri dosyalarından okunur. */
+    /** Gelen bölümler kitapların dosyalarına yazılır, gelen kitapların kapakları ve bilgileri dosyalarından okunur. */
     suspend fun finish() {
+        offline.writeReceived()
         library.rescanAll()
     }
 
@@ -191,12 +212,17 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
      * Diğer cihazın istediklerini gönderir; o bitirene kadar sürer.
      *
      * @param own diğer cihaza verilen liste; dışındaki bir dosya gönderilmez
+     * @param novels diğer cihaza verilen [offerChapters]
      */
-    suspend fun serve(own: JSONArray, input: DataInputStream, output: DataOutputStream, progress: Progress) {
+    suspend fun serve(own: JSONArray, novels: JSONArray, input: DataInputStream, output: DataOutputStream, progress: Progress) {
         val offered = parse(own).associateBy { it.key }
         var number = 0
         while (true) {
             val key = input.readUTF().ifEmpty { return }
+            if (chapters.handles(key)) {
+                chapters.serve(novels, key, output, progress)
+                continue
+            }
             val file = offered[key] ?: throw SyncException(string(R.string.sync_book_not_offered))
             number++
             val sent = number

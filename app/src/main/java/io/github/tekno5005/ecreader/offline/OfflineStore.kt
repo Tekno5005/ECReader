@@ -12,6 +12,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.GZIPInputStream
@@ -49,12 +50,23 @@ internal class OfflineStore(private val root: File) {
 
     /** İndirilmemişse veya okunamıyorsa null. */
     fun chapter(id: String, chapter: Int): ChapterContent? {
-        val file = File(File(root, id), "$chapter$CHAPTER")
-        if (!file.isFile) return null
-        return readOrNull {
-            PluginJson.chapter(JSONObject(GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() }))
-        }
+        val file = file(id, chapter)
+        return if (file.isFile) readOrNull { read(file.inputStream()) } else null
     }
+
+    /** Bölüm dosyasının içeriği, diğer cihaza verilmek üzere; indirilmemişse veya okunamıyorsa null. */
+    fun packed(id: String, chapter: Int): ByteArray? {
+        val file = file(id, chapter)
+        return if (file.isFile) readOrNull { file.readBytes() } else null
+    }
+
+    /** Diğer cihazın [packed] ile verdiği bölüm; bozuksa null. */
+    fun unpack(bytes: ByteArray): ChapterContent? = readOrNull { read(bytes.inputStream()) }
+
+    private fun file(id: String, chapter: Int) = File(File(root, id), "$chapter$CHAPTER")
+
+    private fun read(packed: InputStream): ChapterContent =
+        PluginJson.chapter(JSONObject(GZIPInputStream(packed).bufferedReader().use { it.readText() }))
 
     fun delete(id: String) {
         File(root, id).deleteRecursively()

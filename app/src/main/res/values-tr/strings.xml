@@ -649,7 +649,7 @@
     <string name="pair_device">Cihaz eşleştir</string>
     <string name="sync_now">Şimdi eşitle</string>
     <string name="sync_books">Kitap dosyalarını da aktar</string>
-    <string name="sync_books_hint">Bir cihazda olup diğerinde olmayan kitaplar kopyalanır. Gelenler uygulamanın içinde, \"Açılan dosyalar\" klasöründe durur. Bir cihazda silinen kitap diğerinden silinmez. İki cihazda da açık olmalıdır.</string>
+    <string name="sync_books_hint">Bir cihazda olup diğerinde olmayan kitaplar kopyalanır. Gelenler uygulamanın içinde, \"Açılan dosyalar\" klasöründe durur. İki cihazda da indirilen romanın eksik bölümleri de gelir. Bir cihazda silinen kitap diğerinden silinmez. İki cihazda da açık olmalıdır.</string>
     <plurals name="sync_removed_books">
         <item quantity="other">Bu cihazdan silinen %1$s kitap eşitlemeyle geri gelmez.</item>
     </plurals>
@@ -661,9 +661,14 @@
     <string name="syncing">Eşitleniyor…</string>
     <string name="sync_receiving_book">Kitap alınıyor (%1$s/%2$s)</string>
     <string name="sync_sending_book">Kitap gönderiliyor (%1$s.)</string>
+    <string name="sync_receiving_chapters">Eksik bölümler alınıyor</string>
+    <string name="sync_sending_chapters">Eksik bölümler gönderiliyor</string>
     <string name="sync_keep_open">Bitene kadar ECReader iki cihazda da açık kalsın.</string>
     <plurals name="sync_books_received">
         <item quantity="other">%1$s kitap dosyası alındı.</item>
+    </plurals>
+    <plurals name="sync_chapters_received">
+        <item quantity="other">%1$s eksik bölüm alındı.</item>
     </plurals>
     <plurals name="sync_books_no_space">
         <item quantity="other">Bu cihazda yer olmadığı için %1$s kitap alınmadı.</item>

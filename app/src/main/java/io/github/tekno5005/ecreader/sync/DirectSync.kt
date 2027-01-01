@@ -46,8 +46,11 @@ sealed interface DirectStatus {
     data object Running : DirectStatus
     /** Kayıtlar eşitlendi, kitap dosyaları aktarılıyor. */
     data class Copying(val book: CopiedBook) : DirectStatus
-    /** @property noSpace yer olmadığı için alınmayan kitap sayısı */
-    data class Done(val received: Received, val books: Int, val noSpace: Int) : DirectStatus
+    /**
+     * @property chapters iki cihazda da inmiş kitaplara gelen bölümlerin sayısı
+     * @property noSpace yer olmadığı için alınmayan kitap sayısı
+     */
+    data class Done(val received: Received, val books: Int, val chapters: Int, val noSpace: Int) : DirectStatus
     data class Failed(val message: String) : DirectStatus
 }
 
@@ -212,6 +215,7 @@ class DirectSync(
     private suspend fun exchange(socket: SSLSocket, starter: Boolean, expected: String? = null) {
         var peer = expected
         var files: FileLists? = null
+        var remote = JSONObject()
         // Dosya aktarımı da aynı akışları kullanır: tampondaki veri kaybolmasın.
         val input by lazy { DataInputStream(socket.inputStream.buffered()) }
         val output by lazy { DataOutputStream(socket.outputStream.buffered()) }
@@ -224,20 +228,25 @@ class DirectSync(
                 peer = id
                 report(id, DirectStatus.Running)
                 val offered = books.offer()
-                val own = heavyWork.withLock { data.export(settings.deviceId()).put(FILES, offered).toString().toByteArray() }
+                val novels = books.offerChapters()
+                val own = heavyWork.withLock {
+                    data.export(settings.deviceId()).put(FILES, offered).put(CHAPTERS, novels).toString().toByteArray()
+                }
                 // İki taraf aynı anda yazarsa ikisi de karşının okumasını bekleyip kilitlenebilir: başlatan önce yazar.
                 if (starter) send(output, own)
                 val received = receive(input)
                 // Gelen veri uymasa da gönderilir: diğer cihaz nedenini kendisi görüp kullanıcıya söyleyebilsin.
                 if (!starter) send(output, own)
-                val remote = parse(received)
-                files = FileLists.of(offered, remote.optJSONArray(FILES))
+                remote = parse(received)
+                files = FileLists.of(offered, novels, remote)
                 heavyWork.withLock { data.merge(remote) }
             }
             peer?.let { id ->
                 paired.markSynced(id, System.currentTimeMillis())
                 val copied = files?.let { copyBooks(id, socket, it, input, output, starter) }
-                report(id, DirectStatus.Done(merged, copied?.books ?: 0, copied?.noSpace ?: 0))
+                // İlk birleştirmede bölümü burada olmadığı için atlanan konum ve notlar şimdi yerini bulur.
+                val late = if (copied != null && copied.chapters > 0) heavyWork.withLock { data.merge(remote) } else Received()
+                report(id, DirectStatus.Done(merged + late, copied?.books ?: 0, copied?.chapters ?: 0, copied?.noSpace ?: 0))
             }
         } catch (e: IOException) {
             peer?.let { report(it, DirectStatus.Failed(explain(e))) }
@@ -248,12 +257,21 @@ class DirectSync(
         }
     }
 
-    private class FileLists(val own: JSONArray, val remote: JSONArray) {
+    private class FileLists(val own: JSONArray, val ownNovels: JSONArray, val remote: JSONArray, val remoteNovels: JSONArray) {
         companion object {
-            /** İki cihazdan biri kitap dosyası aktarmıyorsa null. */
-            fun of(own: JSONArray?, remote: JSONArray?) = if (own != null && remote != null) FileLists(own, remote) else null
+            /** İki cihazdan biri kitap dosyası aktarmıyorsa null. 0.2.0 dosya aktarır ama bölüm listesi göndermez. */
+            fun of(own: JSONArray?, ownNovels: JSONArray?, remote: JSONObject): FileLists? {
+                val files = remote.optJSONArray(FILES)
+                return if (own != null && ownNovels != null && files != null) {
+                    FileLists(own, ownNovels, files, remote.optJSONArray(CHAPTERS) ?: JSONArray())
+                } else {
+                    null
+                }
+            }
         }
     }
+
+    private class Copied(val books: Int, val chapters: Int, val noSpace: Int)
 
     /** İki taraf sırayla alır: başlatan önce. */
     private suspend fun copyBooks(
@@ -263,9 +281,10 @@ class DirectSync(
         input: DataInputStream,
         output: DataOutputStream,
         starter: Boolean,
-    ): BookTransfer.Result {
+    ): Copied {
         val moves = AtomicLong()
         var received = 0
+        var chapters = 0
         val progress = object : BookTransfer.Progress {
             override fun moved() {
                 moves.incrementAndGet()
@@ -275,17 +294,21 @@ class DirectSync(
         }
         try {
             return socket.whileMoving(IDLE_MS, moves::get) {
-                if (!starter) books.serve(files.own, input, output, progress)
-                val result = books.receive(files.remote, input, output, onReceived = { received++ }, progress)
-                if (starter) books.serve(files.own, input, output, progress)
-                result
+                if (!starter) books.serve(files.own, files.ownNovels, input, output, progress)
+                val result = books.receive(
+                    files.remote, files.remoteNovels, input, output,
+                    onReceived = { received++ }, onChapters = { chapters += it }, progress,
+                )
+                if (starter) books.serve(files.own, files.ownNovels, input, output, progress)
+                Copied(result.books, chapters, result.noSpace)
             }
         } catch (e: IOException) {
             val reason = (e as? SyncException)?.message ?: string(R.string.sync_books_interrupted)
             val kept = if (received > 0) plural(R.plurals.sync_books_kept, received, received) + " " else ""
-            throw SyncException("$reason $kept" + string(R.string.sync_books_rest))
+            val added = if (chapters > 0) plural(R.plurals.sync_chapters_received, chapters, chapters) + " " else ""
+            throw SyncException("$reason $kept$added" + string(R.string.sync_books_rest))
         } finally {
-            if (received > 0) books.finish()
+            if (received > 0 || chapters > 0) books.finish()
         }
     }
 
@@ -337,6 +360,7 @@ class DirectSync(
         const val IDLE_MS = 120_000L
         const val MAX_CONNECTIONS = 4
         const val FILES = "files"
+        const val CHAPTERS = "chapters"
         const val MAX_BYTES = 16 * 1024 * 1024
         const val MAX_CLOCK_DIFFERENCE_MS = 10 * 60 * 1000L
         val CHECK get() = string(R.string.sync_check)

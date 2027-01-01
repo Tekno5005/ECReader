@@ -146,7 +146,11 @@ private fun DeviceCard(device: PairedDevice, visible: Boolean, status: DirectSta
 
 @Composable
 private fun Copying(book: CopiedBook) {
-    val what = if (book.incoming) string(R.string.sync_receiving_book, book.number, book.count) else string(R.string.sync_sending_book, book.number)
+    val what = when {
+        book.chapters -> string(if (book.incoming) R.string.sync_receiving_chapters else R.string.sync_sending_chapters)
+        book.incoming -> string(R.string.sync_receiving_book, book.number, book.count)
+        else -> string(R.string.sync_sending_book, book.number)
+    }
     Text("$what: ${book.name}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     LinearProgressIndicator(progress = { book.percent / 100f }, modifier = Modifier.fillMaxWidth())
     Text(string(R.string.sync_keep_open), style = MaterialTheme.typography.bodySmall)
@@ -157,6 +161,9 @@ private fun Done(status: DirectStatus.Done) {
     Text(status.received.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     if (status.books > 0) {
         Text(plural(R.plurals.sync_books_received, status.books, status.books), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    }
+    if (status.chapters > 0) {
+        Text(plural(R.plurals.sync_chapters_received, status.chapters, status.chapters), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     }
     if (status.noSpace > 0) {
         Text(plural(R.plurals.sync_books_no_space, status.noSpace, status.noSpace), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

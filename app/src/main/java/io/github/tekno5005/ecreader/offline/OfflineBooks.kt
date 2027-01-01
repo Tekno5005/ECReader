@@ -104,13 +104,16 @@ class OfflineBooks(
         if (fresh.chapters.isEmpty()) return before
         val after = change(id) { it.updatedWithNews(fresh, _books.value[id]?.sizes?.keys.orEmpty()).copy(checkedAt = System.currentTimeMillis()) }
             ?: return null
-        // Kalınan bölümün sırası kaymış olabilir.
-        plugins.lastChapter(pkg, before.url)?.let { i ->
-            val chapter = before.chapters.getOrNull(i)?.id
-            val now = after.chapters.indexOfFirst { it.id == chapter }
-            if (now >= 0 && now != i) plugins.setLastChapter(pkg, before.url, now)
-        }
+        keepLastChapter(before, after)
         return after
+    }
+
+    /** Liste değişince kalınan bölümün sırası kaymış olabilir. */
+    private fun keepLastChapter(before: OfflineBook, after: OfflineBook) {
+        val i = plugins.lastChapter(before.pkg, before.url) ?: return
+        val chapter = before.chapters.getOrNull(i)?.id
+        val now = after.chapters.indexOfFirst { it.id == chapter }
+        if (now >= 0 && now != i) plugins.setLastChapter(before.pkg, before.url, now)
     }
 
     private suspend fun change(id: String, block: (OfflineBook) -> OfflineBook): OfflineBook? =
@@ -168,6 +171,86 @@ class OfflineBooks(
     suspend fun refusedCopies(): Map<String, String> {
         load()
         return _books.value.values.flatMap { state -> state.book.copies.mapNotNull { copy -> state.book.fileKey?.let { copy to it } } }.toMap()
+    }
+
+    private suspend fun shared(pkg: String, url: String): OfflineState? {
+        load()
+        return _books.value.values.firstOrNull { it.book.pkg == pkg && it.book.url == url }
+    }
+
+    /** Bölümleri diğer cihazlara verilebilecek kitaplar. */
+    suspend fun sharedChapters(): List<SharedChapters> = withContext(Dispatchers.IO) {
+        load()
+        _books.value.values.map { (book, sizes) ->
+            SharedChapters(book.pkg, book.url, book.format.name, book.fileKey, book.chapterList(sizes.keys).state)
+        }
+    }
+
+    suspend fun chapterList(novel: SharedChapters): ChapterList? =
+        shared(novel.pkg, novel.url)?.let { it.book.chapterList(it.sizes.keys) }
+
+    /** Diğer cihaza verilecek bölümün içeriği; bkz. [addChapters]. */
+    suspend fun packedChapter(novel: SharedChapters, chapter: Int): ByteArray? =
+        shared(novel.pkg, novel.url)?.let { store.packed(it.book.id, chapter) }
+
+    /** Kitap burada da indirilmiş; dosyası silindiyse yeni bölümler onu geri getirmesin diye sayılmaz. */
+    suspend fun canJoin(novel: SharedChapters): Boolean {
+        val book = shared(novel.pkg, novel.url)?.book ?: return false
+        return book.fileKey == null || !library.isRemoved(book.fileKey)
+    }
+
+    /**
+     * Diğer cihazdan alınacak bölüm varsa iki listeyi birleştirir.
+     *
+     * @return alınacak bölümler: diğer cihazdaki numarası -> buradaki
+     */
+    suspend fun join(novel: SharedChapters, other: ChapterList): Map<Int, Int> {
+        val before = shared(novel.pkg, novel.url)?.book ?: return emptyMap()
+        var wanted = emptyMap<Int, Int>()
+        val after = change(before.id) { book ->
+            val have = _books.value[book.id]?.sizes?.keys.orEmpty()
+            val joined = book.joined(other, have)
+            wanted = joined.wanted(other, have)
+            if (wanted.isEmpty()) book else joined
+        } ?: return emptyMap()
+        keepLastChapter(before, after)
+        return wanted
+    }
+
+    /**
+     * Diğer cihazdan gelen bölümleri kaydeder; dosya [writeReceived] ile yenilenir.
+     *
+     * @param packed buradaki bölüm numarası -> [packedChapter]
+     * @return kaydedilenlerin sayısı; bozuk gelen kaydedilmez
+     * @throws IOException yazılamadı
+     */
+    suspend fun addChapters(novel: SharedChapters, packed: Map<Int, ByteArray>): Int = withContext(Dispatchers.IO) {
+        val id = shared(novel.pkg, novel.url)?.book?.id ?: return@withContext 0
+        val saved = HashMap<Int, Long>()
+        packed.forEach { (chapter, bytes) -> store.unpack(bytes)?.let { saved[chapter] = store.saveChapter(id, chapter, it) } }
+        commit(id, saved, emptyMap())
+        change(id) { book ->
+            val complete = book.missing(_books.value[id]?.sizes?.keys.orEmpty()).isEmpty()
+            // Bölüm diğer cihazdan geldi: indirilmeyi ve bildirilmeyi beklemez.
+            book.copy(
+                news = book.news - saved.keys,
+                active = book.active && !complete,
+                message = book.message.takeUnless { complete },
+            )
+        }
+        saved.size
+    }
+
+    /** Burada her bölümü bulunan kitabın diğer cihazdaki dosyası istenmez. */
+    suspend fun refuseCopy(novel: SharedChapters) {
+        val book = shared(novel.pkg, novel.url)?.book ?: return
+        if (novel.key != null && book.format.name == novel.format) change(book.id) { it.copy(copies = it.copies + novel.key) }
+    }
+
+    /** Diğer cihazdan gelen bölümlerle dosyaları yeniler. Süreç o sırada durursa arka plan görevi tamamlar. */
+    suspend fun writeReceived() {
+        OfflineUpdateJob.schedule(context, needsBackground())
+        exportPending()
     }
 
     // ------------------------------------------------------------ Kullanıcının seçimleri
@@ -443,7 +526,7 @@ class OfflineBooks(
                     } else {
                         old.chapters
                     },
-                    failed = old.failed + failed,
+                    failed = old.failed - saved.keys + failed,
                     filePending = old.filePending || (saved.isNotEmpty() && old.format != OfflineFormat.APP),
                 )
                 if (book != old) store.save(book)
