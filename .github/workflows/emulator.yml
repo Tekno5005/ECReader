@@ -11,25 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 0}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 1}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 2}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 3}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 4}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 5}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 6}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 7}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 8}
-          - {api: 29, apk: yeni, betik: tam.py HORIZONTAL 9}
-          - {api: 29, apk: e019, betik: tam.py HORIZONTAL 0}
-          - {api: 29, apk: e019, betik: tam.py HORIZONTAL 1}
-          - {api: 29, apk: e019, betik: tam.py HORIZONTAL 2}
-          - {api: 29, apk: e019, betik: tam.py HORIZONTAL 3}
-          - {api: 29, apk: e019, betik: tam.py HORIZONTAL 4}
-          - {api: 29, apk: duz, betik: tam.py HORIZONTAL 0}
-          - {api: 29, apk: duz, betik: tam.py HORIZONTAL 1}
-          - {api: 29, apk: duz, betik: tam.py HORIZONTAL 2}
-          - {api: 29, apk: duz, betik: tam.py HORIZONTAL 3}
+          - {api: 29, apk: yeni, betik: sinir.py HORIZONTAL 16m}
+          - {api: 29, apk: e019, betik: sinir.py HORIZONTAL 16m}
+          - {api: 29, apk: yeni, betik: sinir.py HORIZONTAL 64m}
+          - {api: 29, apk: yeni, betik: sinir.py HORIZONTAL 128m}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.apk }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
