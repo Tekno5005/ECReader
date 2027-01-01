@@ -116,7 +116,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
   son sürümle gelen eklentileri listeler; ikisi de dosyayı GitHub'dan indirip Android'in kurucusuna verir. GitHub'a yalnızca siz
   düğmeye basınca bakılır, hesap gerekmez; GitHub telefonun IP adresini görür. Ön sürümler sunulmaz. İnen dosyanın paket adı,
   sürümü ve imzası beklenenden farklıysa dosya silinir, kurulmaz. Kurulan eklentiyi yine siz etkinleştirirsiniz.
-  Eklentiler ana ekranda görünmez; yalnızca Android 10, internet izni olanları (lncrawl, manga) gösterir.
+  Eklentiler ana ekranda görünmez; yalnızca Android 10 üçünü de gösterir.
 - **Uygulama simgesi:** ana ekrandaki simge **Ayarlar → Uygulama simgesi** ekranından seçilir.
 - **Tema kurma:** menülerin, kütüphanenin ve pencerelerin görünümü tek bir JSON dosyasıyla değişir: renkler, yazı tipi,
   köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **Ayarlar → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay

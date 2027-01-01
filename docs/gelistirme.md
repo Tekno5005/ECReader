@@ -26,8 +26,8 @@ Unutulmaması gerekenler:
   denetleyince ya da indirince GitHub ile konuşur. `app`'e eklenen her WebView'da `blockNetworkLoads` açılır (bkz.
   `reader/epub/BookNetwork.kt`).
 - Eklentinin manifestinde LAUNCHER girişi olmaz; Android 11'den beri ana ekranda görünmemesi için bu yeter. Android 10, izin
-  isteyen her uygulamayı gösterir ve dokununca uygulama bilgisi ekranını açar: internet izni gereken eklentide bu önlenemez,
-  gerekmeyende kitaplıkların eklediği izin manifestten çıkarılır (örneği `calis-plugin`).
+  isteyen her uygulamayı gösterir ve dokununca uygulama bilgisi ekranını açar. androidx.core kullanan eklenti (`calis-plugin`)
+  başka izni olmasa da bu kitaplığın izniyle görünür.
 - `PluginContract.API_VERSION` artırılırsa eski eklentiler çalışmaz; sözleşmeye yeni alanı isteğe bağlı ekleyin.
 - Şifre, anahtar veya sunucu adresi koda yazılmaz (depo herkese açık); kullanıcı eklentinin ayar ekranına girer.
 - Çalışma eklentisi kaynak değildir: ağ ya da sağlayıcı istemez, ECReader'ın sağlayıcısını (`vocabulary/StudyWordsProvider.kt`)

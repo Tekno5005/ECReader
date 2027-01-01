@@ -1,17 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Ağ izni yok. Kelimeler ECReader'dan gelir, ilerleme ECReader'da saklanır. -->
-
-    <!-- Android 10, izin isteyen her uygulamayı ana ekranda gösterir. androidx.core'un eklediği bu izin yalnızca Android 12 ve
-         öncesinde RECEIVER_NOT_EXPORTED ile alıcı kaydederken gerekir; eklentide böyle bir kayıt yok. -->
-    <permission
-        android:name="io.github.tekno5005.ecreader.plugin.calis.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        tools:node="remove" />
-    <uses-permission
-        android:name="io.github.tekno5005.ecreader.plugin.calis.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        tools:node="remove" />
-
     <queries>
         <provider android:authorities="io.github.tekno5005.ecreader.vocabulary" />
     </queries>
