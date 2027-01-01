@@ -626,6 +626,15 @@
     <string name="read_aloud_close">Stop reading aloud</string>
     <string name="speech_speed">Reading speed</string>
     <string name="install_voice">Install voice</string>
+    <string name="choose_voice">Choose voice</string>
+    <string name="voice">Voice</string>
+    <string name="voice_of_language">Voice · %1$s</string>
+    <string name="voice_automatic">Automatic</string>
+    <string name="voice_automatic_hint">The voice in the phone\'s text-to-speech settings; offline only</string>
+    <string name="voice_numbered">Voice %1$d</string>
+    <string name="voice_sample">Listen to a sample</string>
+    <string name="voice_sample_stop">Stop the sample</string>
+    <string name="voice_gone">The voice you chose is no longer on this device. Choose another voice.</string>
     <string name="speech_no_voice">The phone has no offline voice installed for %1$s.</string>
     <string name="speech_speed_value">Speed: %1$s</string>
 

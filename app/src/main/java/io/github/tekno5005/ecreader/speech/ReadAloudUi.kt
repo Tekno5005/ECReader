@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -28,6 +29,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -74,6 +78,7 @@ fun ReadAloudControls(readAloud: ReadAloud, state: SpeechState?, speed: Double, 
         }
         return
     }
+    var choosingVoice by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         state.message?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
@@ -93,6 +98,9 @@ fun ReadAloudControls(readAloud: ReadAloud, state: SpeechState?, speed: Double, 
             IconButton(onClick = readAloud::next) {
                 Icon(Icons.Filled.SkipNext, contentDescription = string(R.string.next_sentence))
             }
+            IconButton(enabled = state.language != null, onClick = { choosingVoice = true }) {
+                Icon(Icons.Filled.RecordVoiceOver, contentDescription = string(R.string.choose_voice))
+            }
             IconButton(onClick = readAloud::stop) {
                 Icon(Icons.Filled.Close, contentDescription = string(R.string.read_aloud_close))
             }
@@ -106,10 +114,11 @@ fun ReadAloudControls(readAloud: ReadAloud, state: SpeechState?, speed: Double, 
             Text(string(R.string.speech_speed_value, String.format(AppLanguage.locale, "%.1f", speed)), style = MaterialTheme.typography.bodyLarge)
         }
     }
+    if (choosingVoice) state.language?.let { VoiceSheet(readAloud, it, onDismiss = { choosingVoice = false }) }
 }
 
 @Composable
-private fun InstallVoice() {
+internal fun InstallVoice() {
     val context = LocalContext.current
     TextButton(
         shape = MaterialTheme.shapes.small,

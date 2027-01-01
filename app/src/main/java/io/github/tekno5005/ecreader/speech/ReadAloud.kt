@@ -9,15 +9,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
-import android.speech.tts.Voice
 import androidx.core.content.ContextCompat
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.convert.TxtParser
@@ -25,7 +21,6 @@ import io.github.tekno5005.ecreader.language.AppLanguage
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,8 +28,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 
 /** Okunan parça; [place] okuyucunun metindeki yeri bulması içindir. */
@@ -65,18 +61,23 @@ data class SpeechState(
     val bookId: Long?,
     val playing: Boolean,
     val current: Spoken? = null,
+    /** Okunan metnin dili (bkz. [languageCode]); ses hazırlanana kadar null. */
+    val language: String? = null,
     /** Okuma bir sorunla durduysa. */
     val message: String? = null,
     val missingVoice: Boolean = false,
 )
 
+/** Dinletilen örnek. [message]: çalınamadıysa nedeni. */
+class VoicePreview(val choice: VoiceChoice, val message: String? = null)
+
 /**
- * Kitabı Android'in metin okuma motoruyla seslendirir. Yalnızca cihazda yüklü sesler kullanılır;
+ * Kitabı Android'in metin okuma motorlarıyla seslendirir. Yalnızca cihazda yüklü sesler kullanılır;
  * ağ üzerinden çalışan sesler seçilmez ki kitabın metni cihazdan çıkmasın.
  *
  * Bütün durum ana iş parçacığındadır. Ekran kapalıyken [ReadAloudService] süreci ayakta tutar.
  */
-class ReadAloud(private val context: Context, private val settings: SettingsRepository) {
+class ReadAloud(private val context: Context, private val settings: SettingsRepository, val voices: Voices) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -90,8 +91,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     val viewers = mutableListOf<String>()
 
     private var source: SpeechSource? = null
-    private var tts: TextToSpeech? = null
-    private var voiceReady = false
+    private var speaker: Speaker? = null
     private val units = HashMap<Int, List<Sentence>>()
 
     // Motora verilmiş, bitmemiş parçalar (sırayla).
@@ -147,6 +147,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     fun resume() {
         val s = _state.value ?: return
         if (s.playing) return
+        stopPreview()
         // Henüz hazırlanıyor; hazır olunca kendisi başlar.
         if (startJob?.isActive == true && s.message == null) {
             idleJob?.cancel()
@@ -182,18 +183,36 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
                 null
             } ?: return@launch
             val s = _state.value ?: return@launch
-            if (s.playing && voiceReady) play(to) else _state.value = s.copy(current = to)
+            if (s.playing && speaker != null) play(to) else _state.value = s.copy(current = to)
         }
     }
 
     fun setSpeed(speed: Double) {
         scope.launch {
             settings.setSpeechSpeed(speed)
-            tts?.setSpeechRate(speed.toFloat())
+            speaker?.setSpeed(speed.toFloat())
             val s = _state.value ?: return@launch
-            // Motor hızı yalnızca yeni parçalara uygular; okunan cümle yeni hızla baştan alınır.
-            if (s.playing && voiceReady) s.current?.let(::play)
+            // Hız yalnızca yeni parçalara uygulanır; okunan cümle yeni hızla baştan alınır.
+            if (s.playing && speaker != null) s.current?.let(::play)
         }
+    }
+
+    /** [language] dilinin sesini değiştirir; süren okuma bulunduğu cümleden yeni sesle devam eder. */
+    fun selectVoice(language: String, choice: VoiceChoice) {
+        scope.launch {
+            voices.select(language, choice)
+            reopen()
+        }
+    }
+
+    private fun reopen() {
+        val s = _state.value ?: return
+        halt()
+        closeSpeaker()
+        val from = s.current ?: return
+        if (!s.playing) return
+        startJob?.cancel()
+        startJob = scope.launch { begin(from) }
     }
 
     /** Yalnızca [key] okunuyorsa kapatır; ekran kapanırken başka kitabın okuması durmasın. */
@@ -202,14 +221,13 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     }
 
     fun stop() {
+        stopPreview()
         startJob?.cancel()
         seekJob?.cancel()
         idleJob?.cancel()
         halt()
         dropFocus()
-        tts?.shutdown()
-        tts = null
-        voiceReady = false
+        closeSpeaker()
         source = null
         units.clear()
         _state.value = null
@@ -239,15 +257,14 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     private fun halt() {
         feedJob?.cancel()
         queued.clear()
-        tts?.stop()
+        speaker?.stop()
         if (wakeLock.isHeld) wakeLock.release()
     }
 
     private fun speak(item: Spoken) {
         val id = "s${sequence++}"
         queued[id] = item
-        val result = tts?.speak(item.sentence.text, TextToSpeech.QUEUE_ADD, null, id)
-        if (result != TextToSpeech.SUCCESS) main.post { onFinished(id, failed = true) }
+        speaker?.say(id, item.sentence.text)
     }
 
     /** Cümleler arasında boşluk kalmasın diye motorda hep birkaç cümle hazır bekler. */
@@ -328,30 +345,23 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
 
     // ---------------------------------------------------------------- ses motoru
 
-    /** Motoru ve kitabın dilinde çevrimdışı bir sesi hazırlar; olmazsa nedenini bildirir. */
+    /** Kitabın dilinde seçili sesi hazırlar; olmazsa nedenini bildirir. */
     private suspend fun prepare(from: Spoken): Boolean {
-        if (voiceReady) return true
-        tts?.shutdown()
-        val status = CompletableDeferred<Int>()
-        val engine = TextToSpeech(context) { status.complete(it) }
-        tts = engine
-        if (status.await() != TextToSpeech.SUCCESS) {
-            fail(string(R.string.speech_no_engine), missingVoice = true)
-            return false
-        }
-        engine.setOnUtteranceProgressListener(Progress())
-        engine.setAudioAttributes(ATTRIBUTES)
-        engine.setSpeechRate(settings.speechSpeed.first().toFloat())
+        if (speaker != null) return true
         val locale = languageOf(load(from.unit))
-        if (!chooseVoice(engine, locale)) {
-            fail(
-                string(R.string.speech_no_voice, locale.getDisplayLanguage(AppLanguage.locale)),
-                missingVoice = true,
-            )
+        _state.value = _state.value?.copy(language = languageCode(locale))
+        try {
+            speaker = voices.open(locale, progress)
+        } catch (e: SpeechException) {
+            fail(e.message.orEmpty(), e.missingVoice)
             return false
         }
-        voiceReady = true
         return true
+    }
+
+    private fun closeSpeaker() {
+        speaker?.close()
+        speaker = null
     }
 
     /** Dosyadaki dil bilgisi sık sık yanlıştır; metin belirginse ona güvenilir. */
@@ -365,47 +375,60 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         }
     }
 
-    private fun chooseVoice(engine: TextToSpeech, locale: Locale): Boolean {
-        val available = engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
-        // Kullanıcının sistem ayarında seçtiği ses önce gelir.
-        engine.voice?.takeIf { available && it.speaks(locale) && it.offline() }?.let { return true }
-        val voices = try {
-            engine.voices
-        } catch (e: RuntimeException) {
-            null // bazı motorlar listeyi veremez
-        } ?: return available && engine.voice == null
-        val best = voices.filter { it.speaks(locale) && it.offline() }
-            .maxWithOrNull(compareBy<Voice>({ it.locale.country == locale.country }, { it.quality })) ?: return false
-        return engine.setVoice(best) == TextToSpeech.SUCCESS
+    private val progress = object : Speaker.Listener {
+        override fun onStart(id: String) = onStarted(id)
+        override fun onDone(id: String) = onFinished(id, failed = false)
+        override fun onError(id: String) = onFinished(id, failed = true)
     }
 
-    private fun Voice.offline() =
-        !isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in features.orEmpty()
+    // ---------------------------------------------------------------- örnek dinletme
 
-    /** Motorlar dili iki ("tr") ya da üç harfle ("tur") bildirebilir. */
-    private fun Voice.speaks(other: Locale) = iso3(locale) == iso3(other)
+    private val _preview = MutableStateFlow<VoicePreview?>(null)
+    val preview: StateFlow<VoicePreview?> = _preview
+    private var previewJob: Job? = null
+    private var previewSpeaker: Speaker? = null
 
-    private fun iso3(locale: Locale) = runCatching { locale.isO3Language }.getOrDefault(locale.language)
-
-    /** Motor bunları kendi iş parçacığından bildirir. */
-    private inner class Progress : UtteranceProgressListener() {
-        override fun onStart(id: String) {
-            main.post { onStarted(id) }
+    /** Sesi kısa bir örnekle dinletir; süren okumayı duraklatır. Örnek kitabın metni değildir. */
+    fun preview(language: String, choice: VoiceChoice) {
+        stopPreview()
+        pause()
+        if (!takeFocus()) return
+        _preview.value = VoicePreview(choice)
+        val listener = object : Speaker.Listener {
+            override fun onStart(id: String) = Unit
+            override fun onDone(id: String) = stopPreview()
+            override fun onError(id: String) = failPreview(choice, string(R.string.speech_engine_failed))
         }
-
-        override fun onDone(id: String) {
-            main.post { onFinished(id, failed = false) }
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onError(id: String) {
-            main.post { onFinished(id, failed = true) }
-        }
-
-        override fun onError(id: String, errorCode: Int) {
-            main.post { onFinished(id, failed = true) }
+        previewJob = scope.launch {
+            try {
+                val locale = localeOf(language)
+                val opened = voices.open(locale, choice, listener)
+                previewSpeaker = opened
+                opened.say("preview", sampleOf(locale))
+            } catch (e: SpeechException) {
+                failPreview(choice, e.message.orEmpty())
+            }
         }
     }
+
+    fun stopPreview() {
+        _preview.value = null
+        val job = previewJob ?: return
+        previewJob = null
+        job.cancel()
+        previewSpeaker?.close()
+        previewSpeaker = null
+        dropFocus()
+    }
+
+    private fun failPreview(choice: VoiceChoice, message: String) {
+        stopPreview()
+        _preview.value = VoicePreview(choice, message)
+    }
+
+    /** Her dilde okunabilen bir metin: dilin adı ve bugünün tarihi. */
+    private fun sampleOf(locale: Locale): String =
+        "${locale.getDisplayLanguage(locale)}. ${DateFormat.getDateInstance(DateFormat.FULL, locale).format(Date())}."
 
     // ---------------------------------------------------------------- diğer seslerle uyum
 
@@ -413,9 +436,10 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     private var resumeOnGain = false
 
     private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(ATTRIBUTES)
+        .setAudioAttributes(SPEECH_AUDIO)
         .setWillPauseWhenDucked(true)
         .setOnAudioFocusChangeListener({ change ->
+            if (change != AudioManager.AUDIOFOCUS_GAIN) stopPreview()
             when (change) {
                 AudioManager.AUDIOFOCUS_GAIN -> if (resumeOnGain) {
                     resumeOnGain = false
@@ -435,7 +459,10 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
 
     /** Kulaklık çıkınca hoparlörden okumasın. */
     private val noisy = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = pause()
+        override fun onReceive(context: Context, intent: Intent) {
+            stopPreview()
+            pause()
+        }
     }
 
     private fun takeFocus(): Boolean {
@@ -471,9 +498,5 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         const val MAX_ERRORS = 3
         const val WAKE_MS = 5 * 60_000L
         const val IDLE_MS = 15 * 60_000L
-        val ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
     }
 }

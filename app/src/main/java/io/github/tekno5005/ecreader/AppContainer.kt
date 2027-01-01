@@ -26,6 +26,7 @@ import io.github.tekno5005.ecreader.scanner.FolderScanner
 import io.github.tekno5005.ecreader.settings.Appearance
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.speech.ReadAloud
+import io.github.tekno5005.ecreader.speech.Voices
 import io.github.tekno5005.ecreader.stats.ReadingTimer
 import io.github.tekno5005.ecreader.sync.BookTransfer
 import io.github.tekno5005.ecreader.sync.DirectSync
@@ -100,7 +101,7 @@ class AppContainer private constructor(val appContext: Context) {
 
     val offline: OfflineBooks by lazy { OfflineBooks(appContext, library, OfflineNetwork(appContext, settings), appScope) { plugins } }
 
-    val readAloud: ReadAloud by lazy { ReadAloud(appContext, settings) }
+    val readAloud: ReadAloud by lazy { ReadAloud(appContext, settings, Voices(appContext, settings)) }
 
     val readingTimer: ReadingTimer by lazy { ReadingTimer(database.readingDaysDao(), appScope) }
 

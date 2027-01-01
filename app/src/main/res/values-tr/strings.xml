@@ -593,6 +593,15 @@
     <string name="read_aloud_close">Sesli okumayı kapat</string>
     <string name="speech_speed">Okuma hızı</string>
     <string name="install_voice">Ses yükle</string>
+    <string name="choose_voice">Sesi seç</string>
+    <string name="voice">Ses</string>
+    <string name="voice_of_language">Ses · %1$s</string>
+    <string name="voice_automatic">Otomatik</string>
+    <string name="voice_automatic_hint">Telefonun metin okuma ayarındaki ses; yalnızca çevrimdışı</string>
+    <string name="voice_numbered">Ses %1$d</string>
+    <string name="voice_sample">Örneği dinle</string>
+    <string name="voice_sample_stop">Örneği durdur</string>
+    <string name="voice_gone">Seçtiğiniz ses bu cihazda artık yok. Başka bir ses seçin.</string>
     <string name="speech_no_voice">Telefonda %1$s için yüklü, çevrimdışı bir ses yok.</string>
     <string name="speech_speed_value">Hız: %1$s</string>
 

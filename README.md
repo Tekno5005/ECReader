@@ -73,6 +73,9 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
   vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
   Word, Excel, PowerPoint, eklentilerin metin bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
+- **Ses seçme:** okurken sesli okuma tuşlarındaki ses simgesinden ya da **Ayarlar → Sesli okuma**dan. Telefondaki bütün metin
+  okuma motorlarının yüklü sesleri listelenir, her biri kısa bir örnekle dinlenir; seçim her dil için ayrı hatırlanır. Seçilen
+  ses kaldırılırsa okuma bunu söyler, kendiliğinden başka sese geçmez.
 - **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
   üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
@@ -153,7 +156,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 | `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
 | `scanner` | SAF klasör tarayıcı, kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
-| `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
+| `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme, sesler ve ses ayarları |
 | `language` | Arayüz dili: seçim, yazıların okunması, tarih ve sayı biçimi |
 | `library` | Kütüphane ve ayarlar ekranları, ViewModel'i |
 | `reader` | Okuyucuların ortak çubukları, ayar panelleri, not ve seçim pencereleri |

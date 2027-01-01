@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Brush
@@ -107,6 +108,7 @@ fun SettingsScreen(
     settings: SettingsRepository,
     onOpenVocabulary: () -> Unit,
     onOpenDictionary: () -> Unit,
+    onOpenVoices: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenLeftovers: () -> Unit,
     onOpenPlugins: () -> Unit,
@@ -182,6 +184,7 @@ fun SettingsScreen(
             Group(string(R.string.settings_reading)) {
                 Item(string(R.string.vocabulary), Icons.AutoMirrored.Filled.MenuBook, onClick = onOpenVocabulary)
                 Item(string(R.string.dictionary_settings), Icons.Filled.Translate, onClick = onOpenDictionary)
+                Item(string(R.string.read_aloud), Icons.AutoMirrored.Filled.VolumeUp, onClick = onOpenVoices)
                 Item(string(R.string.stats), Icons.Filled.BarChart, onClick = onOpenStats)
                 Item(string(R.string.reading_screen), Icons.Filled.TouchApp) { showScreen = true }
             }
