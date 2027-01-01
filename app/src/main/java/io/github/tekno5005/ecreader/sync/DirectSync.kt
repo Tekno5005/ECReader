@@ -27,24 +27,29 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLSocket
 import kotlin.math.abs
 
 /** Eşleştirilmiş bir cihazla eşitlemenin durumu. */
 sealed interface DirectStatus {
     data object Running : DirectStatus
-    data class Done(val positions: Int, val words: Int) : DirectStatus
+    /** Kayıtlar eşitlendi, kitap dosyaları aktarılıyor. */
+    data class Copying(val book: CopiedBook) : DirectStatus
+    /** @property noSpace yer olmadığı için alınmayan kitap sayısı */
+    data class Done(val received: Received, val books: Int, val noSpace: Int) : DirectStatus
     data class Failed(val message: String) : DirectStatus
 }
 
 /** Eşitleme yapılamadı; [message] kullanıcıya gösterilir. */
-private class SyncException(message: String) : IOException(message)
+internal class SyncException(message: String) : IOException(message)
 
 /**
  * Aynı Wi-Fi'daki eşleştirilmiş cihazlarla doğrudan eşitleme; arada sunucu, hesap veya başka uygulama yoktur.
@@ -52,11 +57,13 @@ private class SyncException(message: String) : IOException(message)
  * Eşleştirilmiş cihaz varsa ve uygulama ekrandaysa cihaz ağda duyurulur, diğerleri aranır ve görünenle hemen
  * eşitlenir. Uygulama arka plana geçerken son durum bir kez daha gönderilir, sonra ağ tamamen bırakılır. Bağlantı
  * iki tarafın da kimliğini gösterdiği TLS'tir; eşleştirilmemiş cihaz el sıkışmada elenir. Bağlantıda iki taraf da
- * verisinin tamamını gönderir ve karşınınkini [SyncData] ile birleştirir; yarım kalan veri hiç işlenmez.
+ * verisinin tamamını gönderir ve karşınınkini [SyncData] ile birleştirir; yarım kalan veri hiç işlenmez. Ardından
+ * eksik kitap dosyaları aynı bağlantıdan alınır ([BookTransfer]).
  */
 class DirectSync(
     context: Context,
     private val data: SyncData,
+    val books: BookTransfer,
     private val settings: SettingsRepository,
     val paired: PairedDevices,
     /** Uygulama ömrü boyunca yaşayan kapsam: ekrandan çıkılınca eşitleme yarıda kalmasın. */
@@ -117,6 +124,7 @@ class DirectSync(
     /** Kullanıcı istedi: görünmeyen cihaz için nedeni de yazılır. */
     fun syncNow() {
         paired.all.value.forEach { device ->
+            if (status.value[device.id] is DirectStatus.Copying) return@forEach
             val service = visible.value[device.id]
             if (service != null) connectTo(device.id, service) else report(device.id, DirectStatus.Failed(NOT_VISIBLE))
         }
@@ -177,7 +185,7 @@ class DirectSync(
     private suspend fun greet(id: String, service: NsdServiceInfo) {
         if (identity.id > id) {
             delay(YIELD_MS)
-            if (_status.value[id].let { it is DirectStatus.Running || it is DirectStatus.Done }) return
+            if (_status.value[id].let { it != null && it !is DirectStatus.Failed }) return
         }
         connectTo(id, service)
     }
@@ -200,6 +208,10 @@ class DirectSync(
      */
     private suspend fun exchange(socket: SSLSocket, starter: Boolean, expected: String? = null) {
         var peer = expected
+        var files: FileLists? = null
+        // Dosya aktarımı da aynı akışları kullanır: tampondaki veri kaybolmasın.
+        val input by lazy { DataInputStream(socket.inputStream.buffered()) }
+        val output by lazy { DataOutputStream(socket.outputStream.buffered()) }
         try {
             val merged = socket.within(EXCHANGE_MS) {
                 socket.startHandshake()
@@ -208,19 +220,21 @@ class DirectSync(
                 if (paired.find(id) == null || (expected != null && id != expected)) throw SyncException("Beklenmeyen cihaz.")
                 peer = id
                 report(id, DirectStatus.Running)
-                val own = heavyWork.withLock { data.export(settings.deviceId()).toString().toByteArray() }
-                val output = DataOutputStream(socket.outputStream.buffered())
-                val input = DataInputStream(socket.inputStream.buffered())
+                val offered = books.offer()
+                val own = heavyWork.withLock { data.export(settings.deviceId()).put(FILES, offered).toString().toByteArray() }
                 // İki taraf aynı anda yazarsa ikisi de karşının okumasını bekleyip kilitlenebilir: başlatan önce yazar.
                 if (starter) send(output, own)
                 val received = receive(input)
                 // Gelen veri uymasa da gönderilir: diğer cihaz nedenini kendisi görüp kullanıcıya söyleyebilsin.
                 if (!starter) send(output, own)
-                heavyWork.withLock { data.merge(parse(received)) }
+                val remote = parse(received)
+                files = FileLists.of(offered, remote.optJSONArray(FILES))
+                heavyWork.withLock { data.merge(remote) }
             }
-            peer?.let {
-                paired.markSynced(it, System.currentTimeMillis())
-                report(it, DirectStatus.Done(merged.first, merged.second))
+            peer?.let { id ->
+                paired.markSynced(id, System.currentTimeMillis())
+                val copied = files?.let { copyBooks(id, socket, it, input, output, starter) }
+                report(id, DirectStatus.Done(merged, copied?.books ?: 0, copied?.noSpace ?: 0))
             }
         } catch (e: IOException) {
             peer?.let { report(it, DirectStatus.Failed(explain(e))) }
@@ -228,6 +242,47 @@ class DirectSync(
             peer?.let { report(it, DirectStatus.Failed("Gelen veri kaydedilemedi: ${e.message}")) }
         } finally {
             socket.drop()
+        }
+    }
+
+    private class FileLists(val own: JSONArray, val remote: JSONArray) {
+        companion object {
+            /** İki cihazdan biri kitap dosyası aktarmıyorsa null. */
+            fun of(own: JSONArray?, remote: JSONArray?) = if (own != null && remote != null) FileLists(own, remote) else null
+        }
+    }
+
+    /** İki taraf sırayla alır: başlatan önce. */
+    private suspend fun copyBooks(
+        id: String,
+        socket: SSLSocket,
+        files: FileLists,
+        input: DataInputStream,
+        output: DataOutputStream,
+        starter: Boolean,
+    ): BookTransfer.Result {
+        val moves = AtomicLong()
+        var received = 0
+        val progress = object : BookTransfer.Progress {
+            override fun moved() {
+                moves.incrementAndGet()
+            }
+
+            override fun show(book: CopiedBook) = report(id, DirectStatus.Copying(book))
+        }
+        try {
+            return socket.whileMoving(IDLE_MS, moves::get) {
+                if (!starter) books.serve(files.own, input, output, progress)
+                val result = books.receive(files.remote, input, output, onReceived = { received++ }, progress)
+                if (starter) books.serve(files.own, input, output, progress)
+                result
+            }
+        } catch (e: IOException) {
+            val reason = (e as? SyncException)?.message ?: "Kitap aktarımı yarıda kaldı."
+            val kept = if (received > 0) "Gelen $received kitap kütüphanede. " else ""
+            throw SyncException("$reason ${kept}Kalanlar sonraki eşitlemede gelir; o sırada ECReader iki cihazda da açık kalmalı.")
+        } finally {
+            if (received > 0) books.finish()
         }
     }
 
@@ -276,7 +331,9 @@ class DirectSync(
         const val LEAVE_MS = 10_000L
         const val YIELD_MS = 3_000L
         const val EXCHANGE_MS = 60_000L
+        const val IDLE_MS = 120_000L
         const val MAX_CONNECTIONS = 4
+        const val FILES = "files"
         const val MAX_BYTES = 16 * 1024 * 1024
         const val MAX_CLOCK_DIFFERENCE_MS = 10 * 60 * 1000L
         const val CHECK = "İki cihaz da aynı Wi-Fi'da ve ECReader ikisinde de açık olmalı."

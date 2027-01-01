@@ -66,7 +66,8 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
         ) {
             Text(
                 "Eşitlenenler: okuma konumları ve ilerleme, yer imleri, notlar ve vurgular, Sözlüğüm ve çalışma ilerlemesi, " +
-                    "son açılan kitaplar, seriler. Kitap dosyaları eşitlenmez; aynı kitap diğer cihazda da kütüphanede olmalıdır. " +
+                    "son açılan kitaplar, seriler, raflar, favoriler, okunacak ve okundu işaretleri, okuma istatistikleri. Kitap dosyaları " +
+                    "yalnızca doğrudan eşitlemeyle geçer. " +
                     "Bir kayıt iki cihazda değiştiyse en son değişiklik geçerli olur.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -101,7 +102,7 @@ fun SyncScreen(sync: SyncManager, direct: DirectSync, settings: SettingsReposito
                         }
                         is SyncStatus.Done -> Text(
                             if (s.devices == 0) "Klasörde başka cihaz dosyası yok. Diğer cihazda da aynı klasörü seçin."
-                            else "${s.devices} cihazdan ${s.positions} konum, ${s.words} kelime/yer imi/not alındı.",
+                            else "${s.devices} cihazdan ${s.received.summary}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )

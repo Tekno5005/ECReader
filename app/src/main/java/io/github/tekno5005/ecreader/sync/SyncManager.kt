@@ -30,7 +30,7 @@ sealed interface SyncStatus {
     /** Klasör seçilmedi veya henüz eşitlenmedi. */
     data object Idle : SyncStatus
     data object Running : SyncStatus
-    data class Done(val devices: Int, val positions: Int, val words: Int) : SyncStatus
+    data class Done(val devices: Int, val received: Received) : SyncStatus
     data class Failed(val message: String) : SyncStatus
 }
 
@@ -113,8 +113,7 @@ class SyncManager(
         val files = listing.entries.filterNot { it.isFolder }
 
         var devices = 0
-        var positions = 0
-        var words = 0
+        var received = Received()
         for (file in files) {
             if (file.name == ownName || !file.name.startsWith(PREFIX) || !file.name.contains(".json")) continue
             val json = try {
@@ -123,9 +122,7 @@ class SyncManager(
                 null // yarım eşitlenmiş dosya; bir sonraki sefere
             } ?: continue
             if (json.optString("format") != SyncData.FORMAT || json.optString("deviceId") == deviceId) continue
-            val (p, w) = data.merge(json)
-            positions += p
-            words += w
+            received += data.merge(json)
             devices++
         }
 
@@ -139,7 +136,7 @@ class SyncManager(
             ?: throw IOException("Eşitleme dosyası yazılamadı")
 
         settings.setLastSyncAt(System.currentTimeMillis())
-        return SyncStatus.Done(devices, positions, words)
+        return SyncStatus.Done(devices, received)
     }
 
     private companion object {

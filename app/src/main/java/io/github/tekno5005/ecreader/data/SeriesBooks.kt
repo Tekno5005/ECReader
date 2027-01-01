@@ -54,9 +54,31 @@ interface SeriesDao {
     @Query("UPDATE series_books SET updatedAt = :at WHERE bookKey = :key AND series IS NOT NULL")
     suspend fun touch(key: String, at: Long)
 
+    /** Serideki kitaplar; cihaza özgü anahtarlar dahil. */
+    @Query("SELECT * FROM series_books WHERE series IS NOT NULL")
+    suspend fun packed(): List<SeriesBookEntity>
+
     /** Cihaza özgü "uri:" anahtarları hariç; parmak izi her cihazda aynıdır. */
     @Query("SELECT * FROM series_books WHERE bookKey NOT LIKE 'uri:%'")
     suspend fun allForSync(): List<SeriesBookEntity>
+}
+
+/**
+ * Eşitlemeden sonra serilerin raflarını birleştirir: seri rafta tek kitap gibidir, iki cihazda ayrı ayrı toplanan
+ * kitapları farklı raflarda kalabilir. Her rafta serinin en son kaydı bütün kitapları için geçerli olur.
+ *
+ * Çağıran işlemi (transaction) kendisi açar.
+ */
+suspend fun AppDatabase.alignSeriesShelves() {
+    val marks = bookMarksDao()
+    val records = marks.allShelfRecords().groupBy { it.bookKey }
+    seriesDao().packed().groupBy({ it.series }, { it.bookKey }).values.filter { it.size > 1 }.forEach { keys ->
+        keys.flatMap { records[it].orEmpty() }.groupBy { it.shelfId }.forEach { (shelfId, known) ->
+            val last = known.reduce { a, b -> if (isNewer(b.updatedAt, !b.removed, a.updatedAt, !a.removed)) b else a }
+            val settled = known.filter { it.removed == last.removed }.map { it.bookKey }.toSet()
+            (keys - settled).forEach { marks.upsertShelfBook(last.copy(bookKey = it)) }
+        }
+    }
 }
 
 /**
@@ -71,19 +93,20 @@ suspend fun AppDatabase.putInSeries(books: List<SeriesBookEntity>): List<String>
     val dao = seriesDao()
     val marks = bookMarksDao()
     val keys = books.map { it.bookKey }
+    val now = books.maxOf { it.updatedAt }
     val inSeries = dao.keysOf(requireNotNull(books.first().series)) - keys.toSet()
     // Adı değişen serinin kitapları zaten paketliydi; rafları olduğu gibi kalır.
     val packed = keys.any { dao.find(it)?.series == null }
     books.forEach { dao.upsert(it) }
 
     val before = keys.filter { marks.isInLibrary(it) }.map { marks.shelvesOf(it).toSet() }
-    keys.forEach { marks.deleteShelves(it) }
+    keys.forEach { marks.removeFromShelves(it, now) }
     val left = if (packed) before.flatten().distinct().filter { marks.countOnShelf(it) == 0 } else emptyList()
     val shelves = if (inSeries.isNotEmpty()) {
         inSeries.flatMap { marks.shelvesOf(it) }.toSet()
     } else {
         before.reduceOrNull { common, next -> common intersect next }.orEmpty() - left.toSet()
     }
-    for (shelfId in shelves) keys.forEach { marks.addToShelf(ShelfBookEntity(shelfId, it)) }
-    return left.map { id -> marks.shelfName(id).also { marks.deleteShelf(id) } }
+    for (shelfId in shelves) keys.forEach { marks.addToShelf(shelfId, it, now) }
+    return left.map { id -> marks.shelf(id).name.also { marks.deleteShelf(id, now) } }
 }

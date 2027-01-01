@@ -116,6 +116,9 @@ class SettingsRepository(private val context: Context) {
 
     /** Eşitleme klasörü (SAF ağaç URI'si); null = eşitleme kapalı. */
     val syncFolder: Flow<String?> = read { it[KEY_SYNC_FOLDER] }
+
+    /** Doğrudan eşitleme kitap dosyalarını da taşısın mı. */
+    val syncBooks: Flow<Boolean> = pref(KEY_SYNC_BOOKS, true)
     val lastSyncAt: Flow<Long> = pref(KEY_LAST_SYNC, 0L)
 
     val externalPdf: Flow<ExternalPdf> = enumPref(KEY_EXTERNAL_PDF, ExternalPdf.NEVER)
@@ -187,6 +190,8 @@ class SettingsRepository(private val context: Context) {
         if (uri == null) context.dataStore.edit { it.remove(KEY_SYNC_FOLDER) } else put(KEY_SYNC_FOLDER, uri)
     }
 
+    suspend fun setSyncBooks(on: Boolean) = put(KEY_SYNC_BOOKS, on)
+
     /**
      * Bu cihazın kalıcı eşitleme kimliği; ilk istekte üretilir. Yedeğe ve telefon aktarımına girmeyen klasörde
      * durur: ayarlarla birlikte taşınsaydı iki telefon aynı kimliği kullanır, birbirinin dosyasını atlardı.
@@ -235,6 +240,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_FONT = stringPreferencesKey("reading_font")
         private val KEY_PLUGINS = stringSetPreferencesKey("trusted_plugins")
         private val KEY_SYNC_FOLDER = stringPreferencesKey("sync_folder")
+        private val KEY_SYNC_BOOKS = booleanPreferencesKey("sync_books")
         private val KEY_LAST_SYNC = longPreferencesKey("last_sync_at")
         // Eski sürümden; yalnızca aktarım için okunur.
         private val KEY_DEVICE_ID = stringPreferencesKey("device_id")

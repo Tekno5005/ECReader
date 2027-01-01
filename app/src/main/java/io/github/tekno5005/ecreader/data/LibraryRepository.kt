@@ -37,6 +37,14 @@ data class ScanReport(
 
 enum class DeleteFileResult { DELETED, NEEDS_PERMISSION, FAILED }
 
+/**
+ * Eşitlenen cihazların birbirine verdiği kitap dosyası.
+ *
+ * @property key parmak izi
+ * @property replaces dosyanın önceki içeriklerinin anahtarları
+ */
+data class SharedFile(val key: String, val name: String, val format: BookFormat, val size: Long, val replaces: List<String>)
+
 class LibraryRepository(
     context: Context,
     private val db: AppDatabase,
@@ -111,7 +119,8 @@ class LibraryRepository(
         val key = computeKey(book)
         db.withTransaction {
             val current = marksDao.marks(key) ?: BookMarksEntity(bookKey = key)
-            marksDao.upsertMarks(change(current).copy(bookKey = key, updatedAt = System.currentTimeMillis()))
+            val now = System.currentTimeMillis()
+            marksDao.upsertMarks(change(current).copy(bookKey = key, updatedAt = now).stamped(current, now))
         }
     }
 
@@ -163,7 +172,7 @@ class LibraryRepository(
     suspend fun setOnShelf(bookId: Long, shelfId: Long, on: Boolean) = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext
         val key = computeKey(book)
-        db.withTransaction { packedWith(key).forEach { place(it, shelfId, on) } }
+        db.withTransaction { packedWith(key).forEach { place(it, shelfId, on, System.currentTimeMillis()) } }
     }
 
     /** Rafı oluşturur (aynı ad varsa onu kullanır) ve kitabı ekler. */
@@ -171,8 +180,9 @@ class LibraryRepository(
         val book = dao.book(bookId) ?: return@withContext
         val key = computeKey(book)
         db.withTransaction {
-            val shelfId = shelfNamed(name)
-            packedWith(key).forEach { place(it, shelfId, on = true) }
+            val now = System.currentTimeMillis()
+            val shelfId = shelfNamed(name, now)
+            packedWith(key).forEach { place(it, shelfId, on = true, now) }
         }
     }
 
@@ -183,23 +193,32 @@ class LibraryRepository(
      */
     suspend fun saveShelf(shelfId: Long?, name: String, add: Set<Long>, remove: Set<Long>) = withContext(Dispatchers.IO) {
         db.withTransaction {
-            if (shelfId != null) marksDao.renameShelf(shelfId, name)
-            val id = shelfId ?: shelfNamed(name)
+            val now = System.currentTimeMillis()
+            if (shelfId != null) marksDao.renameShelf(shelfId, name, now)
+            val id = shelfId ?: shelfNamed(name, now)
             suspend fun keysOf(ids: Set<Long>) = ids.mapNotNull { dao.book(it) }.flatMap { packedWith(computeKey(it)) }.distinct()
-            keysOf(add).forEach { place(it, id, on = true) }
-            keysOf(remove).forEach { place(it, id, on = false) }
+            keysOf(add).forEach { place(it, id, on = true, now) }
+            keysOf(remove).forEach { place(it, id, on = false, now) }
         }
     }
 
-    suspend fun deleteShelf(shelfId: Long) = marksDao.deleteShelf(shelfId)
+    suspend fun deleteShelf(shelfId: Long) = db.withTransaction { marksDao.deleteShelf(shelfId, System.currentTimeMillis()) }
 
-    /** Bu addaki raf; yoksa oluşturulur. */
-    private suspend fun shelfNamed(name: String): Long =
-        marksDao.shelfByName(name)?.id ?: marksDao.insertShelf(ShelfEntity(name = name, createdAt = System.currentTimeMillis()))
+    /**
+     * Bu addaki raf; yoksa oluşturulur, silinmişse geri gelir.
+     *
+     * @param at bkz. [ShelfEntity.updatedAt]
+     */
+    private suspend fun shelfNamed(name: String, at: Long): Long {
+        val known = marksDao.shelfByName(name)
+            ?: return marksDao.insertShelf(ShelfEntity(name = name, createdAt = System.currentTimeMillis(), updatedAt = at))
+        if (known.deleted) marksDao.updateShelf(known.copy(name = name, deleted = false, updatedAt = maxOf(at, known.updatedAt + 1)))
+        return known.id
+    }
 
     /** Kitabı rafa koyar ya da raftan çıkarır; bundan sonra serisi kitabın rafını değiştirmez. */
-    private suspend fun place(key: String, shelfId: Long, on: Boolean) {
-        if (on) marksDao.addToShelf(ShelfBookEntity(shelfId, key)) else marksDao.removeFromShelf(shelfId, key)
+    private suspend fun place(key: String, shelfId: Long, on: Boolean, at: Long) {
+        if (on) marksDao.addToShelf(shelfId, key, at) else marksDao.removeFromShelf(shelfId, key, at)
         val marks = marksDao.marks(key) ?: BookMarksEntity(bookKey = key)
         marksDao.upsertMarks(marks.copy(shelfDecided = true))
     }
@@ -213,9 +232,9 @@ class LibraryRepository(
             val name = books.first().series.orEmpty()
             if (seriesDao.exists(name)) return@forEach
             val keys = books.map { it.knownKey() }.distinct()
-            if (keys.size > 1 || marksDao.shelfByName(name) != null) {
-                val shelfId = shelfNamed(name)
-                keys.forEach { place(it, shelfId, on = true) }
+            if (keys.size > 1 || marksDao.shelfByName(name)?.deleted == false) {
+                val shelfId = shelfNamed(name, at = 0)
+                keys.forEach { place(it, shelfId, on = true, at = 0) }
             }
         }
     }
@@ -248,6 +267,7 @@ class LibraryRepository(
         if (!deleted) return@withContext DeleteFileResult.FAILED
         scanMutex.withLock {
             val rows = rowsOf(file)
+            dao.rememberRemoved(rows.map { it.id })
             dao.deleteBooks(rows.map { it.id })
             rows.forEach { row -> row.coverPath?.let { File(it).delete() } }
         }
@@ -298,7 +318,8 @@ class LibraryRepository(
     }
 
     /**
-     * Konumu, notları, işaretleri, rafları ve seriyi yeni anahtara taşır.
+     * Konumu, notları, işaretleri, rafları ve seriyi yeni anahtara taşır. Yeni anahtarın kaydı olabilir: dosya diğer
+     * cihazda daha önce değişmiş, kayıtları eşitlemeyle gelmiştir.
      *
      * @param notesChangedAt notların yeni değişiklik zamanı. Verilmezse notlar diğer cihazlarda taşınmaz; orada
      * dosyanın eski kopyası duruyor olabilir.
@@ -311,16 +332,36 @@ class LibraryRepository(
         }
         db.annotationDao().moveTo(from, to, notesChangedAt)
         marksDao.marks(from)?.let { old ->
-            val current = marksDao.marks(to) ?: old
-            marksDao.upsertMarks(current.copy(bookKey = to, shelfDecided = current.shelfDecided || old.shelfDecided))
+            val current = marksDao.marks(to)
+            marksDao.upsertMarks(
+                current?.withNewerMarks(old)?.copy(
+                    hidden = current.hidden || old.hidden,
+                    customTitle = current.customTitle ?: old.customTitle,
+                    customAuthor = current.customAuthor ?: old.customAuthor,
+                    customSeriesIndex = current.customSeriesIndex ?: old.customSeriesIndex,
+                    coverHidden = current.coverHidden || old.coverHidden,
+                    shelfDecided = current.shelfDecided || old.shelfDecided,
+                ) ?: old.copy(bookKey = to),
+            )
             marksDao.deleteMarks(from)
         }
-        marksDao.moveShelves(from, to)
-        marksDao.deleteShelves(from)
+        marksDao.shelfRecordsOf(from).forEach { old ->
+            val current = marksDao.shelfBook(old.shelfId, to)
+            if (current == null || isNewer(old.updatedAt, !old.removed, current.updatedAt, !current.removed)) {
+                marksDao.upsertShelfBook(old.copy(bookKey = to))
+            }
+        }
+        marksDao.deleteShelfRecords(from)
         seriesDao.find(from)?.let { old ->
             val current = seriesDao.find(to)
             if (current == null || current.updatedAt < old.updatedAt) seriesDao.upsert(old.copy(bookKey = to))
             seriesDao.delete(from)
+        }
+        if (!from.startsWith("uri:")) {
+            dao.forwardReplaced(from, to)
+            dao.upsertReplaced(ReplacedBookEntity(from, to))
+            // İçerik eski hâline döndü.
+            dao.deleteReplaced(to)
         }
     }
 
@@ -374,6 +415,76 @@ class LibraryRepository(
         return dao.bookId(documentUri)
     }
 
+    // --- Eşitlenen kitap dosyaları ---
+
+    /** Silindiği için eşitlemenin geri getirmediği kitapların sayısı. */
+    val removedCount: Flow<Int> = dao.observeRemovedCount()
+
+    /** Bu cihazda silinenler de sonraki eşitlemede yeniden alınır. */
+    suspend fun forgetRemoved() = dao.forgetRemoved()
+
+    /** Diğer cihaza verilebilecek kitaplar; kütüphaneden kaldırılan ve parmak izi henüz okunmamış olan verilmez. */
+    suspend fun sharedFiles(): List<SharedFile> = withContext(Dispatchers.IO) {
+        val hidden = marksDao.hiddenKeys().toSet()
+        val older = dao.replacedBooks().groupBy({ it.newKey }, { it.oldKey })
+        dao.allBooks()
+            .filter { !it.fingerprint.isNullOrEmpty() && it.sizeBytes > 0 && it.fingerprint !in hidden }
+            .distinctBy { it.fingerprint }
+            .map { SharedFile(it.knownKey(), it.fileName, it.format, it.sizeBytes, older[it.knownKey()].orEmpty()) }
+    }
+
+    /**
+     * Diğer cihazın dosyalarından bu cihazda eksik olanlar. Burada silinmiş kitap, burada yenilenmiş dosyanın eski hâli ve
+     * şu an okuyucuda açık olan kitabın yeni hâli istenmez.
+     */
+    suspend fun missingFiles(offered: List<SharedFile>): List<SharedFile> = withContext(Dispatchers.IO) {
+        val books = dao.allBooks()
+        val here = books.mapNotNull { it.fingerprint }.toSet()
+        val reading = books.filter { it.id in opened }.mapNotNull { it.fingerprint }.toSet()
+        val removed = dao.removedKeys().toSet()
+        val outdated = dao.replacedBooks().map { it.oldKey }.toSet()
+        offered.filter { file ->
+            file.key !in here && file.key !in removed && file.key !in outdated && file.replaces.none { it in reading } &&
+                (file.replaces.any { it in here } || file.replaces.none { it in removed })
+        }
+    }
+
+    /** Diğer cihaza gönderilecek kopya; hiçbiri açılamıyorsa null. */
+    suspend fun fileOf(key: String): Uri? = withContext(Dispatchers.IO) {
+        dao.booksWithFingerprint(key).firstOrNull(::canOpen)?.let { Uri.parse(it.documentUri) }
+    }
+
+    /** Eşitlemeyle gelen kitaplar için cihazdaki boş yer. */
+    fun freeSpace(): Long = openedDir.usableSpace
+
+    /**
+     * Tamamı gelmiş [file]'ı taşıyarak kütüphaneye ekler. Kitabın önceki hâli daha önce eşitlemeyle geldiyse onun yerine
+     * geçer. Ardından [rescanAll] çağrılmalıdır: kapak ve dosya boyu orada yenilenir.
+     *
+     * @return eklendiyse true; içerik beklenen değilse, kitap zaten varsa ya da önceki hâli şu an açıksa false
+     * @throws IOException kaydedilemedi
+     */
+    suspend fun addSharedFile(file: File, shared: SharedFile): Boolean = withContext(Dispatchers.IO) {
+        if (Fingerprint.of(resolver, Uri.fromFile(file), file.length()) != shared.key) return@withContext false
+        // Kopyalanırken bu cihaza başka yoldan da gelmiş olabilir.
+        if (dao.countWithFingerprint(shared.key) > 0) return@withContext false
+        val previous = shared.replaces.flatMap { dao.booksWithFingerprint(it) }.firstOrNull { dao.folder(it.folderId)?.isOpenedFiles == true }
+        if (previous != null) {
+            val target = Uri.parse(previous.documentUri)
+            replaceFile(target, knownKey = null, size = file.length()) {
+                if (!file.renameTo(File(openedDir, DocumentsContract.getDocumentId(target)))) throw IOException("Dosya kaydedilemedi.")
+            } ?: return@withContext false
+        } else {
+            insertOpenedFile(file, shared.name, shared.format, shared.key)
+        }
+        // Konumu ve son açılma zamanı dosyadan önce gelmişti.
+        db.withTransaction {
+            dao.refreshProgressFromPositions()
+            dao.restoreLastOpened()
+        }
+        true
+    }
+
     /** @return yeni eklendiyse true, zaten varsa false. SecurityException fırlatabilir. */
     suspend fun addFolder(treeUri: Uri): Boolean = withContext(Dispatchers.IO) {
         resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -390,6 +501,7 @@ class LibraryRepository(
         scanMutex.withLock {
             dao.coverPathsOfFolder(folder.id).forEach { File(it).delete() }
             db.withTransaction {
+                dao.rememberRemovedOfFolder(folder.id)
                 dao.deleteBooksOfFolder(folder.id)
                 dao.deleteFolder(folder.id)
             }
@@ -462,7 +574,11 @@ class LibraryRepository(
 
         db.withTransaction {
             if (toInsert.isNotEmpty()) dao.insertBooks(toInsert)
-            gone.chunked(500).forEach { chunk -> dao.deleteBooks(chunk.map { it.id }) }
+            gone.map { it.id }.chunked(500).forEach { ids ->
+                // Uygulamanın kendi klasöründe dosyası olmayan kayıt silinmiş değildir, yedekten dosyasız dönmüştür.
+                if (!folder.isOpenedFiles) dao.rememberRemoved(ids)
+                dao.deleteBooks(ids)
+            }
         }
         gone.forEach { it.coverPath?.let { path -> File(path).delete() } }
         return Triple(toInsert.size, gone.size, scan.complete)

@@ -24,6 +24,7 @@ import io.github.tekno5005.ecreader.settings.Appearance
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.speech.ReadAloud
 import io.github.tekno5005.ecreader.stats.ReadingTimer
+import io.github.tekno5005.ecreader.sync.BookTransfer
 import io.github.tekno5005.ecreader.sync.DirectSync
 import io.github.tekno5005.ecreader.sync.PairedDevices
 import io.github.tekno5005.ecreader.sync.SyncData
@@ -90,7 +91,7 @@ class AppContainer private constructor(val appContext: Context) {
 
     val sync: SyncManager by lazy { SyncManager(appContext, syncData, settings, appScope, ::releaseFolder) }
 
-    val directSync: DirectSync by lazy { DirectSync(appContext, syncData, settings, PairedDevices(appContext), appScope) }
+    val directSync: DirectSync by lazy { DirectSync(appContext, syncData, BookTransfer(appContext, library, settings), settings, PairedDevices(appContext), appScope) }
 
     /** Klasörün kalıcı iznini bırakır. Kütüphane, eşitleme ve indirilen kitaplar aynı klasörü paylaşabilir: kullanan varsa izin kalır. */
     private suspend fun releaseFolder(treeUri: String) {

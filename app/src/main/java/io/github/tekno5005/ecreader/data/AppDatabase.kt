@@ -18,9 +18,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         FolderEntity::class, BookEntity::class, ReadingPositionEntity::class, VocabularyEntity::class,
         AnnotationEntity::class, BookMarksEntity::class, ShelfEntity::class, ShelfBookEntity::class,
-        ReadingDayEntity::class, SeriesBookEntity::class, StudyProgressEntity::class,
+        ReadingDayEntity::class, SeriesBookEntity::class, StudyProgressEntity::class, RemovedBookEntity::class,
+        ReplacedBookEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         // v2: reading_positions tablosu eklendi.
@@ -86,9 +87,36 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v12: eşitleme için işaretlere ve raflara değişiklik zamanı, silinenlere kayıt, okuma günlerine cihaz;
+         * removed_books ve replaced_books tabloları. reading_days'in birincil anahtarı değiştiğinden tablo yeniden kurulur.
+         */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (column in listOf("favoriteAt", "toReadAt", "finishedAt")) {
+                    db.execSQL("ALTER TABLE `book_marks` ADD COLUMN `$column` INTEGER NOT NULL DEFAULT 0")
+                }
+                db.execSQL("ALTER TABLE `shelves` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `shelves` ADD COLUMN `deleted` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `shelf_books` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `shelf_books` ADD COLUMN `removed` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `reading_days` RENAME TO `reading_days_old`")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `reading_days` (`device` TEXT NOT NULL DEFAULT '', `day` INTEGER NOT NULL, " +
+                        "`millis` INTEGER NOT NULL, PRIMARY KEY(`device`, `day`))",
+                )
+                db.execSQL("INSERT INTO `reading_days` (`device`, `day`, `millis`) SELECT '', `day`, `millis` FROM `reading_days_old`")
+                db.execSQL("DROP TABLE `reading_days_old`")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `removed_books` (`bookKey` TEXT NOT NULL, PRIMARY KEY(`bookKey`))")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `replaced_books` (`oldKey` TEXT NOT NULL, `newKey` TEXT NOT NULL, PRIMARY KEY(`oldKey`))",
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "ecreader.db")
-                .addMigrations(MIGRATION_3_4)
+                .addMigrations(MIGRATION_3_4, MIGRATION_11_12)
                 .build()
     }
 }

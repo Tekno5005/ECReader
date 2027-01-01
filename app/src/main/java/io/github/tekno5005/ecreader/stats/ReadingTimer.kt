@@ -71,7 +71,7 @@ class ReadingTimer(private val dao: ReadingDaysDao, private val scope: Coroutine
         if (millis <= 0) return
         countedUntil = until
         val end = System.currentTimeMillis() - (now - until)
-        val days = splitByDay(end - millis, end, ZoneId.systemDefault()).map { (day, part) -> ReadingDayEntity(day.toEpochDay(), part) }
+        val days = splitByDay(end - millis, end, ZoneId.systemDefault()).map { (day, part) -> ReadingDayEntity(day = day.toEpochDay(), millis = part) }
         scope.launch { dao.add(days) }
     }
 

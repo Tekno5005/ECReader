@@ -101,12 +101,31 @@ fun Socket.drop() {
  *
  * @throws SocketTimeoutException süre doldu
  */
-suspend fun <T> Socket.within(ms: Long, work: suspend () -> T): T = coroutineScope {
+suspend fun <T> Socket.within(ms: Long, work: suspend () -> T): T = guarded(expire = { delay(ms) }, work)
+
+/**
+ * [within] gibi, ama süre toplam değildir: [moved] değişmeden [idleMs] geçerse soketi kapatır. Ne kadar süreceği belli
+ * olmayan dosya aktarımı için.
+ *
+ * @throws SocketTimeoutException veri akışı durdu
+ */
+suspend fun <T> Socket.whileMoving(idleMs: Long, moved: () -> Long, work: suspend () -> T): T = guarded(
+    expire = {
+        var last: Long
+        do {
+            last = moved()
+            delay(idleMs)
+        } while (moved() != last)
+    },
+    work = work,
+)
+
+private suspend fun <T> Socket.guarded(expire: suspend () -> Unit, work: suspend () -> T): T = coroutineScope {
     val finished = AtomicBoolean()
     val expired = AtomicBoolean()
     val guard = launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            delay(ms)
+            expire()
             expired.set(true)
         } finally {
             if (!finished.get()) drop()
