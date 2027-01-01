@@ -459,6 +459,7 @@
     <string name="share_book">Share book</string>
     <string name="word_added">“%1$s” was added to your words</string>
     <string name="word_already_added">“%1$s” is already in your words</string>
+    <string name="word_removed">“%1$s” was removed from your words</string>
     <string name="book_not_found">Book not found.</string>
     <string name="color_scheme">Color scheme</string>
     <string name="color_scheme_sheet_hint">The page color of this file type is chosen separately: Settings → Page color.</string>
@@ -525,8 +526,8 @@
         <item quantity="other">… +%1$s meanings</item>
     </plurals>
     <string name="dictionary_name">FreeDict English–Turkish</string>
-    <string name="in_vocabulary">In your words</string>
     <string name="add_word">Add to my words</string>
+    <string name="remove_word">Remove from my words</string>
     <string name="books_stay_offline">Books can\'t connect to the internet</string>
     <string name="chapter_of">Chapter %1$s / %2$s</string>
     <string name="book_not_found_refresh">Book not found. Refresh the library.</string>

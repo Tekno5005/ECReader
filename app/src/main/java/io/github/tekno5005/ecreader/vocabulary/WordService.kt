@@ -47,6 +47,12 @@ class WordService(
         .map(::SavedWords)
         .flowOn(Dispatchers.Default)
 
+    /** [word] sözlükte mi; hangi cümleyle eklendiğine ve öğrenilip öğrenilmediğine bakılmaz. */
+    fun observeIsSaved(word: String): Flow<Boolean> = dao.observeAll()
+        .map { items -> items.any { SavedWords.sameWord(it.word, word) } }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+
     /** @return eklendiyse true; aynı kelime aynı cümleyle zaten varsa false. */
     suspend fun add(ctx: WordContext, bookId: Long?, bookTitle: String?): Boolean {
         val word = TextTools.cleanWord(ctx.word)
@@ -73,6 +79,12 @@ class WordService(
         return true
     }
 
+    /** Kelimeyi bütün cümleleriyle çıkarır; biri kalsa altı çizilmeye devam ederdi. */
+    suspend fun remove(word: String) {
+        val ids = dao.observeAll().first().filter { SavedWords.sameWord(it.word, word) }.map { it.id }
+        dao.setDeleted(ids, true, System.currentTimeMillis())
+    }
+
     /** Çalışma eklentisine verilen kelimeler. */
     suspend fun studyWords(): List<StudyWord> = studyWords(dao.observeAll().first(), dao.observeProgress().first())
 
@@ -83,7 +95,7 @@ class WordService(
         dao.upsertProgress(StudyProgressEntity(key, state, learned, System.currentTimeMillis()))
     }
 
-    suspend fun delete(item: VocabularyEntity) = dao.setDeleted(item.id, true, System.currentTimeMillis())
+    suspend fun delete(item: VocabularyEntity) = dao.setDeleted(listOf(item.id), true, System.currentTimeMillis())
 
-    suspend fun restore(item: VocabularyEntity) = dao.setDeleted(item.id, false, System.currentTimeMillis())
+    suspend fun restore(item: VocabularyEntity) = dao.setDeleted(listOf(item.id), false, System.currentTimeMillis())
 }

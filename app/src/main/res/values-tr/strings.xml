@@ -435,6 +435,7 @@
     <string name="share_book">Kitabı paylaş</string>
     <string name="word_added">“%1$s” sözlüğe eklendi</string>
     <string name="word_already_added">“%1$s” zaten sözlükte</string>
+    <string name="word_removed">“%1$s” sözlükten çıkarıldı</string>
     <string name="book_not_found">Kitap bulunamadı.</string>
     <string name="color_scheme">Renk düzeni</string>
     <string name="color_scheme_sheet_hint">Bu dosya türünün sayfa rengi ayrı seçilir: Ayarlar → Sayfa rengi.</string>
@@ -500,8 +501,8 @@
         <item quantity="other">… +%1$s anlam</item>
     </plurals>
     <string name="dictionary_name">FreeDict İngilizce–Türkçe</string>
-    <string name="in_vocabulary">Sözlükte</string>
     <string name="add_word">Sözlüğe ekle</string>
+    <string name="remove_word">Sözlükten çıkar</string>
     <string name="books_stay_offline">Kitaplar internete bağlanamaz</string>
     <string name="chapter_of">Bölüm %1$s / %2$s</string>
     <string name="book_not_found_refresh">Kitap bulunamadı. Kütüphaneyi yenileyin.</string>

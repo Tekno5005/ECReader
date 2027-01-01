@@ -105,6 +105,7 @@ import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.pageColorFilter
 import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.reader.removeWord
 import io.github.tekno5005.ecreader.reader.savedWordLine
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.TapAction
@@ -389,13 +390,24 @@ private fun PdfPages(
             val touched = nav.markBoxes[passage.page].orEmpty()
                 .filter { (mark, boxes) -> mark.item.highlight != null && boxes.overlaps(passage.boxes) }
                 .map { (mark, _) -> mark.item }
+            val word = TextTools.cleanWord(passage.text)
+            // null = okunuyor; menü düğmeleri belli olarak çıkar, açıkken değişmez.
+            var saved by remember(passage) { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(passage, selecting) { if (!selecting) saved = container.words.observeIsSaved(word).first() }
             SelectedText(
                 settings, passage, nav.selectionArea,
                 ready = !selecting,
+                visible = !selecting && saved != null,
                 onDelete = if (touched.isEmpty()) null else {
                     {
                         nav.selection = null
                         scope.launch { touched.forEach { annotations.delete(it) } }
+                    }
+                },
+                onRemoveWord = if (saved != true) null else {
+                    {
+                        nav.selection = null
+                        scope.launch { removeWord(context, container.words, word) }
                     }
                 },
                 onAction = ::useSelection,

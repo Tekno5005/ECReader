@@ -72,12 +72,14 @@ import io.github.tekno5005.ecreader.reader.ReaderMessage
 import io.github.tekno5005.ecreader.reader.ReaderPanelState
 import io.github.tekno5005.ecreader.reader.ReaderPanels
 import io.github.tekno5005.ecreader.reader.SelectionBar
+import io.github.tekno5005.ecreader.reader.SelectionInfo
 import io.github.tekno5005.ecreader.reader.SelectionMode
 import io.github.tekno5005.ecreader.reader.SystemBarsVisibility
 import io.github.tekno5005.ecreader.reader.VolumeKeyPaging
 import io.github.tekno5005.ecreader.reader.addWord
 import io.github.tekno5005.ecreader.reader.keepScreenOnWhileReading
 import io.github.tekno5005.ecreader.reader.readerBackground
+import io.github.tekno5005.ecreader.reader.removeWord
 import io.github.tekno5005.ecreader.settings.BuiltInFont
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.ReadingStyle
@@ -103,6 +105,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.readium.r2.navigator.DecorableNavigator
@@ -386,11 +389,13 @@ private fun EpubContent(
         quote = quote,
     )
 
+    suspend fun selectedPlace(): Locator? = flow?.currentSelection() ?: navigator?.currentSelection()?.locator
+
     // Seçili metni oku, sonra seçimi kapat (önce kapatılırsa seçim kaybolur).
     LaunchedEffect(navigator, flow) {
         if (navigator == null && flow == null) return@LaunchedEffect
         selectionRequests.collect { request ->
-            val selected = flow?.currentSelection() ?: navigator?.currentSelection()?.locator
+            val selected = selectedPlace()
             request.mode.finish()
             clearSelection()
             val text = selected?.text ?: return@collect
@@ -455,8 +460,15 @@ private fun EpubContent(
     SelectionBar(
         settings,
         onBack = ::clearSelection,
-        highlights = { flow?.selectedHighlights() ?: navigator?.selectedHighlights().orEmpty() },
+        read = {
+            val word = TextTools.cleanWord(selectedPlace()?.text?.highlight.orEmpty())
+            SelectionInfo(
+                highlights = flow?.selectedHighlights() ?: navigator?.selectedHighlights().orEmpty(),
+                savedWord = word.takeIf { container.words.observeIsSaved(it).first() },
+            )
+        },
         onDelete = { uids -> scope.launch { marks.filter { it.uid in uids }.forEach { annotations.delete(it) } } },
+        onRemoveWord = { word -> scope.launch { removeWord(context, container.words, word) } },
     ) { action, color, mode ->
         selectionRequests.tryEmit(SelectionRequest(action, color, mode))
     }

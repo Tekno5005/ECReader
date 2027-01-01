@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,7 +55,7 @@ import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.launch
 
-/** Seçilen kelimenin sözlükteki anlamı ve "Sözlüğe ekle" düğmesi, seçilen metnin çevirisi. */
+/** Seçilen kelimenin sözlükteki anlamı, onu "Sözlüğüm"e ekleyen ya da çıkaran düğme ve seçilen metnin çevirisi. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WordSheet(
@@ -99,8 +98,9 @@ private fun Meaning(context: WordContext, words: WordService, bookId: Long?, boo
         value = null
         value = dictionary?.lookup(context.word)
     }
-    var added by remember(context) { mutableStateOf(false) }
     val word = TextTools.cleanWord(context.word)
+    // null = okunuyor; düğme ne yapacağı belli olunca çıkar
+    val saved by remember(words, word) { words.observeIsSaved(word) }.collectAsStateWithLifecycle(initialValue = null)
 
     Text(word, style = MaterialTheme.typography.headlineSmall)
     val found = entries
@@ -115,21 +115,13 @@ private fun Meaning(context: WordContext, words: WordService, bookId: Long?, boo
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         dictionary?.let { DictionaryChoice(words.dictionaries, it, Modifier.weight(1f)) }
-        Button(
-            shape = MaterialTheme.shapes.small,
-            enabled = !added,
-            onClick = {
-                scope.launch {
-                    words.add(context, bookId, bookTitle)
-                    added = true
-                }
-            },
-        ) {
-            if (added) {
-                Icon(Icons.Filled.Check, contentDescription = null)
-                Text(string(R.string.in_vocabulary))
-            } else {
-                Text(string(R.string.add_word))
+        saved?.let { isSaved ->
+            Button(
+                shape = MaterialTheme.shapes.small,
+                enabled = word.isNotEmpty(),
+                onClick = { scope.launch { if (isSaved) words.remove(word) else words.add(context, bookId, bookTitle) } },
+            ) {
+                Text(string(if (isSaved) R.string.remove_word else R.string.add_word))
             }
         }
     }

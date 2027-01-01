@@ -47,7 +47,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - **Kaldığın yeri hatırlama:** konum dosyanın parmak iziyle saklanır; dosya taşınsa da korunur.
 - **Sözlük:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
-  (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
+  (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle"; kelime zaten ekliyse "Sözlükten çıkar", bütün cümleleriyle çıkarır. PDF: Android 15+ ve metin katmanı gerekir.)
   Eklenen kelimenin altı, kitaplarda geçtiği yerlerde çizilir.
 - **Başka dillerin sözlüğü:** **Ayarlar → Sözlük ve çeviri → Sözlük indir**, [WikDict](https://www.wikdict.com)'ten seçilen iki
   dilin sözlüğünü indirir (27 dil; Türkçeye Almanca, Fransızca, İspanyolca, Rusça ve başkaları). İndikten sonra internetsiz

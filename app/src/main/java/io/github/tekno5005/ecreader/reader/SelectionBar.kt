@@ -224,18 +224,28 @@ class SelectionMode(
 }
 
 /**
- * WebView'da metin seçilince çalışır: ayara göre menüyü seçilen metnin yanında açar ya da [onAction]'ı hemen çağırır.
+ * Menünün düğmelerini belirleyen seçim.
  *
  * @param highlights seçimin değdiği vurguların kimlikleri
- * @param onDelete bu vurguları siler; seçim önceden kapanmıştır
+ * @param savedWord seçilen kelime, sözlükteyse
+ */
+class SelectionInfo(val highlights: List<String>, val savedWord: String?)
+
+/**
+ * WebView'da metin seçilince çalışır: ayara göre menüyü seçilen metnin yanında açar ya da [onAction]'ı hemen çağırır.
+ *
+ * @param read seçimi okur
+ * @param onDelete seçimin değdiği vurguları siler; seçim önceden kapanmıştır
+ * @param onRemoveWord kelimeyi sözlükten çıkarır; seçim önceden kapanmıştır
  * @param onAction seçimi okuyup [SelectionMode.finish] ile kapatır; renk yalnızca vurgulamada kullanılır
  */
 @Composable
 fun SelectionBar(
     settings: SettingsRepository,
     onBack: () -> Unit,
-    highlights: suspend () -> List<String>,
+    read: suspend () -> SelectionInfo,
     onDelete: (List<String>) -> Unit,
+    onRemoveWord: (String) -> Unit,
     onAction: (TextAction, HighlightColor, SelectionMode) -> Unit,
 ) {
     DisposableEffect(Unit) {
@@ -249,15 +259,21 @@ fun SelectionBar(
     }
     BackHandler(onBack = ::close)
     // Seçim değişirken çubuk gizlenir; yeniden çıkacağı zaman sorulur, yanıt gelince düğmeleri belli olarak çıkar.
-    val touched = produceState<List<String>?>(null, mode, mode.shown) { value = if (mode.shown) highlights() else null }.value
+    val info = produceState<SelectionInfo?>(null, mode, mode.shown) { value = if (mode.shown) read() else null }.value
     SelectedText(
         settings, mode, mode.selection,
         ready = mode.shown && !SelectionMenu.touching,
-        visible = mode.shown && touched != null,
-        onDelete = if (touched.isNullOrEmpty()) null else {
+        visible = mode.shown && info != null,
+        onDelete = info?.highlights?.takeIf { it.isNotEmpty() }?.let { touched ->
             {
                 close()
                 onDelete(touched)
+            }
+        },
+        onRemoveWord = info?.savedWord?.let { word ->
+            {
+                close()
+                onRemoveWord(word)
             }
         },
     ) { action, color ->
@@ -271,6 +287,8 @@ fun SelectionBar(
  * @param key seçim; değişince menü baştan başlar
  * @param ready seçim bitti, doğrudan iş yapılabilir
  * @param onDelete seçimin değdiği vurguları siler; hiçbirine değmiyorsa null
+ * @param onRemoveWord seçilen kelimeyi sözlükten çıkarır; sözlükte değilse null. Yalnızca menüdedir:
+ * doğrudan iş [TextAction.ADD_WORD] olsa da sorulmadan silmez.
  */
 @Composable
 internal fun SelectedText(
@@ -280,6 +298,7 @@ internal fun SelectedText(
     ready: Boolean,
     visible: Boolean = ready,
     onDelete: (() -> Unit)?,
+    onRemoveWord: (() -> Unit)?,
     onAction: (TextAction, HighlightColor) -> Unit,
 ) {
     val setup = remember(settings) { combine(settings.textAction, settings.quickHighlight, settings.textMenu, ::Triple) }
@@ -301,7 +320,11 @@ internal fun SelectedText(
             }
             menu.visible.forEachIndexed { index, action ->
                 if (index > 0) BarDivider()
-                BarButton(action.label) { if (action == TextAction.HIGHLIGHT) coloring = true else onAction(action, quick) }
+                if (action == TextAction.ADD_WORD && onRemoveWord != null) {
+                    BarButton(string(R.string.remove_word), onRemoveWord)
+                } else {
+                    BarButton(action.label) { if (action == TextAction.HIGHLIGHT) coloring = true else onAction(action, quick) }
+                }
             }
         }
     }
