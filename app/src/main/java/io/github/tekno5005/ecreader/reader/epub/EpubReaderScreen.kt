@@ -512,7 +512,9 @@ private fun ReadiumContent(
                 publication = ready.publication,
                 configuration = EpubNavigatorFactory.Configuration(defaults = EpubDefaults(pageMargins = 1.4)),
             ).createFragmentFactory(
-                initialLocator = initial,
+                // Kayıtlı yeri olmayan kitapta da yer verilir; yoksa Readium sayfayı yükleme bitince başa götürmez ve
+                // yüklenirken çizilen sağdan sola bölüm iki ekran ileride kalabilir.
+                initialLocator = initial ?: ready.publication.locatorFromLink(ready.publication.readingOrder.first()),
                 initialPreferences = preferences,
                 configuration = EpubNavigatorFragment.Configuration {
                     servedAssets = servedAssets + "fonts/.*"
