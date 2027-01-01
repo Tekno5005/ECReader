@@ -75,13 +75,13 @@ class TranslationApi private constructor(
                     "/v2/translate",
                     JSONObject().put("text", JSONArray().put(text)).put("target_lang", deepLCode),
                     authorization = "DeepL-Auth-Key $key",
-                ).getJSONArray("translations").getJSONObject(0).getString("text")
+                ).getJSONArray("translations").getJSONObject(0).text("text")
                 ApiKind.LIBRE -> post(
                     "/translate",
                     JSONObject().put("q", text).put("source", "auto").put("target", target.code).put("format", "text")
                         .apply { if (key.isNotEmpty()) put("api_key", key) },
                     authorization = null,
-                ).getString("translatedText")
+                ).text("translatedText")
                 ApiKind.CHAT -> post(
                     "/chat/completions",
                     JSONObject().put("model", model).put(
@@ -91,7 +91,7 @@ class TranslationApi private constructor(
                             .put(JSONObject().put("role", "user").put("content", text)),
                     ),
                     authorization = if (key.isEmpty()) null else "Bearer $key",
-                ).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
+                ).getJSONArray("choices").getJSONObject(0).getJSONObject("message").text("content").trim()
             }
         } catch (e: JSONException) {
             throw TranslationException(string(R.string.translation_unreadable), e)
@@ -99,6 +99,9 @@ class TranslationApi private constructor(
             throw TranslationException(string(R.string.translation_unreachable, URL(address).host), e)
         }
     }
+
+    /** Android'in getString'i null değeri "null" yazısına çevirir. */
+    private fun JSONObject.text(name: String): String = get(name) as? String ?: throw JSONException(name)
 
     /** DeepL hedefte bu iki dilin ülkesini de ister. */
     private val deepLCode: String

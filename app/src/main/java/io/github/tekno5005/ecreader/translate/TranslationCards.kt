@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.R
@@ -72,7 +73,8 @@ private fun ApiForm(translation: Translation, saved: TranslationApi?) {
     val scope = rememberCoroutineScope()
     var kind by remember { mutableStateOf(saved?.kind ?: ApiKind.DEEPL) }
     var address by remember { mutableStateOf(saved?.address ?: kind.defaultAddress) }
-    var secret by remember { mutableStateOf(saved?.key.orEmpty()) }
+    // rememberTextFieldState değil: o, anahtarı Android'in diske de yazabildiği ekran durumuna koyar.
+    val secret = remember { TextFieldState(saved?.key.orEmpty()) }
     var model by remember { mutableStateOf(saved?.model.orEmpty()) }
     var target by remember { mutableStateOf(saved?.target ?: appTarget()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -93,12 +95,7 @@ private fun ApiForm(translation: Translation, saved: TranslationApi?) {
         address, { address = it }, label = { Text(string(R.string.api_address)) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
     )
-    OutlinedTextField(
-        secret, { secret = it }, label = { Text(string(R.string.api_key)) }, singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth(),
-    )
+    OutlinedSecureTextField(secret, label = { Text(string(R.string.api_key)) }, modifier = Modifier.fillMaxWidth())
     if (kind == ApiKind.CHAT) {
         OutlinedTextField(
             model, { model = it }, label = { Text(string(R.string.api_model)) }, singleLine = true,
@@ -107,7 +104,7 @@ private fun ApiForm(translation: Translation, saved: TranslationApi?) {
     }
     OptionSetting(string(R.string.translate_into), TargetLanguage.entries, target, ::labelOf, first = true) { target = it }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    val unchanged = saved != null && saved.kind == kind && saved.address == address && saved.key == secret &&
+    val unchanged = saved != null && saved.kind == kind && saved.address == address && saved.key == secret.text.toString() &&
         saved.model == model && saved.target == target
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
@@ -115,7 +112,7 @@ private fun ApiForm(translation: Translation, saved: TranslationApi?) {
             enabled = !unchanged,
             onClick = {
                 try {
-                    val api = TranslationApi.of(kind, address, secret, model, target)
+                    val api = TranslationApi.of(kind, address, secret.text.toString(), model, target)
                     error = null
                     scope.launch { translation.save(api) }
                 } catch (e: TranslationException) {
