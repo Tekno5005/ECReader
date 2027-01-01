@@ -13,6 +13,7 @@ import io.github.tekno5005.ecreader.data.BookMarksEntity
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.ReadingDayEntity
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
+import io.github.tekno5005.ecreader.data.ReplacedBookEntity
 import io.github.tekno5005.ecreader.data.SeriesBookEntity
 import io.github.tekno5005.ecreader.data.ShelfBookEntity
 import io.github.tekno5005.ecreader.data.ShelfEntity
@@ -115,9 +116,9 @@ class SyncData(private val db: AppDatabase) {
         var words = 0
         var marks = 0
         db.withTransaction {
+            val keys = CurrentKeys(dao.replacedBooks())
             json.optJSONArray("positions")?.forEachObject { o ->
-                val key = o.getString("key")
-                if (key.startsWith("uri:")) return@forEachObject
+                val key = keys.of(o.getString("key"))
                 val locator = o.getString("locator")
                 val progress = o.progress()
                 // Eski sürümlü cihaz sayfa göndermez.
@@ -197,10 +198,10 @@ class SyncData(private val db: AppDatabase) {
             json.optJSONArray("books")?.forEachObject { o ->
                 dao.raiseLastOpened(o.getString("fingerprint"), o.getLong("lastOpenedAt"))
             }
-            json.optJSONArray("marks")?.let { marks += mergeMarks(it) }
+            json.optJSONArray("marks")?.let { marks += mergeMarks(it, keys) }
             json.optJSONArray("shelves")?.let { marks += mergeShelves(it) }
-            json.optJSONArray("shelfBooks")?.let { marks += mergeShelfBooks(it) }
-            json.optJSONArray("series")?.let { mergeSeries(it) }
+            json.optJSONArray("shelfBooks")?.let { marks += mergeShelfBooks(it, keys) }
+            json.optJSONArray("series")?.let { mergeSeries(it, keys) }
             db.alignSeriesShelves()
             json.optJSONArray("readingDays")?.let { mergeReadingDays(it) }
             dao.refreshProgressFromPositions()
@@ -208,12 +209,12 @@ class SyncData(private val db: AppDatabase) {
         return Received(positions, words, marks)
     }
 
-    private suspend fun mergeMarks(records: JSONArray): Int {
+    private suspend fun mergeMarks(records: JSONArray, keys: CurrentKeys): Int {
         val dao = db.bookMarksDao()
         var changed = 0
         records.forEachObject { o ->
             val remote = BookMarksEntity(
-                bookKey = o.bookKey(),
+                bookKey = keys.of(o.getString("bookKey")),
                 favorite = o.getBoolean("favorite"),
                 favoriteAt = o.getLong("favoriteAt"),
                 toRead = o.getBoolean("toRead"),
@@ -251,12 +252,12 @@ class SyncData(private val db: AppDatabase) {
     }
 
     /** [mergeShelves]'ten sonra çağrılır. */
-    private suspend fun mergeShelfBooks(records: JSONArray): Int {
+    private suspend fun mergeShelfBooks(records: JSONArray, keys: CurrentKeys): Int {
         val dao = db.bookMarksDao()
         var changed = 0
         records.forEachObject { o ->
             val shelf = dao.shelfByName(o.getString("shelf")) ?: return@forEachObject
-            val remote = ShelfBookEntity(shelf.id, o.bookKey(), o.getLong("updatedAt"), o.getBoolean("removed"))
+            val remote = ShelfBookEntity(shelf.id, keys.of(o.getString("bookKey")), o.getLong("updatedAt"), o.getBoolean("removed"))
             // Raf burada sonradan silindi.
             if (shelf.deleted && !remote.removed) return@forEachObject
             val local = dao.shelfBook(shelf.id, remote.bookKey)
@@ -278,11 +279,11 @@ class SyncData(private val db: AppDatabase) {
         }
     }
 
-    private suspend fun mergeSeries(records: JSONArray) {
+    private suspend fun mergeSeries(records: JSONArray, keys: CurrentKeys) {
         val dao = db.seriesDao()
         val marksDao = db.bookMarksDao()
         records.forEachObject { o ->
-            val remote = SeriesBookEntity(o.getString("bookKey"), o.optStr("series"), o.getLong("updatedAt"))
+            val remote = SeriesBookEntity(keys.of(o.getString("bookKey")), o.optStr("series"), o.getLong("updatedAt"))
             val local = dao.find(remote.bookKey)
             if (local != null && local.updatedAt >= remote.updatedAt) return@forEachObject
             val index = if (o.has("index")) o.getDouble("index") else null
@@ -307,9 +308,19 @@ class SyncData(private val db: AppDatabase) {
         }
     }
 
-    /** Cihaza özgü "uri:" anahtarı başka cihazda bir şey göstermez. */
-    private fun JSONObject.bookKey(): String =
-        getString("bookKey").also { if (it.isEmpty() || it.startsWith("uri:")) throw JSONException("Geçersiz kitap anahtarı") }
+    /**
+     * Gelen kitap anahtarlarının buradaki karşılığı. Dosya bu cihazda yenilendiyse diğer cihaz hâlâ eski anahtarı
+     * gönderir; kaydı yeni anahtara işlenir, eski anahtar geri gelip aynı kitabı ikinci kez saydırmaz.
+     */
+    private class CurrentKeys(replaced: List<ReplacedBookEntity>) {
+        private val newKeys = replaced.associate { it.oldKey to it.newKey }
+
+        /** @throws JSONException cihaza özgü "uri:" anahtarı; başka cihazda bir şey göstermez */
+        fun of(key: String): String {
+            if (key.isEmpty() || key.startsWith("uri:")) throw JSONException("Geçersiz kitap anahtarı")
+            return newKeys[key] ?: key
+        }
+    }
 
     private fun JSONObject.optStr(name: String): String? = if (has(name) && !isNull(name)) getString(name) else null
 
