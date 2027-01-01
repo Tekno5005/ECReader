@@ -45,10 +45,16 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
   sayfa kaydırıcısı, tam ekran.
 - **EPUB okuyucu:** sayfalı veya kaydırmalı görünüm, kenara dokunarak sayfa çevirme, içindekiler.
 - **Kaldığın yeri hatırlama:** konum dosyanın parmak iziyle saklanır; dosya taşınsa da korunur.
-- **Sözlük ve çeviri:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
+- **Sözlük:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle". PDF: Android 15+ ve metin katmanı gerekir.)
   Eklenen kelimenin altı, kitaplarda geçtiği yerlerde çizilir.
+- **Başka dillerin sözlüğü:** **Ayarlar → Sözlük ve çeviri → Sözlük indir**, [WikDict](https://www.wikdict.com)'ten seçilen iki
+  dilin sözlüğünü indirir (27 dil; Türkçeye Almanca, Fransızca, İspanyolca, Rusça ve başkaları). İndikten sonra internetsiz
+  çalışır, çekimli kelimeyi de bulur (ging → gehen). Kelimeler seçili sözlükte aranır.
+- **Seçilen metni çevirme:** metin seçip **Çevir**'e basınca açılan pencereden, telefondaki çeviri uygulamasında (Google
+  Çeviri, DeepL…) ya da kendi API'nizle: DeepL, LibreTranslate ya da OpenAI biçimini kullanan bir servis. Metin yalnızca düğmeye
+  basınca gönderilir; anahtar yalnızca cihazda durur, yedeğe ve eşitlemeye girmez.
 - **Kelime çalışma (isteğe bağlı eklenti):** Sözlüğüm'deki kelimeler geçtikleri cümleyle, unutulmaya yakın günde sorulur (FSRS).
   "Bildim", "zorlandım" ya da "unuttum" cevabı sonraki günü belirler; günde kaç yeni kelime sorulacağı ayarlanır. Öğrenilen
   kelimenin kitaplardaki alt çizgisi kalkar. İlerleme ECReader'da durur ve onunla eşitlenir. Etkinken kütüphanede ve
@@ -118,7 +124,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
   Arayüz rengi varsayılan olarak gridir, kütüphanenin veya okuyucunun ayarlarından değiştirilir.
 - **Arayüz dili:** Türkçe ve İngilizce; **Ayarlar → Dil** ile seçilir, seçilmezse cihazın dili kullanılır (ikisi de değilse
-  İngilizce). Eklentilerin yazıları Türkçedir, dahili sözlük İngilizce → Türkçedir. Yeni dil ekleme:
+  İngilizce). Eklentilerin yazıları Türkçedir, uygulamayla gelen sözlük İngilizce → Türkçedir. Yeni dil ekleme:
   [docs/gelistirme.md](docs/gelistirme.md#5-arayüz-dili).
 - **Güncelleme ve eklenti kurma:** **Ayarlar → Uygulama güncellemesi** yeni sürümü ve notlarını gösterir, **Ayarlar → Eklentiler**
   son sürümle gelen eklentileri listeler; ikisi de dosyayı GitHub'dan indirip Android'in kurucusuna verir. GitHub'a yalnızca siz
@@ -149,7 +155,8 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 | `reader` | Okuyucuların ortak çubukları, ayar panelleri, not ve seçim pencereleri |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu; CBZ ve resimli bölümler de bununla gösterilir |
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) ve dikey (devamlı) görünümün kendi WebView okuyucusu |
-| `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
+| `dictionary` | Uygulamayla gelen (assets/dict) ve WikDict'ten indirilen sözlükler, sözlük ve çeviri ayarları, cümle çıkarma |
+| `translate` | Seçilen metni telefondaki uygulamada açma ve kullanıcının kendi API'siyle çevirme |
 | `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
 | `online` | İnternetten kapak ve kitap bilgisi (Open Library) |
 | `updates` | Uygulamanın ve eklentilerinin yeni sürümünü GitHub'dan indirme |
@@ -173,8 +180,9 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - `calis-plugin`: "Sözlüğüm"deki kelimeleri aralıklı tekrarla öğreten eklenti (ayrı APK, internet izni yok)
 
 İnternete kendiliğinden yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki
-cihazlarla eşitleme (Android yerel ağı da bu izne bağlar), siz "İnternetten bul" ekranında arayınca openlibrary.org ve siz
-güncellemeyi ya da eklentileri isteyince GitHub (github.com ve githubusercontent.com) içindir; uygulama yerel ağın dışında
+cihazlarla eşitleme (Android yerel ağı da bu izne bağlar), siz "İnternetten bul" ekranında arayınca openlibrary.org, siz
+güncellemeyi ya da eklentileri isteyince GitHub (github.com ve githubusercontent.com), siz sözlük indirirken wikdict.com ve siz
+çevir düğmesine basınca kendi yazdığınız çeviri adresi içindir; uygulama yerel ağın dışında
 başka bir yere bağlanmaz. Kitapların içindeki uzak adresler açılmaz ve betikler çalıştırılmaz.
 
 ## Derleme
@@ -210,6 +218,8 @@ Eklenti arayüzü `plugin-api` ayrı olarak Apache-2.0 ile lisanslanmıştır
   **Public Suffix List** (OkHttp içinde, `manga-plugin`): MPL-2.0; kaynağı <https://publicsuffix.org/list/>.
 - **FreeDict English-Turkish 0.3** (sözlük verisi): GPL-2.0-or-later. Kaynak: <https://freedict.org/>;
   dönüştürme betiği `tools/freedict-to-tsv.pl`.
+- **WikDict** sözlükleri uygulamanın içinde değildir, kullanıcı isteyince iner. Vikisözlük verisinden, DBnary aracılığıyla;
+  CC BY-SA 4.0. <https://www.wikdict.com/page/about>
 - **Literata, Lora, Atkinson Hyperlegible Next, Comfortaa, Pixelify Sans, Source Serif 4** yazı tipleri: SIL Open Font License 1.1.
   Telif bildirimleri `app/src/main/assets/fonts/OFL-*.txt` dosyalarında.
 - **AccessibleDfA** (© Orange), **iA Writer Duospace** (IBM Plex üzerine) yazı tipleri: SIL Open Font License 1.1.

@@ -109,6 +109,12 @@ class SettingsRepository(private val context: Context) {
     val quickHighlight: Flow<HighlightColor> = enumPref(KEY_QUICK_HIGHLIGHT, HighlightColor.YELLOW)
     val speechSpeed: Flow<Double> = pref(KEY_SPEECH_SPEED, 1.0)
 
+    /** Kelimelerin arandığı sözlük (bkz. dictionary/Dictionaries.kt); null = uygulamayla gelen. */
+    val dictionary: Flow<String?> = read { it[KEY_DICTIONARY] }
+
+    /** Seçilen metnin açıldığı uygulamanın bileşen adı; null = seçilmedi. */
+    val translationApp: Flow<String?> = read { it[KEY_TRANSLATION_APP] }
+
     /** Kitap indirme ve otomatik yeni bölüm denetimi mobil ağda çalışmaz. */
     val downloadWifiOnly: Flow<Boolean> = pref(KEY_WIFI_ONLY, true)
 
@@ -170,6 +176,11 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setQuickHighlight(color: HighlightColor) = put(KEY_QUICK_HIGHLIGHT, color.name)
+    suspend fun setDictionary(id: String) = put(KEY_DICTIONARY, id)
+    suspend fun setTranslationApp(component: String?) {
+        if (component == null) context.dataStore.edit { it.remove(KEY_TRANSLATION_APP) } else put(KEY_TRANSLATION_APP, component)
+    }
+
     suspend fun setExternalPdf(external: ExternalPdf) = put(KEY_EXTERNAL_PDF, external.name)
     suspend fun setExternalPdfLimit(megabytes: Double) = put(KEY_EXTERNAL_PDF_LIMIT, megabytes)
     suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
@@ -291,18 +302,20 @@ class SettingsRepository(private val context: Context) {
         private val KEY_TEXT_MENU = stringPreferencesKey("text_menu")
         private val KEY_TEXT_ACTION = stringPreferencesKey("text_action")
         private val KEY_QUICK_HIGHLIGHT = stringPreferencesKey("quick_highlight")
+        private val KEY_DICTIONARY = stringPreferencesKey("dictionary")
+        private val KEY_TRANSLATION_APP = stringPreferencesKey("translation_app")
         private val KEY_EXTERNAL_PDF = stringPreferencesKey("external_pdf")
         private val KEY_EXTERNAL_PDF_LIMIT = doublePreferencesKey("external_pdf_limit")
 
         /** Yedekte arayüz dili; kendisi [AppLanguage] içinde saklanır. */
         private const val LANGUAGE = "language"
 
-        /** Yazı tipi ve tema yalnızca adıyla yedeklenir. */
+        /** Yazı tipi, tema ve sözlük yalnızca adıyla yedeklenir. */
         private const val MAX_NAME = 100
 
         /**
          * Yedeğe giren ayarlar; yeni ayar buraya da eklenir. Yalnızca bu cihazda geçerli olanlar ve izinler girmez: eşitleme
-         * klasörü, son eşitleme ve etkinleştirilen eklentiler.
+         * klasörü, son eşitleme, etkinleştirilen eklentiler ve çeviri uygulaması.
          */
         private val SAVED = listOf(
             savedChoice<ThemeMode>(KEY_THEME),
@@ -334,6 +347,7 @@ class SettingsRepository(private val context: Context) {
             savedText(KEY_TEXT_MENU) { TextMenu.parse(it).toString() },
             savedChoice<TextAction>(KEY_TEXT_ACTION),
             savedChoice<HighlightColor>(KEY_QUICK_HIGHLIGHT),
+            savedText(KEY_DICTIONARY) { id -> id.takeIf { it.length <= MAX_NAME } },
             savedChoice<ExternalPdf>(KEY_EXTERNAL_PDF),
             savedNumber(KEY_EXTERNAL_PDF_LIMIT, 1.0..9000.0),
         ) + BookFormat.entries.map { savedChoice<PageColor>(pageColorKey(it)) }

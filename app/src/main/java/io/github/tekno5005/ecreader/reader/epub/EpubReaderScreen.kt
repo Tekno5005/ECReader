@@ -398,7 +398,7 @@ private fun EpubContent(
             val highlight = text.highlight.orEmpty()
             val after = text.after.orEmpty()
             val word = TextTools.cleanWord(highlight)
-            val wordContext = WordContext(word, TextTools.sentenceAround(before, highlight, after), selected.title ?: locator?.title)
+            val wordContext = WordContext(word, TextTools.sentenceAround(before, highlight, after), selected.title ?: locator?.title, TextTools.cleanPassage(highlight))
             when (request.action) {
                 TextAction.TRANSLATE -> if (word.isNotEmpty()) panels.word = wordContext
                 TextAction.ADD_WORD -> if (word.isNotEmpty()) addWord(context, container.words, wordContext, bookId, ready.title)

@@ -288,7 +288,7 @@ private fun PdfPages(
         val passage = nav.selection ?: return
         nav.selection = null
         val label = pageLabel(passage.page + 1)
-        val word = WordContext(TextTools.cleanWord(passage.text), passage.sentence, label)
+        val word = WordContext(TextTools.cleanWord(passage.text), passage.sentence, label, TextTools.cleanPassage(passage.text))
         val place = MarkPlace(PdfLocator(passage.page, passage.at).toString(), (passage.page + passage.at) / doc.pageCount, label, passage.text)
         when (action) {
             TextAction.TRANSLATE -> panels.word = word

@@ -9,8 +9,7 @@ import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.StudyProgressEntity
 import io.github.tekno5005.ecreader.data.VocabularyDao
 import io.github.tekno5005.ecreader.data.VocabularyEntity
-import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
-import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
+import io.github.tekno5005.ecreader.dictionary.Dictionaries
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.StudyContract
@@ -30,15 +29,15 @@ data class WordContext(
     val sentence: String,
     /** "Sayfa 12" veya bölüm adı. */
     val location: String?,
+    /** Çevrilecek metin: seçimin tamamı. [word] en çok [TextTools.MAX_WORD] karakterdir. */
+    val text: String = word,
 )
 
-/** Sözlükte arama ve kişisel kelime defteri. */
+/** Kişisel kelime defteri; eklenen kelimenin anlamı seçili sözlükten alınır. */
 class WordService(
-    private val dictionary: OfflineDictionary,
+    val dictionaries: Dictionaries,
     private val dao: VocabularyDao,
 ) {
-    suspend fun lookup(word: String): DictionaryEntry? = dictionary.lookup(word)
-
     fun observeAll(): Flow<List<VocabularyEntity>> = dao.observeAll()
 
     /** Kitaplarda altı çizilecek kelimeler: öğrenilenler dışındakiler. */
@@ -54,7 +53,7 @@ class WordService(
         if (word.isEmpty()) return false
         val normalized = TextTools.normalize(word)
         if (dao.count(normalized, ctx.sentence) > 0) return false
-        val entry = dictionary.lookup(word)
+        val entry = dictionaries.active.first().lookup(word).firstOrNull()
         val now = System.currentTimeMillis()
         dao.insert(
             VocabularyEntity(

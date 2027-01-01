@@ -21,9 +21,10 @@ Yöntemler, manifest ve sınırlar [plugin-api/README.md](../plugin-api/README.m
 4. Derleyip kurun: `.\gradlew.bat :yeni-plugin:assembleDebug`. ECReader'da **Ayarlar → Eklentiler** ekranından etkinleştirin.
 
 Unutulmaması gerekenler:
-- Kaynaklar için internete yalnızca eklenti çıkar. `app` modülünün ağ kodu üç pakettedir: `sync` yalnızca `LocalNetwork`
+- Kaynaklar için internete yalnızca eklenti çıkar. `app` modülünün ağ kodu beş pakettedir: `sync` yalnızca `LocalNetwork`
   içindeki adreslerle, `online` yalnızca kullanıcı arayınca openlibrary.org ile, `updates` yalnızca kullanıcı güncellemeyi
-  denetleyince ya da indirince GitHub ile konuşur. `app`'e eklenen her WebView'da `blockNetworkLoads` açılır (bkz.
+  denetleyince ya da indirince GitHub ile, `dictionary` yalnızca kullanıcı sözlük indirirken wikdict.com ile, `translate`
+  yalnızca kullanıcı çevir düğmesine basınca kendi yazdığı adresle konuşur. `app`'e eklenen her WebView'da `blockNetworkLoads` açılır (bkz.
   `reader/epub/BookNetwork.kt`).
 - Eklentinin manifestinde LAUNCHER girişi olmaz; Android 11'den beri ana ekranda görünmemesi için bu yeter. Android 10, izin
   isteyen her uygulamayı gösterir ve dokununca uygulama bilgisi ekranını açar. androidx.core kullanan eklenti (`calis-plugin`)

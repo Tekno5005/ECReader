@@ -126,6 +126,7 @@ fun ReaderPanels(
         WordSheet(
             context = word,
             words = container.words,
+            translation = container.translation,
             bookId = bookId,
             bookTitle = bookTitle,
             onDismiss = { state.word = null },
