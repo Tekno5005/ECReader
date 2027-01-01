@@ -98,7 +98,9 @@ class EpubReaderViewModel(
     private val _state = MutableStateFlow<EpubUiState>(EpubUiState.Loading)
     val state: StateFlow<EpubUiState> = _state
 
-    private var positions: PositionSaver? = null
+    /** Kitap açılırken kurulur. */
+    var positions: PositionSaver? = null
+        private set
     private var publication: Publication? = null
     private var pages: EpubPages? = null
     private var cleared = false
@@ -117,7 +119,9 @@ class EpubReaderViewModel(
         val saved = repo.loadPosition(initial)
         val current = repo.book(bookId) ?: initial
         val customTitle = repo.customTitle(current)
-        positions = PositionSaver(repo, appScope, current, saved)
+        val positions = PositionSaver(repo, appScope, current, saved)
+        this.positions = positions
+        viewModelScope.launch { positions.watch() }
         timing.mark("veritabanı ve kayıtlı konum")
 
         val (opened, pages) = try {

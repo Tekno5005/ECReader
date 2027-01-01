@@ -63,7 +63,9 @@ class PdfReaderViewModel(
     private val _state = MutableStateFlow<PdfUiState>(PdfUiState.Loading)
     val state: StateFlow<PdfUiState> = _state
 
-    private var positions: PositionSaver? = null
+    /** Kitap açılırken kurulur. */
+    var positions: PositionSaver? = null
+        private set
     private var document: PagedDocument? = null
 
     init {
@@ -73,7 +75,9 @@ class PdfReaderViewModel(
     private suspend fun load() {
         val book = repo.book(bookId) ?: return fail(string(R.string.book_not_found_refresh))
         val saved = repo.loadPosition(book)
-        positions = PositionSaver(repo, appScope, book, saved)
+        val positions = PositionSaver(repo, appScope, book, saved)
+        this.positions = positions
+        viewModelScope.launch { positions.watch() }
 
         val doc = try {
             // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın, aşağıda kapatılır.

@@ -459,6 +459,10 @@
     <string name="share_book">Share book</string>
     <string name="word_added">“%1$s” was added to your words</string>
     <string name="word_already_added">“%1$s” is already in your words</string>
+    <string name="position_arrived">Continue from where?</string>
+    <string name="position_arrived_text">This book was read more recently on your other device. It is at page %1$s there and at page %2$s / %3$s here.</string>
+    <string name="position_go">Go there</string>
+    <string name="position_stay">Stay here</string>
     <string name="book_not_found">Book not found.</string>
     <string name="color_scheme">Color scheme</string>
     <string name="color_scheme_sheet_hint">The page color of this file type is chosen separately: Settings → Page color.</string>

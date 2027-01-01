@@ -174,6 +174,9 @@ interface LibraryDao {
     @Query("SELECT * FROM reading_positions WHERE `key` = :key")
     suspend fun position(key: String): ReadingPositionEntity?
 
+    @Query("SELECT * FROM reading_positions WHERE `key` = :key")
+    fun observePosition(key: String): Flow<ReadingPositionEntity?>
+
     @Upsert
     suspend fun upsertPosition(position: ReadingPositionEntity)
 
