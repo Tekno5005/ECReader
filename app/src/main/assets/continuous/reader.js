@@ -414,6 +414,17 @@ var ECR = (function () {
     };
   }
 
+  /** Seçimin değdiği vurguların kimlikleri. */
+  function selectedHighlights() {
+    var found = selection();
+    if (!found) return null;
+    var range = found.selection.getRangeAt(0);
+    var touched = found.item.marked.filter(function (t) {
+      return t.uid && range.compareBoundaryPoints(Range.START_TO_END, t.range) > 0 && range.compareBoundaryPoints(Range.END_TO_START, t.range) < 0;
+    });
+    return { uids: touched.map(function (t) { return t.uid; }) };
+  }
+
   function clearSelection() {
     var found = selection();
     if (found) found.selection.removeAllRanges();
@@ -483,6 +494,7 @@ var ECR = (function () {
     setSpeech: setSpeech,
     firstText: firstText,
     selectedText: selectedText,
+    selectedHighlights: selectedHighlights,
     clearSelection: clearSelection,
     // Yalnızca denemeler için.
     debug: function () { return items.map(function (x) { return [x.i, topOf(x), x.height]; }); }

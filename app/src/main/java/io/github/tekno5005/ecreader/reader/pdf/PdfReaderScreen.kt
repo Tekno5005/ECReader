@@ -386,7 +386,20 @@ private fun PdfPages(
         }
         nav.selection?.let { passage ->
             BackHandler { nav.selection = null }
-            SelectedText(settings, passage, nav.selectionArea, ready = !selecting, onAction = ::useSelection)
+            val touched = nav.markBoxes[passage.page].orEmpty()
+                .filter { (mark, boxes) -> mark.item.highlight != null && boxes.overlaps(passage.boxes) }
+                .map { (mark, _) -> mark.item }
+            SelectedText(
+                settings, passage, nav.selectionArea,
+                ready = !selecting,
+                onDelete = if (touched.isEmpty()) null else {
+                    {
+                        nav.selection = null
+                        scope.launch { touched.forEach { annotations.delete(it) } }
+                    }
+                },
+                onAction = ::useSelection,
+            )
         }
     }
 

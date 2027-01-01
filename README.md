@@ -54,6 +54,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
   kelimenin kitaplardaki alt çizgisi kalkar. İlerleme ECReader'da durur ve onunla eşitlenir. Etkinken kütüphanede ve
   Sözlüğüm'de "Çalış" düğmesi görünür.
 - **Renkli vurgu:** seçilen metin sarı, yeşil, pembe ya da mor vurgulanır; vurguya dokununca rengi değişir ya da silinir.
+  Vurgulu yer seçilince çıkan menüdeki "Sil" de onu siler.
   Hepsi yer imleri ve notların yanındaki listede durur, eşitlenir. PDF'te Android 15+ gerekir; uzun basıp sürükleyerek seçilir.
 - **Metin seçme ayarları:** menünün düğmeleri gizlenir ve sıralanır; istenirse menü yerine seçilen iş (çeviri, sözlüğe ekleme,
   not, dinleme ya da hızlı vurgu) hemen yapılır.

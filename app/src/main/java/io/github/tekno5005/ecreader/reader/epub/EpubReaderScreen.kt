@@ -104,6 +104,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.R as ReadiumR
@@ -451,7 +452,12 @@ private fun EpubContent(
             ReadAloudControls(readAloud, speech, speechSpeed, onStart = ::readFromHere)
         }
     }
-    SelectionBar(settings, onBack = ::clearSelection) { action, color, mode ->
+    SelectionBar(
+        settings,
+        onBack = ::clearSelection,
+        highlights = { flow?.selectedHighlights() ?: navigator?.selectedHighlights().orEmpty() },
+        onDelete = { uids -> scope.launch { marks.filter { it.uid in uids }.forEach { annotations.delete(it) } } },
+    ) { action, color, mode ->
         selectionRequests.tryEmit(SelectionRequest(action, color, mode))
     }
 
@@ -618,6 +624,19 @@ private const val TAP_EDGE = 0.3f
 
 private fun decoration(id: String, at: Locator, tint: Int) =
     Decoration(id = id, locator = at, style = Decoration.Style.Highlight(tint = tint))
+
+/** reader.js'teki selectedHighlights ile aynı; vurguların yerini Readium tutar. */
+private suspend fun EpubNavigatorFragment.selectedHighlights(): List<String> {
+    val raw = evaluateJavascript(
+        """(function(){var s=getSelection();if(!s.rangeCount)return [];var r=s.getRangeAt(0);
+return readium.getDecorations("highlights").items.filter(function(i){
+return r.compareBoundaryPoints(Range.START_TO_END,i.range)>0&&r.compareBoundaryPoints(Range.END_TO_START,i.range)<0;
+}).map(function(i){return i.decoration.id;});})()""",
+    ) ?: return emptyList()
+    return JSONArray(raw).strings()
+}
+
+internal fun JSONArray.strings(): List<String> = List(length(), ::getString)
 
 private class SelectionRequest(val action: TextAction, val color: HighlightColor, val mode: SelectionMode)
 

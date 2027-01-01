@@ -94,5 +94,9 @@ internal suspend fun PagedDocument.followPress(press: TextPress, word: IntRange,
     }
 }
 
+/** Aynı satırda üst üste gelen kutu var mı; alt alta satırların kutuları birbirine biraz taşabilir, o sayılmaz. */
+internal fun List<RectF>.overlaps(other: List<RectF>): Boolean =
+    any { a -> other.any { b -> b.centerY() in a.top..a.bottom && b.left < a.right && a.left < b.right } }
+
 /** [point]'in içinde olduğu kutu var mı. */
 internal fun List<RectF>.hit(point: PagePoint): Boolean = any { it.contains(point.x, point.y) }
