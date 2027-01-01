@@ -29,8 +29,8 @@ android {
         applicationId = "io.github.tekno5005.ecreader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.1.10"
+        versionCode = 12
+        versionName = "0.2.0"
         // Ayarlardaki dil listesi (bkz. language/AppLanguage.kt); "pt-rBR" klasörünün dili "pt-BR"dir.
         buildConfigField("String", "LANGUAGES", "\"${(listOf("en") + translations.map { it.replace("-r", "-") }).joinToString(",")}\"")
     }
