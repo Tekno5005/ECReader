@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.ui.theme
 
 import android.app.Activity
 import android.content.res.AssetManager
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
@@ -254,6 +255,10 @@ fun pageThemeFor(themeMode: ThemeMode): ThemeMode = when (themeMode) {
     ThemeMode.SYSTEM, ThemeMode.LIGHT -> ThemeMode.LIGHT
 }
 
+/** Gezinme düğmelerinin arkasındaki perde; enableEdgeToEdge'in renkleriyle aynıdır. */
+private val LightBarScrim = Color(0xE6FFFFFF).toArgb()
+private val DarkBarScrim = Color(0x801B1B1B).toArgb()
+
 @Composable
 fun ECReaderTheme(
     themeMode: ThemeMode,
@@ -289,6 +294,12 @@ fun ECReaderTheme(
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = darkIcons
                 isAppearanceLightNavigationBars = darkIcons
+            }
+            // Android 10'dan önce düğmelerin arkasındaki perdeyi sistem ayarlamaz; enableEdgeToEdge rengini telefonun
+            // açık/koyu ayarına göre bir kez koyar, uygulamanın teması ondan farklı olabilir.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = if (darkIcons) LightBarScrim else DarkBarScrim
             }
             // Ekranlar arasında geçerken altta pencerenin rengi görünür.
             window.setBackgroundDrawable(colors.background.toArgb().toDrawable())
