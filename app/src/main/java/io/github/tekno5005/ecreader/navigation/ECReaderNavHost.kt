@@ -34,7 +34,6 @@ import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.appicon.AppIconScreen
-import io.github.tekno5005.ecreader.dictionary.DictionaryScreen
 import io.github.tekno5005.ecreader.incoming.IncomingFileException
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.library.LeftoverNotesScreen
@@ -46,6 +45,7 @@ import io.github.tekno5005.ecreader.reader.ReaderScreen
 import io.github.tekno5005.ecreader.reader.pdf.openInOtherViewer
 import io.github.tekno5005.ecreader.themes.ThemesScreen
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
+import io.github.tekno5005.ecreader.dictionary.DictionaryScreen
 import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
 import io.github.tekno5005.ecreader.plugins.ChapterScreen
 import io.github.tekno5005.ecreader.plugins.NovelScreen
