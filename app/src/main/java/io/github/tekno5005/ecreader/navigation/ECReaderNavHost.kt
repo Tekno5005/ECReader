@@ -55,6 +55,7 @@ import io.github.tekno5005.ecreader.stats.ReadingStatsScreen
 import io.github.tekno5005.ecreader.sync.Pairing
 import io.github.tekno5005.ecreader.sync.PairingScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
+import io.github.tekno5005.ecreader.updates.UpdateScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -69,6 +70,7 @@ object Routes {
     const val STATS = "stats"
     const val LEFTOVERS = "leftovers"
     const val PLUGINS = "plugins"
+    const val UPDATE = "update"
     const val SYNC = "sync"
     const val PAIR = "pair"
     const val THEMES = "themes"
@@ -185,6 +187,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 onOpenStats = { open(Routes.STATS) },
                 onOpenLeftovers = { open(Routes.LEFTOVERS) },
                 onOpenPlugins = { open(Routes.PLUGINS) },
+                onOpenUpdate = { open(Routes.UPDATE) },
                 onOpenSync = { open(Routes.SYNC) },
                 onOpenThemes = { open(Routes.THEMES) },
                 onOpenAppIcon = { open(Routes.APP_ICON) },
@@ -222,10 +225,14 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         composable(Routes.LICENSES) {
             LicensesScreen(onBack = { close(Routes.LICENSES) })
         }
+        composable(Routes.UPDATE) {
+            UpdateScreen(updates = container.updates, onBack = { close(Routes.UPDATE) })
+        }
         composable(Routes.PLUGINS) {
             PluginsScreen(
                 repo = container.plugins,
                 offline = container.offline,
+                updates = container.updates,
                 onOpenNovel = { pkg, url -> open(Routes.novel(pkg, url)) },
                 onOpen = { pkg -> open(Routes.source(pkg)) },
                 onBack = { close(Routes.PLUGINS) },

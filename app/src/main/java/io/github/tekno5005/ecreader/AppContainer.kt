@@ -32,6 +32,7 @@ import io.github.tekno5005.ecreader.sync.DirectSync
 import io.github.tekno5005.ecreader.sync.PairedDevices
 import io.github.tekno5005.ecreader.sync.SyncData
 import io.github.tekno5005.ecreader.sync.SyncManager
+import io.github.tekno5005.ecreader.updates.Updates
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -80,6 +81,9 @@ class AppContainer private constructor(val appContext: Context) {
 
     /** İnternetten kapak ve kitap bilgisi. */
     val onlineBooks: OnlineBooks by lazy { OnlineBooks(appContext) }
+
+    /** Uygulamanın ve eklentilerinin yeni sürümü. */
+    val updates: Updates by lazy { Updates(appContext) }
 
     val incoming: IncomingFiles by lazy { IncomingFiles(appContext, library) }
 

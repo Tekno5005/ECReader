@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Square
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -71,6 +72,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.BuildConfig
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.isOpenedFiles
@@ -106,6 +108,7 @@ fun SettingsScreen(
     onOpenStats: () -> Unit,
     onOpenLeftovers: () -> Unit,
     onOpenPlugins: () -> Unit,
+    onOpenUpdate: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenThemes: () -> Unit,
     onOpenAppIcon: () -> Unit,
@@ -213,6 +216,7 @@ fun SettingsScreen(
             Group(string(R.string.settings_other)) {
                 Item(string(R.string.sync), Icons.Filled.Sync, onClick = onOpenSync)
                 Item(string(R.string.plugins), Icons.Filled.Extension, onClick = onOpenPlugins)
+                Item(string(R.string.app_update), Icons.Filled.SystemUpdate, value = BuildConfig.VERSION_NAME, onClick = onOpenUpdate)
                 Item(string(R.string.licenses), Icons.Filled.Info, onClick = onOpenLicenses)
             }
         }

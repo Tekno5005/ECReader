@@ -41,8 +41,8 @@ class OnlineException(message: String, cause: Throwable? = null) : Exception(mes
 enum class CoverSize(val code: String) { LIST("M"), LIBRARY("L") }
 
 /**
- * Open Library'de (openlibrary.org) kitap ve kapak arar. Uygulamanın yerel ağın dışına çıktığı tek yer burasıdır ve
- * yalnızca kullanıcı "Ara"ya basınca çalışır. Aranan başlık, yazar ya da ISBN dışında bir bilgi gönderilmez.
+ * Open Library'de (openlibrary.org) kitap ve kapak arar. Uygulama yerel ağın dışına yalnızca burada ve updates/Updates.kt
+ * içinde çıkar; burası yalnızca kullanıcı "Ara"ya basınca çalışır. Aranan başlık, yazar ya da ISBN dışında bir bilgi gönderilmez.
  */
 class OnlineBooks(context: Context) {
     private val dir = File(context.cacheDir, "online_covers")
