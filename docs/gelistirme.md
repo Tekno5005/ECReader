@@ -122,15 +122,17 @@ Biri kaybolursa kurulu uygulamalar bir daha güncellenemez; herkesin kaldırıp 
 depoya, sohbete veya ekran görüntüsüne girmez.
 
 ### Küçültme (R8)
-`app` modülünün sürüm APK'sı küçültülür: kullanılmayan kod ve kaynaklar atılır, kod sadeleştirilir. Deneme (debug) APK'sı
-küçültülmez; bu yüzden **yalnızca küçültmenin bozduğu bir şey deneme APK'sında görünmez, imzalı taslakta görünür.** GitHub
-her kod gönderiminde sürüm APK'sını da derler; yeşil işaret derlendiğini gösterir, çalıştığını göstermez.
+`app` ve `calis-plugin` modüllerinin sürüm APK'sı küçültülür: kullanılmayan kod ve kaynaklar atılır, kod sadeleştirilir.
+Deneme (debug) APK'sı küçültülmez; bu yüzden **yalnızca küçültmenin bozduğu bir şey deneme APK'sında görünmez, imzalı
+taslakta görünür.** GitHub her kod gönderiminde bu ikisinin sürüm APK'sını da derler; yeşil işaret derlendiğini gösterir,
+çalıştığını göstermez.
 
-- Kurallar `app/src/release/keepRules/ecreader.keep` dosyasındadır. Room, DataStore, WebView gibi kitaplıklar kendi
-  kurallarını getirir. Adıyla ya da yansımayla çağrılan yeni bir sınıf eklenirse buraya kural yazılır.
+- Kurallar `app/src/release/keepRules/ecreader.keep` ve `calis-plugin/src/release/keepRules/calis.keep` dosyalarındadır.
+  Room, DataStore, WebView gibi kitaplıklar kendi kurallarını getirir. Adıyla ya da yansımayla çağrılan yeni bir sınıf
+  eklenirse buraya kural yazılır.
 - Sınıf ve yöntem adları kısaltılmaz; çökme kaydı olduğu gibi okunur. Satır numarası gerekirse aynı etiketten derleyin ve
-  `app/build/outputs/mapping/release/mapping.txt` dosyasını `retrace` aracına verin.
-- Kitaplıkların yalnızca uygulamada olan dillerdeki çevirileri APK'ya girer (`localeFilters`).
+  modülün `build/outputs/mapping/release/mapping.txt` dosyasını `retrace` aracına verin.
+- Kitaplıkların yalnızca uygulamada olan dillerdeki çevirileri `app` APK'sına girer (`localeFilters`).
 - `manga-plugin` hiç küçültülmez; site eklentileri sınıflara adıyla bağlanır.
 
 ## 5. Arayüz dili

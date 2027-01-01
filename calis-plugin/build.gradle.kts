@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.tekno5005.ecreader.plugin.calis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
     signingConfigs {
         // Herkese açık deneme anahtarı: yalnızca debug APK'ları birbirinin üstüne kurulabilsin diye. Sürümler bununla imzalanmaz.
@@ -24,6 +24,14 @@ android {
             storePassword = "android"
             keyAlias = "deneme"
             keyPassword = "android"
+        }
+    }
+    buildTypes {
+        release {
+            // Kullanılmayan kodu ve kaynakları atar; kuralları src/release/keepRules, anlatımı docs/gelistirme.md, "Küçültme".
+            optimization {
+                enable = true
+            }
         }
     }
     compileOptions {
