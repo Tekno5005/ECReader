@@ -105,6 +105,9 @@ class AppContainer private constructor(val appContext: Context) {
 
     val foreground: Foreground by lazy { Foreground(this) }
 
+    /** Kütüphanenin penceresinde açık kitap; kendi penceresi olanlar için bkz. [BookActivity.isOpen]. */
+    var libraryWindowBook: Long? = null
+
     val sync: SyncManager by lazy { SyncManager(appContext, syncData, settings, appScope, ::releaseFolder) }
 
     val directSync: DirectSync by lazy { DirectSync(appContext, syncData, BookTransfer(appContext, library, offline, settings), settings, PairedDevices(appContext), appScope) }

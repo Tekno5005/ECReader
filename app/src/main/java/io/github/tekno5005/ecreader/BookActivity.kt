@@ -49,7 +49,7 @@ class BookActivity : WindowActivity() {
         fun isOpen(context: Context, bookId: Long): Boolean =
             context.getSystemService(ActivityManager::class.java).appTasks.any { task ->
                 try {
-                    bookOf(task.taskInfo.baseIntent) == bookId
+                    bookOf(task.taskInfo?.baseIntent) == bookId
                 } catch (e: IllegalArgumentException) {
                     false // pencere tam bu sırada kapandı
                 }

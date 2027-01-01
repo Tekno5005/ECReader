@@ -66,7 +66,7 @@ class OpenFileActivity : ComponentActivity() {
     }
 
     private fun show(bookId: Long) {
-        val inLibraryWindow = container.library.isOpened(bookId) && !BookActivity.isOpen(this, bookId)
+        val inLibraryWindow = container.libraryWindowBook == bookId
         startActivity(if (inLibraryWindow) Intent(this, AppActivity::class.java) else BookActivity.intent(this, bookId))
         finish()
     }

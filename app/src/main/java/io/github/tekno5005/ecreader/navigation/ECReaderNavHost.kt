@@ -13,6 +13,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -151,8 +152,13 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
             Routes.READER,
             arguments = listOf(navArgument("bookId") { type = NavType.LongType }),
         ) { entry ->
+            val bookId = entry.arguments?.getLong("bookId") ?: -1L
+            DisposableEffect(bookId) {
+                container.libraryWindowBook = bookId
+                onDispose { container.libraryWindowBook = null }
+            }
             ReaderScreen(
-                bookId = entry.arguments?.getLong("bookId") ?: -1L,
+                bookId = bookId,
                 container = container,
                 onBack = { close(Routes.READER) },
             )
