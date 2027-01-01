@@ -134,17 +134,17 @@ fun ReaderPanels(
     }
 }
 
+/** Kelimeyi "Sözlüğüm"den çıkarır ve söyler. */
+suspend fun removeWord(context: Context, words: WordService, word: String) {
+    words.remove(word)
+    Toast.makeText(context, string(R.string.word_removed, word), Toast.LENGTH_SHORT).show()
+}
+
 /** Kelimeyi "Sözlüğüm"e ekler ve sonucu söyler. */
 suspend fun addWord(context: Context, words: WordService, word: WordContext, bookId: Long, bookTitle: String) {
     val added = words.add(word, bookId, bookTitle)
     val text = if (added) string(R.string.word_added, word.word) else string(R.string.word_already_added, word.word)
     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-}
-
-/** Kelimeyi "Sözlüğüm"den çıkarır ve söyler. */
-suspend fun removeWord(context: Context, words: WordService, word: String) {
-    words.remove(word)
-    Toast.makeText(context, string(R.string.word_removed, word), Toast.LENGTH_SHORT).show()
 }
 
 /** Kitap açılamadığında ekranın ortasındaki açıklama. */

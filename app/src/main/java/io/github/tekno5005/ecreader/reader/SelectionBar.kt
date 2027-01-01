@@ -260,20 +260,22 @@ fun SelectionBar(
     BackHandler(onBack = ::close)
     // Seçim değişirken çubuk gizlenir; yeniden çıkacağı zaman sorulur, yanıt gelince düğmeleri belli olarak çıkar.
     val info = produceState<SelectionInfo?>(null, mode, mode.shown) { value = if (mode.shown) read() else null }.value
+    val touched = info?.highlights
+    val savedWord = info?.savedWord
     SelectedText(
         settings, mode, mode.selection,
         ready = mode.shown && !SelectionMenu.touching,
-        visible = mode.shown && info != null,
-        onDelete = info?.highlights?.takeIf { it.isNotEmpty() }?.let { touched ->
+        visible = mode.shown && touched != null,
+        onDelete = if (touched.isNullOrEmpty()) null else {
             {
                 close()
                 onDelete(touched)
             }
         },
-        onRemoveWord = info?.savedWord?.let { word ->
+        onRemoveWord = if (savedWord == null) null else {
             {
                 close()
-                onRemoveWord(word)
+                onRemoveWord(savedWord)
             }
         },
     ) { action, color ->
