@@ -30,10 +30,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 26, apk: yeni, betik: epub.py CONTINUOUS}
-          - {api: 26, apk: duz, betik: epub.py CONTINUOUS}
-          - {api: 35, apk: yeni, betik: guncelle.py e019}
-          - {api: 35, apk: yeni, betik: guncelle.py e017}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 0}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 1}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 2}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 3}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 4}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 5}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 6}
+          - {api: 29, apk: yeni, betik: okuma.py HORIZONTAL 7}
+          - {api: 29, apk: duz, betik: okuma.py HORIZONTAL 0}
+          - {api: 29, apk: duz, betik: okuma.py HORIZONTAL 1}
+          - {api: 29, apk: duz, betik: okuma.py HORIZONTAL 2}
+          - {api: 29, apk: duz, betik: okuma.py HORIZONTAL 3}
     name: ${{ matrix.betik }} api${{ matrix.api }} ${{ matrix.apk }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40

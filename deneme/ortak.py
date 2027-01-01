@@ -88,11 +88,12 @@ def prefs(**kw):
     open('/tmp/p','wb').write(out); adb('push','/tmp/p','/data/local/tmp/p'); sh('chmod 644 /data/local/tmp/p')
     ic(f"mkdir -p files/datastore; cp /data/local/tmp/p files/datastore/settings.preferences_pb")
 SINIF='ClassNotFoundException|NoClassDefFoundError|NoSuchMethod|NoSuchField|VerifyError|AbstractMethodError|IncompatibleClassChange|IllegalAccessError|ExceptionInInitializer|UnsatisfiedLink'
-COKME=[]; SINIFLAR=[]
+COKME=[]; SINIFLAR=[]; OLAY=[]
 def topla():
     """Gunlugu biriktirip temizler: aradaki cokmeler kaybolmasin (Java ve yerel)."""
     c=sh('logcat -d -b crash'); (COKME.append(c) if re.search(r'(Process: |>>> )'+re.escape(P),c) else None)
-    SINIFLAR.extend(l for l in sh('logcat -d').splitlines() if re.search(SINIF,l)); sh('logcat -c')
+    OLAY.extend(l for l in sh('logcat -d -b events').splitlines() if P in l and re.search('am_(crash|anr|proc_died|kill|low_memory)',l) and 'stop '+P not in l)
+    SINIFLAR.extend(l for l in sh('logcat -d').splitlines() if re.search(SINIF,l)); sh('logcat -c; logcat -b events -c')
 def onde(): return P in sh('dumpsys activity activities | grep -iE "mResumedActivity|topResumedActivity|ResumedActivity:"')
 KEYS={}; EK={}
 def words(*ws):
@@ -172,6 +173,7 @@ def end():
     c=sh('logcat -d -s chromium:E'); print('chromium hatalari:',c[-900:]); topla()
     ok('cokme yok',not COKME); print('\n'.join(COKME)[:9000])
     x=sh(f'dumpsys activity exit-info {P}') if api>=30 else ''; x=[l.strip() for l in x.splitlines() if 'reason=' in l]; print('CIKISLAR',{r:sum(r in l for l in x) for r in sorted({re.search(r'reason=\d+ \([^)]*\)',l).group(0) for l in x if re.search(r'reason=\d+ \([^)]*\)',l)})})
+    print('OLAYLAR',*OLAY[:40],sep='\n')
     print('SINIF HATALARI',len(SINIFLAR),*SINIFLAR[:20],sep='\n')
     print('\nSONUC API',api,APK,sys.argv,'KALAN:',fails); sys.exit(bool(fails))
 # --- kitaplar
