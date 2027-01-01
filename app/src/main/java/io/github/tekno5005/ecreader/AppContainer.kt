@@ -10,12 +10,14 @@ import android.net.Uri
 import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.AnnotationRepository
 import io.github.tekno5005.ecreader.data.AppDatabase
+import io.github.tekno5005.ecreader.data.ChosenCovers
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.READ_WRITE
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.incoming.IncomingFiles
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.offline.OfflineNetwork
+import io.github.tekno5005.ecreader.online.OnlineBooks
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
 import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
@@ -65,10 +67,14 @@ class AppContainer private constructor(val appContext: Context) {
             db = database,
             scanner = FolderScanner(appContext.contentResolver),
             metadata = BookMetadataExtractor(appContext, { readium }, converted),
+            chosenCovers = ChosenCovers(appContext),
             appScope = appScope,
             releaseFolder = ::releaseFolder,
         )
     }
+
+    /** İnternetten kapak ve kitap bilgisi. */
+    val onlineBooks: OnlineBooks by lazy { OnlineBooks(appContext) }
 
     val incoming: IncomingFiles by lazy { IncomingFiles(appContext, library) }
 

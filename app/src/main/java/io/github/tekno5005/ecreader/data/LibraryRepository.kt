@@ -42,6 +42,7 @@ class LibraryRepository(
     private val db: AppDatabase,
     private val scanner: FolderScanner,
     private val metadata: BookMetadataExtractor,
+    private val chosenCovers: ChosenCovers,
     /** Uygulama ömrü boyunca yaşayan kapsam: kapak üretimi ekran değişse de sürsün. */
     private val appScope: CoroutineScope,
     /** Klasör iznini bırakır; başka kullanan varsa izin kalır. */
@@ -57,8 +58,8 @@ class LibraryRepository(
 
     val books: Flow<List<LibraryBook>> =
         combine(
-            dao.observeBooks(), marksDao.observeMarks(), marksDao.observeShelfBooks(), seriesDao.observe(),
-        ) { books, marks, shelfBooks, seriesBooks ->
+            dao.observeBooks(), marksDao.observeMarks(), marksDao.observeShelfBooks(), seriesDao.observe(), chosenCovers.files,
+        ) { books, marks, shelfBooks, seriesBooks, covers ->
             val marksByKey = marks.associateBy { it.bookKey }
             val seriesByKey = seriesBooks.associate { it.bookKey to it.series }
             val shelvesByKey = shelfBooks.groupBy({ it.bookKey }, { it.shelfId })
@@ -66,12 +67,13 @@ class LibraryRepository(
                 val key = book.knownKey()
                 val m = marksByKey[key]
                 LibraryBook(
-                    book = book.withCustom(m),
+                    book = book.withCustom(m, covers[key]),
                     originalTitle = book.title,
                     originalAuthor = book.author,
                     originalSeriesIndex = book.seriesIndex,
                     seriesIndexGiven = m?.customSeriesIndex != null,
                     coverHidden = m?.coverHidden == true,
+                    coverChosen = key in covers,
                     favorite = m?.favorite == true,
                     toRead = m?.toRead == true,
                     finished = m?.finished == true,
@@ -85,8 +87,9 @@ class LibraryRepository(
     val folders: Flow<List<FolderEntity>> = dao.observeFolders()
 
     /** Kullanıcının kitap bilgisinde yaptığı değişiklikler uygulanmış kitap. */
-    suspend fun book(id: Long): BookEntity? =
-        dao.book(id)?.let { it.withCustom(marksDao.marks(it.knownKey())) }
+    suspend fun book(id: Long): BookEntity? = withContext(Dispatchers.IO) {
+        dao.book(id)?.let { it.withCustom(marksDao.marks(it.knownKey()), chosenCovers.all()[it.knownKey()]) }
+    }
 
     /** Kullanıcı başlığı değiştirdiyse o, değilse null. */
     suspend fun customTitle(book: BookEntity): String? = marksDao.marks(book.knownKey())?.customTitle
@@ -96,11 +99,11 @@ class LibraryRepository(
     private fun keyOf(fingerprint: String?, documentUri: String): String =
         fingerprint?.takeIf { it.isNotEmpty() } ?: "uri:$documentUri"
 
-    private fun BookEntity.withCustom(m: BookMarksEntity?): BookEntity = if (m == null) this else copy(
-        title = m.customTitle ?: title,
-        author = if (m.customAuthor != null) m.customAuthor.ifEmpty { null } else author,
-        seriesIndex = m.customSeriesIndex ?: seriesIndex,
-        coverPath = if (m.coverHidden) null else coverPath,
+    private fun BookEntity.withCustom(m: BookMarksEntity?, chosenCover: File?): BookEntity = copy(
+        title = m?.customTitle ?: title,
+        author = if (m?.customAuthor != null) m.customAuthor.ifEmpty { null } else author,
+        seriesIndex = m?.customSeriesIndex ?: seriesIndex,
+        coverPath = if (m?.coverHidden == true) null else chosenCover?.path ?: coverPath,
     )
 
     // --- İşaretler, raflar ve seriler ---
@@ -123,6 +126,17 @@ class LibraryRepository(
             updateMarks(bookId, change)
             if (marksDao.marks(key)?.customSeriesIndex != index) seriesDao.touch(key, System.currentTimeMillis())
         }
+    }
+
+    /**
+     * @param image kitabın yeni kapağı; null = dosyadaki kapağa dönülür
+     * @throws IOException kaydedilemedi
+     */
+    suspend fun chooseCover(bookId: Long, image: File?) = withContext(Dispatchers.IO) {
+        val book = dao.book(bookId) ?: return@withContext
+        // Parmak izi yoksa kapak kitaba bağlanamaz.
+        val key = computeKey(book).takeUnless { it.startsWith("uri:") } ?: throw IOException("kitabın dosyası şu an okunamıyor")
+        chosenCovers.set(key, image)
     }
 
     /**
@@ -298,7 +312,7 @@ class LibraryRepository(
     }
 
     /**
-     * Konumu, notları, işaretleri, rafları ve seriyi yeni anahtara taşır.
+     * Konumu, notları, işaretleri, seçilen kapağı, rafları ve seriyi yeni anahtara taşır.
      *
      * @param notesChangedAt notların yeni değişiklik zamanı. Verilmezse notlar diğer cihazlarda taşınmaz; orada
      * dosyanın eski kopyası duruyor olabilir.
@@ -315,6 +329,7 @@ class LibraryRepository(
             marksDao.upsertMarks(current.copy(bookKey = to, shelfDecided = current.shelfDecided || old.shelfDecided))
             marksDao.deleteMarks(from)
         }
+        chosenCovers.move(from, to)
         marksDao.moveShelves(from, to)
         marksDao.deleteShelves(from)
         seriesDao.find(from)?.let { old ->

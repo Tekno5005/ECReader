@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.text.Collator
 import java.util.Locale
 
@@ -250,7 +251,15 @@ class LibraryViewModel(
     }
 
     /** Dosyadaki bilgiyle aynı olan alan özel değer olarak saklanmaz. */
-    fun editInfo(item: LibraryBook, title: String, author: String, seriesIndex: Double?, toRead: Boolean, coverHidden: Boolean) {
+    fun editInfo(
+        item: LibraryBook,
+        title: String,
+        author: String,
+        seriesIndex: Double?,
+        toRead: Boolean,
+        coverHidden: Boolean,
+        cover: CoverChange,
+    ) {
         viewModelScope.launch {
             repo.updateInfo(item.id) {
                 it.copy(
@@ -265,6 +274,15 @@ class LibraryViewModel(
                     toRead = toRead,
                     coverHidden = coverHidden,
                 )
+            }
+            try {
+                when (cover) {
+                    CoverChange.Keep -> Unit
+                    CoverChange.FromFile -> repo.chooseCover(item.id, null)
+                    is CoverChange.Chosen -> repo.chooseCover(item.id, cover.image)
+                }
+            } catch (e: IOException) {
+                notify("Kapak kaydedilemedi: ${e.message}.")
             }
         }
     }

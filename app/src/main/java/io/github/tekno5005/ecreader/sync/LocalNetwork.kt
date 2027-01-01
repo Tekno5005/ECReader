@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Cihazın bağlı olduğu Wi-Fi ya da kendi açtığı erişim noktası. Doğrudan eşitleme yalnızca buradaki adreslerle
- * konuşur: internet izni olsa da uygulama yerel ağın dışına bağlanmaz ve dışarıdan bağlantı kabul etmez.
+ * konuşur: yerel ağın dışına bağlanmaz ve dışarıdan bağlantı kabul etmez.
  */
 class LocalNetwork(context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)

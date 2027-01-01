@@ -12,8 +12,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Aynı Wi-Fi'daki cihazlarla doğrudan eşitleme. Android yerel ağı da internet iznine bağlar; uygulama yerel ağın
-         dışına bağlanmaz (bkz. sync/LocalNetwork.kt, reader/epub/BookNetwork.kt). -->
+    <!-- Aynı Wi-Fi'daki cihazlarla doğrudan eşitleme (Android yerel ağı da internet iznine bağlar; bkz. sync/LocalNetwork.kt)
+         ve kullanıcı isteyince openlibrary.org'dan kitap bilgisi ve kapak (bkz. online/OnlineBooks.kt). Uygulama yerel ağın
+         dışında başka bir yere bağlanmaz, kitaplar internete çıkamaz (bkz. reader/epub/BookNetwork.kt). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
