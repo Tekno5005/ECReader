@@ -42,3 +42,19 @@ jobs:
           path: calis-plugin/build/outputs/apk/debug/calis-plugin-debug.apk
           archive: false
           if-no-files-found: error
+  # GECICI: dal hazir olunca silinir.
+  manifest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./gradlew --no-daemon :calis-plugin:assembleRelease :app:processReleaseMainManifest
+      - run: |
+          A="$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          "$A" dump permissions calis-plugin/build/outputs/apk/release/calis-plugin-release-unsigned.apk
+          echo "== calis bitti"
+          M=$(find app/build/intermediates -name AndroidManifest.xml -path '*elease*' | head -1); echo "$M"; grep -A10 'FileProvider\|REQUEST_INSTALL' "$M"
