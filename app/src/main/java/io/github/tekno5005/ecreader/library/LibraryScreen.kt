@@ -116,7 +116,7 @@ fun LibraryScreen(
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    // Açılışta bekletilen arka plan işlerini başlatır (bkz. AppActivity).
+    // Açılışta bekletilen arka plan işlerini başlatır (bkz. WindowActivity).
     ReportDrawnWhen { state.loaded }
 
     // Ekran her öne geldiğinde yeniden bakılır: eklenti kurulmuş, kaldırılmış veya kapatılmış olabilir.

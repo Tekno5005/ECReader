@@ -37,6 +37,7 @@ class VisibleText(val unit: Int, val before: String, val after: String)
 /** EPUB'un seslendirilecek metni; her bölüm bir birimdir. */
 class EpubSpeech(
     private val publication: Publication,
+    override val bookId: Long,
     override val key: String,
     override val title: String,
     private val savePosition: (Locator) -> Unit,

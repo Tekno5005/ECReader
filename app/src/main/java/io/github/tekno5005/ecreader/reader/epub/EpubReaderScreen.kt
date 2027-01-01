@@ -229,7 +229,7 @@ private fun EpubContent(
     CountReadingTime(container.readingTimer)
 
     val speechSource = remember(ready.publication) {
-        EpubSpeech(ready.publication, "epub:$bookId", ready.title, vm::savePosition)
+        EpubSpeech(ready.publication, bookId, "epub:$bookId", ready.title, vm::savePosition)
     }
     ReadAloudLifecycle(readAloud, speechSource.key)
     val speech = readAloud.stateFor(speechSource.key)

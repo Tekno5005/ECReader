@@ -16,6 +16,7 @@ class PdfPlace(val range: IntRange, val fraction: Float)
 /** PDF'in metin katmanı (Android 15+); her sayfa bir birimdir. */
 class PdfSpeech(
     private val doc: PagedDocument,
+    override val bookId: Long,
     override val key: String,
     override val title: String,
     private val savePosition: (page: Int, fraction: Float, progress: Float) -> Unit,

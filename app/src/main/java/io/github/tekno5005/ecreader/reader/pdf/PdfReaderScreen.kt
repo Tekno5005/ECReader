@@ -220,7 +220,7 @@ private fun PdfPages(
     CountReadingTime(container.readingTimer)
 
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
-    val speechSource = remember(doc) { PdfSpeech(doc, "pdf:$bookId", ready.title, vm::savePosition) }
+    val speechSource = remember(doc) { PdfSpeech(doc, bookId, "pdf:$bookId", ready.title, vm::savePosition) }
     ReadAloudLifecycle(readAloud, speechSource.key)
     val speech = readAloud.stateFor(speechSource.key)
     var mark by remember(doc) { mutableStateOf<SpokenMark?>(null) }

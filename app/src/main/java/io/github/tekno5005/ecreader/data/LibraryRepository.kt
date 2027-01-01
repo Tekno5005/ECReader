@@ -311,6 +311,8 @@ class LibraryRepository(
         if (open) opened.add(bookId) else opened.remove(bookId)
     }
 
+    fun isOpened(bookId: Long): Boolean = bookId in opened
+
     /**
      * [write] ile dosyanın içeriğini değiştirir. İçerik değişince parmak izi de değiştiğinden konum, notlar,
      * işaretler, raflar ve seri yeni anahtara taşınır.

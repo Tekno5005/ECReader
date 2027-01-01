@@ -103,6 +103,8 @@ class AppContainer private constructor(val appContext: Context) {
 
     private val syncData: SyncData by lazy { SyncData(database, library, offline) }
 
+    val foreground: Foreground by lazy { Foreground(this) }
+
     val sync: SyncManager by lazy { SyncManager(appContext, syncData, settings, appScope, ::releaseFolder) }
 
     val directSync: DirectSync by lazy { DirectSync(appContext, syncData, BookTransfer(appContext, library, offline, settings), settings, PairedDevices(appContext), appScope) }

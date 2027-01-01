@@ -6,6 +6,7 @@
 package io.github.tekno5005.ecreader.reader
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +53,8 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
     val lookup by produceState<Lookup>(Lookup.Loading, bookId) {
         value = container.library.book(bookId)?.let { Lookup.Found(it) } ?: Lookup.Missing
     }
+    // Kitabın kendi penceresinde, açılışta bekletilen arka plan işlerini başlatır (bkz. WindowActivity).
+    ReportDrawnWhen { lookup != Lookup.Loading }
     val pageColors by container.settings.pageColors.collectAsStateWithLifecycle(initialValue = null)
     when (val l = lookup) {
         Lookup.Loading -> Box(Modifier.fillMaxSize()) {

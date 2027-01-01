@@ -21,6 +21,7 @@ class NovelSpeech(
     override val key: String,
 ) : SpeechSource {
     override val title: String = novel.title
+    override val bookId: Long? = null
     override val locale: Locale? = null
     override val unitCount: Int = novel.chapters.size
 

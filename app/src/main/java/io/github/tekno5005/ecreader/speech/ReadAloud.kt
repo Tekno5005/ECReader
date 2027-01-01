@@ -45,6 +45,9 @@ interface SpeechSource {
     /** Hangi ekranın okuması olduğunu belirler. */
     val key: String
     val title: String
+
+    /** Kütüphanedeki kitabın numarası; kendi penceresi olabilir. Web romanda null. */
+    val bookId: Long?
     val locale: Locale?
     val unitCount: Int
 
@@ -59,6 +62,7 @@ class Spoken(val unit: Int, val index: Int, val sentence: Sentence)
 data class SpeechState(
     val key: String,
     val title: String,
+    val bookId: Long?,
     val playing: Boolean,
     val current: Spoken? = null,
     /** Okuma bir sorunla durduysa. */
@@ -82,8 +86,8 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     private val _state = MutableStateFlow<SpeechState?>(null)
     val state: StateFlow<SpeechState?> = _state
 
-    /** Ekrandaki okuyucu sayısı (geçişte kısa süre iki); sıfırsa konumu okuma kaydeder. */
-    var viewers = 0
+    /** Ekrandaki okuyucuların [SpeechSource.key]'leri; okunan kitabınki yoksa konumu okuma kaydeder. */
+    val viewers = mutableListOf<String>()
 
     private var source: SpeechSource? = null
     private var tts: TextToSpeech? = null
@@ -107,7 +111,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     fun start(source: SpeechSource, unit: Int, pick: (List<Sentence>) -> Int) {
         stop()
         this.source = source
-        _state.value = SpeechState(source.key, source.title, playing = true)
+        _state.value = SpeechState(source.key, source.title, source.bookId, playing = true)
         ReadAloudService.start(context)
         startJob = scope.launch {
             try {
@@ -279,7 +283,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val item = queued[id] ?: return
         wakeLock.acquire(WAKE_MS)
         _state.value = _state.value?.copy(current = item)
-        if (viewers == 0) source?.save(item.unit, item.sentence)
+        source?.let { if (it.key !in viewers) it.save(item.unit, item.sentence) }
         units.keys.retainAll { it in item.unit - 1..item.unit + 1 }
     }
 

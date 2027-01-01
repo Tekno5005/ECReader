@@ -150,7 +150,7 @@ fun ReaderMessage(text: String, onBack: () -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
-                TextButton(onClick = onBack) { Text(string(R.string.back_to_library)) }
+                TextButton(onClick = onBack) { Text(string(R.string.back)) }
             }
         }
     }

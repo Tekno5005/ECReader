@@ -24,6 +24,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.tekno5005.ecreader.AppActivity
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.BookActivity
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +63,6 @@ class ReadAloudService : Service() {
                     if (action == ACTION_CLOSE) readAloud.stop()
                 }
             })
-            setSessionActivity(openApp())
             isActive = true
         }
     }
@@ -71,7 +71,7 @@ class ReadAloudService : Service() {
         // Android, servis başlatılınca birkaç saniye içinde bildirimi bekler; okuma çoktan bitmiş olsa bile.
         val now = readAloud.state.value
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
-        ServiceCompat.startForeground(this, NOTIFICATION, notification(now?.title.orEmpty(), now?.playing == true), type)
+        ServiceCompat.startForeground(this, NOTIFICATION, notification(now?.title.orEmpty(), now?.playing == true, openReader(now?.bookId)), type)
         when (intent?.action) {
             ACTION_TOGGLE -> readAloud.toggle()
             ACTION_NEXT -> readAloud.next()
@@ -82,9 +82,9 @@ class ReadAloudService : Service() {
             watching = true
             scope.launch {
                 readAloud.state
-                    .map { s -> s?.takeIf { it.message == null }?.let { it.title to it.playing } }
+                    .map { s -> s?.takeIf { it.message == null }?.copy(current = null) }
                     .distinctUntilChanged()
-                    .collect { shown -> if (shown == null) close() else show(shown.first, shown.second) }
+                    .collect { shown -> if (shown == null) close() else show(shown.title, shown.playing, openReader(shown.bookId)) }
             }
         }
         return START_NOT_STICKY
@@ -97,7 +97,8 @@ class ReadAloudService : Service() {
         stopSelf()
     }
 
-    private fun show(title: String, playing: Boolean) {
+    private fun show(title: String, playing: Boolean, reader: PendingIntent) {
+        session.setSessionActivity(reader)
         session.setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
@@ -118,15 +119,15 @@ class ReadAloudService : Service() {
                 )
                 .build(),
         )
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(title, playing))
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(title, playing, reader))
     }
 
-    private fun notification(title: String, playing: Boolean): Notification =
+    private fun notification(title: String, playing: Boolean, reader: PendingIntent): Notification =
         Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
             .setContentTitle(title)
             .setContentText(string(R.string.read_aloud))
-            .setContentIntent(openApp())
+            .setContentIntent(reader)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(playing)
             .addAction(action(android.R.drawable.ic_media_previous, string(R.string.previous_sentence), ACTION_PREVIOUS))
@@ -148,11 +149,19 @@ class ReadAloudService : Service() {
         return Notification.Action.Builder(Icon.createWithResource(this, icon), label, pending).build()
     }
 
-    private fun openApp(): PendingIntent =
-        PendingIntent.getActivity(this, 0, Intent(this, AppActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    /** Okunan kitabın penceresi. */
+    private fun openReader(bookId: Long?): PendingIntent {
+        val window = if (bookId != null && BookActivity.isOpen(this, bookId)) BookActivity.intent(this, bookId) else Intent(this, AppActivity::class.java)
+        return PendingIntent.getActivity(this, 0, window, PendingIntent.FLAG_IMMUTABLE)
+    }
 
-    /** Uygulama son kullanılanlardan atıldı. */
-    override fun onTaskRemoved(rootIntent: Intent?) = readAloud.stop()
+    /** Pencerelerden biri kapandı ya da son uygulamalardan atıldı; okunan kitabınkiyse okuma da biter. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val reading = readAloud.state.value?.bookId
+        val removed = BookActivity.bookOf(rootIntent)
+        val readingRemoved = if (removed != null) removed == reading else reading == null || !BookActivity.isOpen(this, reading)
+        if (readingRemoved) readAloud.stop()
+    }
 
     override fun onDestroy() {
         scope.cancel()
