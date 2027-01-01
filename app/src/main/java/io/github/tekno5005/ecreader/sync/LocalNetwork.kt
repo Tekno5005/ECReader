@@ -47,10 +47,17 @@ class LocalNetwork(context: Context) {
             socket.connect(address, CONNECT_MS)
         } catch (e: IOException) {
             socket.drop()
-            throw IOException(string(R.string.sync_device_silent), e)
+            throw IOException(string(if (throughVpn()) R.string.sync_vpn_on else R.string.sync_device_silent), e)
         }
         return socket
     }
+
+    /**
+     * Bu cihazda uygulamanın trafiği VPN'den mi geçiyor? VPN'lerin çoğu uygulamayı yerel ağdan iki yönde de keser.
+     * Diğer cihazın VPN'i buradan görülmez.
+     */
+    private fun throughVpn(): Boolean =
+        connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
 
     /** Mobil ağ ve VPN dışındaki arayüzlerin adresleri. */
     private fun addresses(): List<InterfaceAddress> {

@@ -711,7 +711,8 @@
     </plurals>
     <string name="not_synced_yet">Not synced yet</string>
     <string name="sync_address_outside">The address isn\'t on this network</string>
-    <string name="sync_device_silent">The device didn\'t answer</string>
+    <string name="sync_device_silent">The device didn\'t answer; if a VPN is on there, turn it off</string>
+    <string name="sync_vpn_on">A VPN is on on this device; turn it off and try again</string>
     <string name="sync_time_up">Time ran out</string>
     <string name="sync_announce_failed">Couldn\'t announce the device on the network (error %1$s)</string>
     <string name="sync_discover_failed">Couldn\'t look for devices on the network (error %1$s)</string>
