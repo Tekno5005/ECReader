@@ -207,7 +207,7 @@
     <string name="choose_this_book">Bu kitabı seç</string>
     <string name="no_cover">kapak yok</string>
     <string name="page_color">Sayfa rengi</string>
-    <string name="page_color_hint">Kitap, dosya türünün renginde açılır. “Temaya göre” seçiliyse sayfa Gece ve Sepya temasında o renge döner, Açık ve Sistem\'de kendi renginde kalır.</string>
+    <string name="page_color_hint">Kitap, dosya türünün renginde açılır. “Temaya göre” seçiliyse sayfa Gece ve Sepya temasında o renge döner, Açık ve Sistem\'de kendi renginde kalır. Eklentilerin resimli bölümleri çizgi romanın rengine uyar.</string>
     <string name="move_up">Yukarı taşı</string>
     <string name="move_down">Aşağı taşı</string>
     <string name="new_series">Yeni seri</string>
