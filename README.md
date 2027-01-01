@@ -47,6 +47,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
   sayfa kaydırıcısı, tam ekran.
 - **EPUB okuyucu:** sayfalı veya kaydırmalı görünüm, kenara dokunarak sayfa çevirme, içindekiler.
 - **Kaldığın yeri hatırlama:** konum dosyanın parmak iziyle saklanır; dosya taşınsa da korunur.
+  Kitap açıkken eşitleme diğer cihazdan daha yeni bir yer getirirse nereden devam edileceği sorulur.
 - **Sözlük:** okurken bir kelimeye uzun basınca çevrimdışı İngilizce → Türkçe
   karşılığı gösterilir; kelime geçtiği cümleyle birlikte "Sözlüğüm"e eklenir.
   (EPUB: seçim menüsünde "Çevir" / "Sözlüğe ekle"; kelime zaten ekliyse "Sözlükten çıkar", bütün cümleleriyle çıkarır. PDF: Android 15+ ve metin katmanı gerekir.)
