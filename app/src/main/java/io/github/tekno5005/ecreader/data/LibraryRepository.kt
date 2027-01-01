@@ -460,6 +460,11 @@ class LibraryRepository(
             .map { SharedFile(it.knownKey(), it.fileName, it.format, it.sizeBytes, older[it.knownKey()].orEmpty()) }
     }
 
+    /** Kitabın dosyası bu cihazda silinmiş; yeri değişip yeniden bulunan sayılmaz. */
+    suspend fun isRemoved(key: String): Boolean = withContext(Dispatchers.IO) {
+        key in dao.removedKeys() && dao.countWithFingerprint(key) == 0
+    }
+
     /**
      * Diğer cihazın dosyalarından bu cihazda eksik olanlar. Burada silinmiş kitap, burada yenilenmiş dosyanın eski hâli ve
      * şu an okuyucuda açık olan kitabın yeni hâli istenmez.

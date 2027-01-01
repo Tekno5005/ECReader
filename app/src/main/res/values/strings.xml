@@ -691,7 +691,7 @@
     <string name="pair_device">Pair a device</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_books">Transfer book files too</string>
-    <string name="sync_books_hint">Books that are on one device but not on the other are copied. They are kept inside the app, in the “Opened files” folder. A book deleted on one device isn\'t deleted on the other. Both devices must have this on.</string>
+    <string name="sync_books_hint">Books that are on one device but not on the other are copied. They are kept inside the app, in the “Opened files” folder. A novel downloaded on both devices gets its missing chapters. A book deleted on one device isn\'t deleted on the other. Both devices must have this on.</string>
     <plurals name="sync_removed_books">
         <item quantity="one">%1$s book deleted on this device doesn\'t come back with sync.</item>
         <item quantity="other">%1$s books deleted on this device don\'t come back with sync.</item>
@@ -704,10 +704,16 @@
     <string name="syncing">Syncing…</string>
     <string name="sync_receiving_book">Receiving book (%1$s/%2$s)</string>
     <string name="sync_sending_book">Sending book (no. %1$s)</string>
+    <string name="sync_receiving_chapters">Receiving missing chapters</string>
+    <string name="sync_sending_chapters">Sending missing chapters</string>
     <string name="sync_keep_open">Keep ECReader open on both devices until it finishes.</string>
     <plurals name="sync_books_received">
         <item quantity="one">%1$s book file received.</item>
         <item quantity="other">%1$s book files received.</item>
+    </plurals>
+    <plurals name="sync_chapters_received">
+        <item quantity="one">%1$s missing chapter received.</item>
+        <item quantity="other">%1$s missing chapters received.</item>
     </plurals>
     <plurals name="sync_books_no_space">
         <item quantity="one">%1$s book wasn\'t taken because there is no space on this device.</item>

@@ -66,17 +66,16 @@ data class OfflineBook(
         chapters.filter { (it.stale || it.id !in have) && it.id !in failed }
 
     /**
-     * Kaynaktaki güncel liste. Adresler sıraya bağlı olabildiği için (araya bölüm eklenince adres başka bölümü
-     * gösterir) önce adı tek olan bölümler adlarıyla, kalanlar adresleriyle eşlenir. Kaynaktan kalkan ama
-     * indirilmiş bölümler silinmez, yerlerinde kalır.
+     * [items]'daki bölümlerin buradaki karşılıkları. Adresler sıraya bağlı olabildiği için (araya bölüm eklenince adres
+     * başka bölümü gösterir) önce adı tek olan bölümler adlarıyla, kalanlar adresleriyle eşlenir.
      */
-    fun updated(fresh: NovelDetails, have: Set<Int>): OfflineBook {
+    private fun match(items: List<ChapterItem>): Array<OfflineChapter?> {
         val same = chapters.associateBy { it.url to it.title }
         val oldTitles = chapters.groupBy { it.title }
-        val newTitles = fresh.chapters.groupingBy { it.title }.eachCount()
+        val newTitles = items.groupingBy { it.title }.eachCount()
         val taken = HashSet<Int>()
-        val matched = arrayOfNulls<OfflineChapter>(fresh.chapters.size)
-        fun pass(find: (ChapterItem) -> OfflineChapter?) = fresh.chapters.forEachIndexed { i, item ->
+        val matched = arrayOfNulls<OfflineChapter>(items.size)
+        fun pass(find: (ChapterItem) -> OfflineChapter?) = items.forEachIndexed { i, item ->
             if (matched[i] == null) find(item)?.takeIf { taken.add(it.id) }?.let { matched[i] = it }
         }
         pass { same[it.url to it.title] }
@@ -84,7 +83,13 @@ data class OfflineBook(
         val byUrl = chapters.filter { it.id !in taken }.associateBy { it.url }
         // Adres aynı, ad farklı: ad düzeltilmiş de olabilir, adres başka bölüme geçmiş de; metin yeniden alınır.
         pass { byUrl[it.url] }
+        return matched
+    }
 
+    /** Kaynaktaki güncel liste. Kaynaktan kalkan ama indirilmiş bölümler silinmez, yerlerinde kalır. */
+    fun updated(fresh: NovelDetails, have: Set<Int>): OfflineBook {
+        val matched = match(fresh.chapters)
+        val taken = matched.mapNotNullTo(HashSet()) { it?.id }
         var next = nextId
         val result = fresh.chapters.mapIndexedTo(ArrayList()) { i, item ->
             val old = matched[i]
@@ -121,6 +126,45 @@ data class OfflineBook(
         val added = if (autoUpdate && complete) known.filter { it >= nextId } else emptyList()
         return after.copy(news = news.filterTo(HashSet()) { it in known } + added)
     }
+
+    fun chapterList(have: Set<Int>) = ChapterList(
+        checkedAt, chapters.map { ChapterList.Item(it.id, it.url, it.title, ready = it.id in have && !it.stale) },
+    )
+
+    /**
+     * Aynı kitabın diğer cihazdaki listesiyle birleşmiş hâli: kaynağa sonra bakan cihazın listesi geçerlidir. Diğer liste
+     * eskiyse ondan yalnızca burada olmayan inmiş bölümler, oradaki yerlerine eklenir (kaynaktan kalkmış olabilirler).
+     */
+    fun joined(other: ChapterList, have: Set<Int>): OfflineBook {
+        if (other.checkedAt > checkedAt) {
+            return updatedWithNews(details().copy(chapters = other.items()), have).copy(checkedAt = other.checkedAt)
+        }
+        val matched = match(other.items())
+        val result = ArrayList(chapters)
+        var next = nextId
+        var before: Int? = null
+        other.chapters.forEachIndexed { i, item ->
+            val own = matched[i]?.id
+            if (own == null && item.ready) {
+                result.add(result.indexOfFirst { it.id == before } + 1, OfflineChapter(next, item.url, item.title))
+                before = next++
+            } else if (own != null) {
+                before = own
+            }
+        }
+        return copy(chapters = result, nextId = next)
+    }
+
+    /** Diğer cihazda metni olup burada eksik olan bölümler: oradaki numarası -> buradaki. */
+    fun wanted(other: ChapterList, have: Set<Int>): Map<Int, Int> {
+        val matched = match(other.items())
+        return other.chapters.withIndex().mapNotNull { (i, item) ->
+            // Adı farklı olanın metni de farklı olabilir; o kaynaktan alınır.
+            matched[i]?.takeIf { item.ready && it.title == item.title && (it.stale || it.id !in have) }?.let { item.id to it.id }
+        }.toMap()
+    }
+
+    private fun ChapterList.items() = chapters.map { ChapterItem(it.url, it.title) }
 
     /** @param have metni inmiş bölümler; kitap EPUB olarak yazılmadıysa null */
     fun shared(have: Set<Int>): SharedNovel? {
