@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LayersClear
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -47,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,21 +64,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.data.exists
+import io.github.tekno5005.ecreader.online.OnlineBooks
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
 
 /** Kart düğmelerinin yaptığı işler. */
@@ -401,10 +408,20 @@ fun RemoveBookDialog(item: LibraryBook, onConfirm: (deleteFile: Boolean) -> Unit
     }
 }
 
+/** Kitap bilgisi kaydedilirken kapağa ne olacağı. */
+sealed interface CoverChange {
+    data object Keep : CoverChange
+
+    /** Seçilen kapak kalkar, dosyadaki görünür. */
+    data object FromFile : CoverChange
+    class Chosen(val image: File) : CoverChange
+}
+
 @Composable
 fun EditBookDialog(
     item: LibraryBook,
-    onSave: (title: String, author: String, seriesIndex: Double?, toRead: Boolean, coverHidden: Boolean) -> Unit,
+    online: OnlineBooks,
+    onSave: (title: String, author: String, seriesIndex: Double?, toRead: Boolean, coverHidden: Boolean, cover: CoverChange) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var title by rememberSaveable(item.id) { mutableStateOf(item.book.title) }
@@ -412,17 +429,41 @@ fun EditBookDialog(
     var index by rememberSaveable(item.id) { mutableStateOf(formatIndex(item.book.seriesIndex)) }
     var toRead by rememberSaveable(item.id) { mutableStateOf(item.toRead) }
     var coverHidden by rememberSaveable(item.id) { mutableStateOf(item.coverHidden) }
+    /** İnternetten seçilen kapağın geçici dosyası. */
+    var newCover by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
+    var coverFromFile by rememberSaveable(item.id) { mutableStateOf(false) }
+    /** İnternetteki bilgi yazılmadan önce kutularda duranlar; null = internetten bilgi alınmadı. */
+    var titleBefore by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
+    var authorBefore by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
+    var searching by rememberSaveable(item.id) { mutableStateOf(false) }
     val indexValid = index.isBlank() || parseIndex(index) != null
     ConfirmDialog(
         title = "Kitap bilgisi",
         confirm = "Kaydet",
         enabled = title.isNotBlank() && indexValid,
-        onConfirm = { onSave(title.trim(), author.trim(), parseIndex(index), toRead, coverHidden) },
+        onConfirm = {
+            val cover = newCover?.let { CoverChange.Chosen(File(it)) } ?: if (coverFromFile) CoverChange.FromFile else CoverChange.Keep
+            onSave(title.trim(), author.trim(), parseIndex(index), toRead, coverHidden, cover)
+        },
         onDismiss = onDismiss,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { searching = true }) {
+                Icon(Icons.Filled.Search, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("İnternetten bul")
+            }
+            newCover?.let { path ->
+                NewCoverRow(path) {
+                    newCover = null
+                    coverHidden = item.coverHidden
+                }
+            }
+            if (coverFromFile) Text("Kapak dosyadakine döner.", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, maxLines = 3)
+            KeepOld(titleBefore, title) { title = it }
             OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true)
+            KeepOld(authorBefore, author) { author = it }
             OutlinedTextField(
                 index, { index = it },
                 label = { Text("Raftaki ve serideki sırası") },
@@ -440,8 +481,62 @@ fun EditBookDialog(
                 title = item.originalTitle
                 author = item.originalAuthor.orEmpty()
                 index = formatIndex(item.originalSeriesIndex)
+                newCover = null
+                coverFromFile = item.coverChosen
             }) { Text("Dosyadaki bilgiye dön") }
         }
+    }
+    if (searching) {
+        OnlineSearchDialog(
+            online = online,
+            startTitle = title,
+            startAuthor = author,
+            onPick = { book, cover ->
+                if (titleBefore == null) {
+                    titleBefore = title
+                    authorBefore = author
+                }
+                title = book.title
+                book.author?.let { author = it }
+                if (cover != null) {
+                    newCover = cover.path
+                    coverFromFile = false
+                    coverHidden = false
+                }
+                searching = false
+            },
+            onDismiss = { searching = false },
+        )
+    }
+}
+
+/** Kaydedilmeyi bekleyen kapak. */
+@Composable
+private fun NewCoverRow(path: String, onUndo: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AsyncImage(
+            model = File(path),
+            contentDescription = "Yeni kapak",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.width(72.dp).aspectRatio(2f / 3f),
+        )
+        Column {
+            Text("Yeni kapak")
+            TextButton(onClick = onUndo) { Text("Eskisi kalsın") }
+        }
+    }
+}
+
+/** İnternetten gelen bilgi [before] yerine geçtiyse eskisini gösterir; dokununca geri yazar. */
+@Composable
+private fun KeepOld(before: String?, now: String, onKeep: (String) -> Unit) {
+    if (before == null || before == now) return
+    TextButton(onClick = { onKeep(before) }) {
+        Text(
+            if (before.isBlank()) "Eskisi kalsın (boş)" else "Eskisi kalsın: $before",
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

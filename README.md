@@ -35,6 +35,10 @@ isteğe bağlı ayrı APK'lardır.
 - **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, seri, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, okunacak, kapağı gizleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
   Favoriler, Okunacaklar, Okundu ve Kaldırılanlar kütüphanede filtredir.
+- **Kapağı ve bilgiyi internetten alma:** kitap kartındaki kalem → **İnternetten bul**, kitabı başlık, yazar ya da ISBN ile
+  [Open Library](https://openlibrary.org)'de arar; hesap gerekmez. Seçilen sonucun kapağı, başlığı ve yazarı önce gösterilir,
+  **Kaydet**'e basılınca kütüphaneye yazılır; dosya değişmez, **Dosyadaki bilgiye dön** ile geri alınır. Arama yalnızca siz
+  isteyince yapılır: siteye aradığınız yazı gider, telefonun IP adresini görür. Seçilen kapak bu cihazda kalır, eşitlenmez.
 - **Okurken paylaşma:** açık kitabın dosyası, okuma ekranının alt çubuğundaki paylaşma düğmesiyle gönderilir.
 - **PDF okuyucu:** dikey kaydırma veya yatay sayfa çevirme (yatay ekranda iki sayfa), iki parmakla ve çift dokunmayla yakınlaştırma,
   sayfa kaydırıcısı, tam ekran.
@@ -126,6 +130,7 @@ isteğe bağlı ayrı APK'lardır.
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) ve dikey (devamlı) görünümün kendi WebView okuyucusu |
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
 | `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
+| `online` | İnternetten kapak ve kitap bilgisi (Open Library) |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `stats` | Okuma süresi sayacı ve istatistik ekranı |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
@@ -145,9 +150,9 @@ isteğe bağlı ayrı APK'lardır.
 - `manga-plugin`: Mihon site eklentileriyle manga eklentisi (ayrı APK; bkz. [manga-plugin/README.md](manga-plugin/README.md))
 - `calis-plugin`: "Sözlüğüm"deki kelimeleri aralıklı tekrarla öğreten eklenti (ayrı APK, internet izni yok)
 
-İnternete yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki cihazlarla eşitleme
-içindir (Android yerel ağı da bu izne bağlar): uygulama yerel ağın dışına bağlanmaz. Kitapların içindeki uzak adresler açılmaz
-ve betikler çalıştırılmaz.
+İnternete kendiliğinden yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki
+cihazlarla eşitleme (Android yerel ağı da bu izne bağlar) ve siz "İnternetten bul" ekranında arayınca openlibrary.org içindir;
+uygulama yerel ağın dışında başka bir yere bağlanmaz. Kitapların içindeki uzak adresler açılmaz ve betikler çalıştırılmaz.
 
 ## Derleme
 Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).
