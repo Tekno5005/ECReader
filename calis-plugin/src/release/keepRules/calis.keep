@@ -1,0 +1,3 @@
+# Adlar olduğu gibi kalır: çökme kaydı eşleme dosyası olmadan okunur, adıyla aranan sınıf kaybolmaz.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
