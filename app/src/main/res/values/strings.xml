@@ -753,7 +753,7 @@
     <string name="sync_title">Sync between devices</string>
     <string name="sync_hint">What is synced: reading positions and progress, bookmarks, notes and highlights, My words and study progress, recently opened books, series, shelves, favorites, to-read and finished marks, reading statistics. Book files are transferred only by direct sync. If a record changed on two devices, the latest change counts.</string>
     <string name="folder_sync">With a folder</string>
-    <string name="folder_sync_hint">If the devices can\'t be on at the same time: ECReader writes a small sync file to a folder you choose and reads the other devices\' files in the same folder. To carry the folder between devices, use a free folder sync app (recommended: Syncthing; Nextcloud or FolderSync work too).</string>
+    <string name="folder_sync_hint">If the devices can\'t be on at the same time: ECReader writes a small sync file to a folder you choose and reads the other devices\' files in the same folder. To carry the folder between devices, use a free folder sync app (recommended: Syncthing; Nextcloud or FolderSync work too).\n\nThis file is also a backup: after uninstalling and reinstalling the app, choose the same folder. The records listed above come back by themselves, and the settings can be restored from this screen. Settings aren\'t synced between devices. Book files aren\'t in the backup.</string>
     <string name="sync_folder">Sync folder</string>
     <string name="sync_folder_none">Not chosen (sync is off)</string>
     <string name="sync_folder_alone">There is no file from another device in the folder. Choose the same folder on the other device too.</string>
@@ -761,6 +761,13 @@
         <item quantity="one">From %1$s device: %2$s</item>
         <item quantity="other">From %1$s devices: %2$s</item>
     </plurals>
+    <string name="old_settings">Settings from a previous installation</string>
+    <string name="old_settings_hint">The folder has settings that were saved before ECReader was installed on this device. Tap the ones you want back; no setting changes until you confirm.</string>
+    <string name="old_settings_of" translatable="false">%1$s · %2$s</string>
+    <string name="old_settings_restored">The settings were restored.</string>
+    <string name="restore_settings_title">Restore the settings?</string>
+    <string name="restore_settings">Restore</string>
+    <string name="restore_settings_text">The look, language, library and reading settings saved by %1$s on %2$s replace the ones on this device. Books, shelves and notes don\'t change.\n\nA theme or font that isn\'t installed takes effect once you add the same one again. You need to choose the book folders, the app icon and the plugins again.</string>
     <string name="change_folder">Change folder</string>
     <string name="folder_sync_off">Turn off folder sync</string>
     <string name="folder_sync_when">Folder sync runs by itself when the app opens and when it goes to the background.</string>
