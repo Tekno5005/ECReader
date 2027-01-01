@@ -712,13 +712,19 @@
     <string name="sync_title">Cihazlar arası eşitleme</string>
     <string name="sync_hint">Eşitlenenler: okuma konumları ve ilerleme, yer imleri, notlar ve vurgular, Sözlüğüm ve çalışma ilerlemesi, son açılan kitaplar, seriler, raflar, favoriler, okunacak ve okundu işaretleri, okuma istatistikleri. Kitap dosyaları yalnızca doğrudan eşitlemeyle geçer. Bir kayıt iki cihazda değiştiyse en son değişiklik geçerli olur.</string>
     <string name="folder_sync">Klasörle</string>
-    <string name="folder_sync_hint">Cihazlar aynı anda açık olamıyorsa: ECReader, seçtiğiniz bir klasöre küçük bir eşitleme dosyası yazar ve aynı klasördeki diğer cihazların dosyalarını okur. Klasörü cihazlar arasında taşımak için ücretsiz bir klasör eşitleme uygulaması kullanın (önerilen: Syncthing; Nextcloud veya FolderSync de olur).</string>
+    <string name="folder_sync_hint">Cihazlar aynı anda açık olamıyorsa: ECReader, seçtiğiniz bir klasöre küçük bir eşitleme dosyası yazar ve aynı klasördeki diğer cihazların dosyalarını okur. Klasörü cihazlar arasında taşımak için ücretsiz bir klasör eşitleme uygulaması kullanın (önerilen: Syncthing; Nextcloud veya FolderSync de olur).\n\nBu dosya yedek yerine de geçer: uygulamayı silip yeniden kurunca aynı klasörü seçin. Yukarıdaki kayıtlar kendiliğinden döner, ayarlar da bu ekrandan geri getirilir. Ayarlar cihazlar arasında eşitlenmez. Kitap dosyaları yedekte yoktur.</string>
     <string name="sync_folder">Eşitleme klasörü</string>
     <string name="sync_folder_none">Seçilmedi (eşitleme kapalı)</string>
     <string name="sync_folder_alone">Klasörde başka cihaz dosyası yok. Diğer cihazda da aynı klasörü seçin.</string>
     <plurals name="sync_folder_received">
         <item quantity="other">%1$s cihazdan %2$s</item>
     </plurals>
+    <string name="old_settings">Önceki kurulumun ayarları</string>
+    <string name="old_settings_hint">Klasörde, ECReader bu cihaza kurulmadan önce yazılmış ayarlar var. Geri getirmek istediğinize dokunun; siz onaylamadan hiçbir ayar değişmez.</string>
+    <string name="old_settings_restored">Ayarlar geri getirildi.</string>
+    <string name="restore_settings_title">Ayarlar geri getirilsin mi?</string>
+    <string name="restore_settings">Geri getir</string>
+    <string name="restore_settings_text">%1$s cihazının %2$s tarihli görünüm, dil, kütüphane ve okuma ayarları bu cihazdakilerin yerine geçer. Kitaplar, raflar ve notlar değişmez.\n\nKurulu olmayan tema ve yazı tipi, aynısını yeniden ekleyince geçerli olur. Kitap klasörlerini, uygulama simgesini ve eklentileri yeniden seçmeniz gerekir.</string>
     <string name="change_folder">Klasörü değiştir</string>
     <string name="folder_sync_off">Klasörle eşitlemeyi kapat</string>
     <string name="folder_sync_when">Klasörle eşitleme uygulama açıldığında ve arka plana geçtiğinde kendiliğinden yapılır.</string>

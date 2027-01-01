@@ -19,6 +19,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.HighlightColor
+import io.github.tekno5005.ecreader.language.AppLanguage
 import io.github.tekno5005.ecreader.themes.InstalledTheme
 import io.github.tekno5005.ecreader.themes.ThemeStore
 import kotlinx.coroutines.Dispatchers
@@ -197,13 +198,40 @@ class SettingsRepository(private val context: Context) {
      * durur: ayarlarla birlikte taşınsaydı iki telefon aynı kimliği kullanır, birbirinin dosyasını atlardı.
      */
     suspend fun deviceId(): String = withContext(Dispatchers.IO) {
-        val file = File(context.noBackupFilesDir, "device_id")
+        val file = deviceIdFile
         file.takeIf { it.exists() }?.readText()?.ifEmpty { null }?.let { return@withContext it }
         // Önceki sürüm ayarlarda tutuyordu; o kimlik bir kez devralınır.
         val id = context.dataStore.data.first()[KEY_DEVICE_ID] ?: UUID.randomUUID().toString().take(8)
         file.writeText(id)
         context.dataStore.edit { it.remove(KEY_DEVICE_ID) }
         id
+    }
+
+    private val deviceIdFile get() = File(context.noBackupFilesDir, "device_id")
+
+    /** Bu kurulumun kimliğini aldığı an. Uygulama silinip yeniden kurulunca ya da verisi temizlenince kimlik de yenilenir. */
+    suspend fun deviceIdCreatedAt(): Long = withContext(Dispatchers.IO) {
+        deviceId()
+        deviceIdFile.lastModified()
+    }
+
+    // --- Klasör yedeği ---
+
+    /** Klasör yedeğine yazılan ayarlar; hiç değiştirilmemiş olan yazılmaz. */
+    suspend fun backup(): JSONObject {
+        val prefs = context.dataStore.data.first()
+        val backup = JSONObject()
+        SAVED.forEach { it.write(prefs, backup) }
+        return backup.put(LANGUAGE, AppLanguage.selected)
+    }
+
+    /**
+     * [backup]'ın yazdığı ayarları hep birlikte bu cihazdakilerin yerine koyar. Kurulu olmayan tema ve yazı tipi, aynısı
+     * yeniden eklenene kadar varsayılan görünür ([installedTheme], [readingStyle], [menuText]). Ana iş parçacığında çağrılır.
+     */
+    suspend fun restore(backup: JSONObject) {
+        context.dataStore.edit { prefs -> SAVED.forEach { it.restore(backup, prefs) } }
+        AppLanguage.select(AppLanguage.all.firstOrNull { it == backup.opt(LANGUAGE) })
     }
 
     /** Kayıt yoksa önceki sürümün ayrı tuttuğu yazı tipi ve boyut tercihleri kullanılır. */
@@ -265,5 +293,49 @@ class SettingsRepository(private val context: Context) {
         private val KEY_QUICK_HIGHLIGHT = stringPreferencesKey("quick_highlight")
         private val KEY_EXTERNAL_PDF = stringPreferencesKey("external_pdf")
         private val KEY_EXTERNAL_PDF_LIMIT = doublePreferencesKey("external_pdf_limit")
+
+        /** Yedekte arayüz dili; kendisi [AppLanguage] içinde saklanır. */
+        private const val LANGUAGE = "language"
+
+        /** Yazı tipi ve tema yalnızca adıyla yedeklenir. */
+        private const val MAX_NAME = 100
+
+        /**
+         * Yedeğe giren ayarlar; yeni ayar buraya da eklenir. Yalnızca bu cihazda geçerli olanlar ve izinler girmez: eşitleme
+         * klasörü, son eşitleme ve etkinleştirilen eklentiler.
+         */
+        private val SAVED = listOf(
+            savedChoice<ThemeMode>(KEY_THEME),
+            savedText(KEY_INSTALLED_THEME) { id -> id.takeIf { it.length <= MAX_NAME } },
+            savedChoice<AccentColor>(KEY_ACCENT),
+            savedText(KEY_MENU_FONT) { id -> id.takeIf { it.length <= MAX_NAME } },
+            savedNumber(KEY_MENU_SIZE, MenuText.MIN_SIZE..MenuText.MAX_SIZE),
+            savedChoice<LibrarySort>(KEY_SORT),
+            savedChoice<LibraryViewMode>(KEY_VIEW),
+            savedSwitch(KEY_CONTINUE),
+            savedText(KEY_STYLE) { ReadingStyle.fromJson(JSONObject(it)).toJson().toString() },
+            savedChoice<BuiltInFont>(KEY_FONT),
+            savedNumber(KEY_FONT_SIZE, ReadingStyle.MIN_SIZE..ReadingStyle.MAX_SIZE),
+            savedChoice<PageTurn>(KEY_EPUB_TURN),
+            savedChoice<PageTurn>(KEY_PDF_TURN),
+            savedSwitch(KEY_TWO_PAGES),
+            savedSwitch(KEY_VOLUME_KEYS),
+            savedNumber(KEY_SPEECH_SPEED, 0.5..3.0),
+            savedSwitch(KEY_WIFI_ONLY),
+            savedSwitch(KEY_SYNC_BOOKS),
+            savedSwitch(KEY_AUTO_OPEN),
+            savedChoice<ScreenOrientation>(KEY_ORIENTATION),
+            savedSwitch(KEY_KEEP_SCREEN_ON),
+            savedSwitch(KEY_STATUS_BAR),
+            savedSwitch(KEY_NAVIGATION_BAR),
+            savedSwitch(KEY_HEADER),
+            savedSwitch(KEY_FOOTER),
+            savedText(KEY_TAP_ZONES) { TapZones.parse(it).toString() },
+            savedText(KEY_TEXT_MENU) { TextMenu.parse(it).toString() },
+            savedChoice<TextAction>(KEY_TEXT_ACTION),
+            savedChoice<HighlightColor>(KEY_QUICK_HIGHLIGHT),
+            savedChoice<ExternalPdf>(KEY_EXTERNAL_PDF),
+            savedNumber(KEY_EXTERNAL_PDF_LIMIT, 1.0..9000.0),
+        ) + BookFormat.entries.map { savedChoice<PageColor>(pageColorKey(it)) }
     }
 }
