@@ -10,10 +10,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,9 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -32,9 +29,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.BookActivity
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.appicon.AppIconScreen
-import io.github.tekno5005.ecreader.incoming.IncomingFileException
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.library.LeftoverNotesScreen
 import io.github.tekno5005.ecreader.library.LibraryScreen
@@ -57,7 +54,6 @@ import io.github.tekno5005.ecreader.sync.PairingScreen
 import io.github.tekno5005.ecreader.sync.SyncScreen
 import io.github.tekno5005.ecreader.updates.UpdateScreen
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -92,7 +88,7 @@ private const val SCREEN_FADE_MS = 200
 private class HandOffError(val bookId: Long, val message: String)
 
 @Composable
-fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String?>, incomingFile: MutableStateFlow<Uri?>) {
+fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String?>) {
     val nav = rememberNavController()
     // Kapanan ekran, geçiş bitene kadar dokunulabilir durur. Hızlı ikinci dokunuş aynı ekranı bir daha açmasın;
     // geri düğmesinde de alttaki ekranı kapatmasın (kütüphane de kapanınca boş ekran kalırdı).
@@ -103,25 +99,29 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var handOffError by remember { mutableStateOf<HandOffError?>(null) }
+    /** Kitabın kendi penceresi varsa o öne gelir: iki yerde açık duran kitap okuma konumunu karşılıklı ezerdi. */
+    fun read(id: Long) {
+        if (BookActivity.isOpen(context, id)) context.startActivity(BookActivity.intent(context, id)) else open(Routes.reader(id))
+    }
     fun openBook(id: Long) {
         scope.launch {
             val book = container.library.book(id)
             if (book != null && container.settings.opensElsewhere(book)) {
                 handOffError = openInOtherViewer(context, book)?.let { HandOffError(id, it) }
             } else {
-                open(Routes.reader(id))
+                read(id)
             }
         }
     }
     // Açılışta son kitap: Activity her oluşturulduğunda bir kez; geri tuşu kütüphaneye döner.
-    // Bildirimle veya başka uygulamadan bir dosyayla açıldıysa onun yerine o kitap gösterilir.
-    val bookGiven = remember { noticeBook.value != null || incomingFile.value != null }
+    // Bildirimle açıldıysa onun yerine bildirimin kitabı gösterilir.
+    val bookGiven = remember { noticeBook.value != null }
     LaunchedEffect(Unit) {
         if (bookGiven || !container.settings.autoOpenLast.first()) return@LaunchedEffect
         val last = container.library.lastOpenedBookId()?.let { container.library.book(it) } ?: return@LaunchedEffect
         // Başka uygulamada açılan PDF için kütüphanede kalınır; yoksa ECReader her açılışta oraya atlar.
         if (container.settings.opensElsewhere(last)) return@LaunchedEffect
-        if (nav.currentDestination?.route == Routes.LIBRARY) open(Routes.reader(last.id))
+        if (nav.currentDestination?.route == Routes.LIBRARY) read(last.id)
     }
     LaunchedEffect(Unit) {
         noticeBook.filterNotNull().collect { id ->
@@ -131,25 +131,6 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 nav.navigate(Routes.novel(book.pkg, book.url)) { popUpTo(Routes.LIBRARY) }
             }
             noticeBook.compareAndSet(id, null)
-        }
-    }
-    var incomingError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        // Yeni dosya gelince veya bekleme penceresi kapatılınca süren kopyalama bırakılır.
-        incomingFile.collectLatest { file ->
-            if (file == null) return@collectLatest
-            incomingError = null
-            try {
-                val id = container.incoming.receive(file)
-                val shown = nav.currentBackStackEntry
-                // Kitap zaten ekrandaysa olduğu gibi kalır.
-                if (shown?.destination?.route != Routes.READER || shown.arguments?.getLong("bookId") != id) {
-                    nav.navigate(Routes.reader(id)) { popUpTo(Routes.LIBRARY) }
-                }
-            } catch (e: IncomingFileException) {
-                incomingError = e.message
-            }
-            incomingFile.compareAndSet(file, null)
         }
     }
     NavHost(
@@ -171,8 +152,13 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
             Routes.READER,
             arguments = listOf(navArgument("bookId") { type = NavType.LongType }),
         ) { entry ->
+            val bookId = entry.arguments?.getLong("bookId") ?: -1L
+            DisposableEffect(bookId) {
+                container.libraryWindowBook = bookId
+                onDispose { container.libraryWindowBook = null }
+            }
             ReaderScreen(
-                bookId = entry.arguments?.getLong("bookId") ?: -1L,
+                bookId = bookId,
                 container = container,
                 onBack = { close(Routes.READER) },
             )
@@ -290,12 +276,6 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         }
     }
 
-    val receiving by incomingFile.collectAsStateWithLifecycle()
-    if (receiving != null) {
-        Dialog(onDismissRequest = { incomingFile.value = null }, DialogProperties(dismissOnClickOutside = false)) {
-            CircularProgressIndicator()
-        }
-    }
     handOffError?.let { error ->
         AlertDialog(
             modifier = Modifier.dialogBorder(),
@@ -306,20 +286,11 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 TextButton(
                     onClick = {
                         handOffError = null
-                        open(Routes.reader(error.bookId))
+                        read(error.bookId)
                     },
                 ) { Text(string(R.string.open_in_ecreader)) }
             },
             dismissButton = { TextButton(onClick = { handOffError = null }) { Text(string(R.string.close)) } },
-        )
-    }
-    incomingError?.let { message ->
-        AlertDialog(
-            modifier = Modifier.dialogBorder(),
-            onDismissRequest = { incomingError = null },
-            title = { Text(string(R.string.file_not_opened)) },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { incomingError = null }) { Text(string(R.string.ok)) } },
         )
     }
 }

@@ -33,6 +33,8 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
   seri kartındaki paylaşma düğmesi bütün dosyaları tek seferde gönderir; seri dağıtılınca kitaplar kütüphanede kalır. Raftan farkı, serinin kendisinin de rafa girebilmesidir.
 - **Birlikte aç ve Paylaş:** WhatsApp gibi uygulamalardan gelen, desteklenen her biçimdeki dosyayı açar (TXT yalnızca
   "Birlikte aç" ile). Dosyanın kopyası uygulamanın kendi klasöründe, kütüphanede kalır; aynı kitap ikinci kez kopyalanmaz.
+  Her dosya kendi penceresinde açılır: önceki kitap kapanmaz, son uygulamalar ekranında ayrı durur ve iki pencere yan yana
+  konabilir. En çok 16 pencere açık kalır, sonra en eskisi kapanır. Kütüphaneden açılan kitap kütüphanenin penceresindedir.
 - **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, seri, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, okunacak, kapağı gizleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
   Favoriler, Okunacaklar, Okundu ve Kaldırılanlar kütüphanede filtredir.

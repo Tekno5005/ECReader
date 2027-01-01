@@ -435,6 +435,10 @@
     <string name="share_book">Kitabı paylaş</string>
     <string name="word_added">“%1$s” sözlüğe eklendi</string>
     <string name="word_already_added">“%1$s” zaten sözlükte</string>
+    <string name="position_arrived">Nereden devam edilsin?</string>
+    <string name="position_arrived_text">Bu kitap diğer cihazda daha sonra okunmuş. Orada sayfa %1$s, burada sayfa %2$s / %3$s açık.</string>
+    <string name="position_go">Oraya git</string>
+    <string name="position_stay">Burada kal</string>
     <string name="book_not_found">Kitap bulunamadı.</string>
     <string name="color_scheme">Renk düzeni</string>
     <string name="color_scheme_sheet_hint">Bu dosya türünün sayfa rengi ayrı seçilir: Ayarlar → Sayfa rengi.</string>

@@ -52,6 +52,22 @@
             android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|colorMode|uiMode|fontScale|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen" />
+
+        <!-- Başka uygulamadan açılan her dosyanın kendi penceresi; aynı kitabınki yeniden açılınca öne gelir. -->
+        <activity
+            android:name=".BookActivity"
+            android:documentLaunchMode="intoExisting"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|colorMode|uiMode|fontScale|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen" />
+
+        <!-- Dosyayı alıp kitabın penceresini açar. Ayrı görevdedir: açılırken kütüphanenin penceresini öne getirmez. -->
+        <activity
+            android:name=".incoming.OpenFileActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.ECReader.OpenFile"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|colorMode|uiMode|fontScale|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen">
             <!-- Birlikte aç -->
             <intent-filter>

@@ -7,6 +7,11 @@
         <!-- Seçim tutamaçları cihazın değil uygulamanın renginde. -->
         <item name="colorAccent">#FF7A7A7A</item>
     </style>
+    <!-- Dosya kopyalanırken arkada gönderen uygulama görünür (bkz. incoming/OpenFileActivity.kt). -->
+    <style name="Theme.ECReader.OpenFile">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
     <color name="window_background">#FFF6F6F6</color>
     <color name="ic_launcher_background">#FF8B5E3C</color>
 </resources>

@@ -11,9 +11,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import io.github.tekno5005.ecreader.AppActivity
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.incoming.OpenFileActivity
 import io.github.tekno5005.ecreader.language.string
 
 /**
@@ -33,7 +33,7 @@ fun openInOtherViewer(context: Context, book: BookEntity): String? {
     val default = packages.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
     val target = if (default != context.packageName) view else {
         Intent.createChooser(view, book.title)
-            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, AppActivity::class.java)))
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, OpenFileActivity::class.java)))
     }
     return try {
         context.startActivity(target)

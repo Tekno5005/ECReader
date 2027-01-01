@@ -10,13 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * Ses tuşlarıyla sayfa çevirme. Açık okuyucu bir işleyici kaydeder; AppActivity tuşları
+ * Bir pencerede ses tuşlarıyla sayfa çevirme. Açık okuyucu bir işleyici kaydeder; WindowActivity tuşları
  * önce buraya sorar. İşleyici yoksa (kütüphane ekranı vb.) tuşlar sesi değiştirir.
  */
-object VolumeKeys {
-    @Volatile
+class VolumeKeys {
     private var handler: ((forward: Boolean) -> Unit)? = null
 
     /** @return tuş tüketildiyse true */
@@ -42,14 +42,18 @@ object VolumeKeys {
     }
 }
 
+/** Ekranın penceresininki. */
+val LocalVolumeKeys = staticCompositionLocalOf<VolumeKeys> { error("WindowActivity dışında") }
+
 /** Okuyucu ekranındayken ve ayar açıkken ses tuşlarını [onTurn]'a yönlendirir (aşağı = ileri). */
 @Composable
 fun VolumeKeyPaging(enabled: Boolean, onTurn: (forward: Boolean) -> Unit) {
+    val keys = LocalVolumeKeys.current
     val current by rememberUpdatedState(onTurn)
     DisposableEffect(enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
         val h: (Boolean) -> Unit = { forward -> current(forward) }
-        VolumeKeys.set(h)
-        onDispose { VolumeKeys.clear(h) }
+        keys.set(h)
+        onDispose { keys.clear(h) }
     }
 }

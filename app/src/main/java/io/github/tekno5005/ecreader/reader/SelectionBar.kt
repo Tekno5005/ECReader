@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,11 +73,11 @@ import io.github.tekno5005.ecreader.ui.components.menuBorder
 import kotlinx.coroutines.flow.combine
 
 /**
- * Metin seçilince Android'in kayan menüsü yerine uygulamanın kendi çubuğu çıkar.
+ * Bir pencerede metin seçilince Android'in kayan menüsü yerine uygulamanın kendi çubuğu çıkar.
  * Android menüyü önce Activity'ye sorar (onWindowStartingActionMode); okuyucu açıkken
  * burada kendi [ActionMode]'umuz verilir ve [SelectionBar] çizer. Seçim tutamaçları değişmez.
  */
-object SelectionMenu {
+class SelectionMenu {
     private var hosts = 0
 
     var current by mutableStateOf<SelectionMode?>(null)
@@ -103,7 +104,7 @@ object SelectionMenu {
         if (hosts == 0 || type != ActionMode.TYPE_FLOATING) return null
         val page = visiblePage(activity) ?: return null
         current?.finish()
-        val mode = SelectionMode(activity, page, callback) { closed -> if (current === closed) current = null }
+        val mode = SelectionMode(activity, page, this, callback) { closed -> if (current === closed) current = null }
         mode.type = type
         if (!mode.create()) return null
         current = mode
@@ -124,9 +125,13 @@ object SelectionMenu {
         (activity.window.decorView as ViewGroup).descendants.filterIsInstance<WebView>().firstOrNull { it.getGlobalVisibleRect(Rect()) }
 }
 
+/** Ekranın penceresininki. */
+val LocalSelectionMenu = staticCompositionLocalOf<SelectionMenu> { error("WindowActivity dışında") }
+
 class SelectionMode(
     private val activity: Activity,
     private val page: WebView,
+    private val owner: SelectionMenu,
     private val callback: ActionMode.Callback,
     private val onClosed: (SelectionMode) -> Unit,
 ) : ActionMode() {
@@ -180,7 +185,7 @@ class SelectionMode(
      * WebView hareket bitince de çağırmayı bırakmaz. Hareketin bittiğini parmağın kalkması ([released]) gösterir.
      */
     override fun hide(duration: Long) {
-        if (!SelectionMenu.touching) return
+        if (!owner.touching) return
         moving = true
         settle()
     }
@@ -238,11 +243,12 @@ fun SelectionBar(
     onDelete: (List<String>) -> Unit,
     onAction: (TextAction, HighlightColor, SelectionMode) -> Unit,
 ) {
-    DisposableEffect(Unit) {
-        SelectionMenu.attach()
-        onDispose { SelectionMenu.detach() }
+    val owner = LocalSelectionMenu.current
+    DisposableEffect(owner) {
+        owner.attach()
+        onDispose { owner.detach() }
     }
-    val mode = SelectionMenu.current ?: return
+    val mode = owner.current ?: return
     fun close() {
         mode.finish()
         onBack()
@@ -252,7 +258,7 @@ fun SelectionBar(
     val touched = produceState<List<String>?>(null, mode, mode.shown) { value = if (mode.shown) highlights() else null }.value
     SelectedText(
         settings, mode, mode.selection,
-        ready = mode.shown && !SelectionMenu.touching,
+        ready = mode.shown && !owner.touching,
         visible = mode.shown && touched != null,
         onDelete = if (touched.isNullOrEmpty()) null else {
             {
@@ -312,7 +318,8 @@ internal fun SelectedText(
 fun HighlightBar(color: HighlightColor, onRecolor: (HighlightColor) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
     // Parmağın değdiği satır çubuğun altında kalmasın.
     val line = with(LocalDensity.current) { 12.dp.roundToPx() }
-    val at = remember { Rect(SelectionMenu.touched).apply { inset(0, -line) } }
+    val touched = LocalSelectionMenu.current.touched
+    val at = remember { Rect(touched).apply { inset(0, -line) } }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } })
     FloatingBar(at) {

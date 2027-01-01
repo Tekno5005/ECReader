@@ -29,7 +29,7 @@ import java.time.ZoneId
  * @param scope uygulama kapsamı; ekran kapanırken başlayan kayıt da tamamlansın
  */
 class ReadingTimer(private val dao: ReadingDaysDao, private val scope: CoroutineScope) {
-    /** Ekrandaki kitap sayısı; bölümden bölüme geçerken kısa süre iki olabilir. */
+    /** Ekrandaki kitap sayısı. Yan yana iki pencerede ya da bölümden bölüme geçerken ikidir; süre yine bir kez sayılır. */
     private var open = 0
     private var countedUntil = 0L
     private var activeUntil = 0L

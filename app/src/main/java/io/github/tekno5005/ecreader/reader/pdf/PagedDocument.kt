@@ -38,8 +38,8 @@ internal fun pageAspect(width: Int, height: Int): Float? =
 /**
  * Sayfaları resim olarak gösterilen kitap: PDF ya da çizgi roman (CBZ).
  *
- * Dosyaya bütün erişim tek iş parçacıklı [dispatcher] üzerinden sırayla yapılır. Çizilen sayfalar
- * (sayfa, genişlik) anahtarıyla LRU önbellekte tutulur.
+ * Dosyaya bütün erişim tek iş parçacıklı [dispatcher] üzerinden sırayla yapılır. Çizilen sayfalar LRU önbellekte
+ * tutulur; önbellek ortaktır ki birkaç kitap açıkken bellek katlanmasın.
  *
  * @param defaultAspect oranı henüz okunmamış sayfalar için
  * @param aspectBatch oranlar bu kadar sayfalık öbeklerle okunur
@@ -53,10 +53,6 @@ abstract class PagedDocument(val pageCount: Int, defaultAspect: Float, private v
 
     /** Sayfa en/boy oranları (genişlik / yükseklik). Arka planda doldurulur. */
     val aspects: StateFlow<FloatArray> = _aspects
-
-    private val cache = object : LruCache<Long, Bitmap>(min(Runtime.getRuntime().maxMemory() / 4, 256L * 1024 * 1024).toInt()) {
-        override fun sizeOf(key: Long, value: Bitmap): Int = value.byteCount
-    }
 
     @Volatile
     protected var closed = false
@@ -96,11 +92,11 @@ abstract class PagedDocument(val pageCount: Int, defaultAspect: Float, private v
         }
     }
 
-    fun cached(index: Int, width: Int): Bitmap? = cache.get(key(index, width))
+    fun cached(index: Int, width: Int): Bitmap? = cache.get(PageKey(this, index, width))
 
     suspend fun render(index: Int, width: Int): Bitmap? {
         if (index !in 0 until pageCount || width <= 0) return null
-        val key = key(index, width)
+        val key = PageKey(this, index, width)
         cache.get(key)?.let { return it }
         return withContext(dispatcher) {
             cache.get(key)?.let { return@withContext it }
@@ -112,8 +108,6 @@ abstract class PagedDocument(val pageCount: Int, defaultAspect: Float, private v
             }
         }
     }
-
-    private fun key(index: Int, width: Int): Long = (index.toLong() shl 32) or width.toLong()
 
     /** Sayfalarda seçilebilir ve okunabilir metin olabilir mi. */
     open val hasText: Boolean get() = false
@@ -143,12 +137,18 @@ abstract class PagedDocument(val pageCount: Int, defaultAspect: Float, private v
         withContext(dispatcher) {
             if (closed) return@withContext
             closed = true
-            cache.evictAll()
+            cache.snapshot().keys.filter { it.document === this@PagedDocument }.forEach(cache::remove)
             release()
         }
     }
 
+    private data class PageKey(val document: PagedDocument, val index: Int, val width: Int)
+
     companion object {
+        private val cache = object : LruCache<PageKey, Bitmap>(min(Runtime.getRuntime().maxMemory() / 4, 256L * 1024 * 1024).toInt()) {
+            override fun sizeOf(key: PageKey, value: Bitmap): Int = value.byteCount
+        }
+
         /**
          * @throws SecurityException parola korumalı PDF veya izin kaldırılmış klasör
          * @throws IOException bozuk veya ulaşılamayan dosya, içinde resim olmayan CBZ

@@ -35,12 +35,13 @@ class IncomingFiles(private val context: Context, private val library: LibraryRe
     private val resolver = context.contentResolver
 
     /**
-     * Dosyayı kütüphaneye alır.
+     * [intent]'in taşıdığı dosyayı kütüphaneye alır.
      *
      * @return kitabın numarası
      * @throws IncomingFileException okunamadı, kitap değil veya kaydedilemedi
      */
-    suspend fun receive(file: Uri): Long = withContext(Dispatchers.IO) {
+    suspend fun receive(intent: Intent): Long = withContext(Dispatchers.IO) {
+        val file = fileOf(intent) ?: throw IncomingFileException(string(R.string.file_unreadable))
         // file: adresi izin denetiminden geçmez; uygulamanın kendi özel dosyasını da gösterebilir.
         if (file.scheme != ContentResolver.SCHEME_CONTENT) throw IncomingFileException(string(R.string.incoming_address_unsupported))
         try {
@@ -79,14 +80,9 @@ class IncomingFiles(private val context: Context, private val library: LibraryRe
         }
     }
 
-    companion object {
-        /** Intent'in taşıdığı dosya; uygulama son uygulamalardan açıldıysa eski istek sayılmaz. */
-        fun fileOf(intent: Intent): Uri? = when {
-            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> null
-            intent.action == Intent.ACTION_VIEW -> intent.data
-            intent.action == Intent.ACTION_SEND ->
-                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-            else -> null
-        }
+    private fun fileOf(intent: Intent): Uri? = when (intent.action) {
+        Intent.ACTION_VIEW -> intent.data
+        Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        else -> null
     }
 }

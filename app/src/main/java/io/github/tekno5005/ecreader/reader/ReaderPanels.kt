@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,13 +26,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.AppContainer
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.MarkPlace
+import io.github.tekno5005.ecreader.data.ReadingPositionEntity
 import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.vocabulary.WordContext
@@ -140,6 +144,28 @@ suspend fun addWord(context: Context, words: WordService, word: WordContext, boo
     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }
 
+/** Kitap açıkken diğer cihazdan daha yeni bir okuma yeri gelince nereden devam edileceğini sorar; sayfa kendiliğinden değişmez. */
+@Composable
+fun ArrivedPosition(positions: PositionSaver, page: Int, pageCount: Int, onGo: (ReadingPositionEntity) -> Unit) {
+    val arrived = positions.arrived.collectAsStateWithLifecycle().value ?: return
+    AlertDialog(
+        modifier = Modifier.dialogBorder(),
+        // Yanlış dokunuş iki yerden birini sildirmesin: yalnızca düğmeler kapatır.
+        onDismissRequest = {},
+        title = { Text(string(R.string.position_arrived)) },
+        text = { Text(string(R.string.position_arrived_text, arrived.pageOf(pageCount), page, pageCount)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    positions.answer(go = true)
+                    onGo(arrived)
+                },
+            ) { Text(string(R.string.position_go)) }
+        },
+        dismissButton = { TextButton(onClick = { positions.answer(go = false) }) { Text(string(R.string.position_stay)) } },
+    )
+}
+
 /** Kitap açılamadığında ekranın ortasındaki açıklama. */
 @Composable
 fun ReaderMessage(text: String, onBack: () -> Unit) {
@@ -150,7 +176,7 @@ fun ReaderMessage(text: String, onBack: () -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
-                TextButton(onClick = onBack) { Text(string(R.string.back_to_library)) }
+                TextButton(onClick = onBack) { Text(string(R.string.back)) }
             }
         }
     }

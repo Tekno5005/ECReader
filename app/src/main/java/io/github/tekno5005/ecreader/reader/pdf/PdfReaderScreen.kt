@@ -90,6 +90,7 @@ import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.data.pageLabel
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.reader.ArrivedPosition
 import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.PageInfo
 import io.github.tekno5005.ecreader.reader.ReaderChrome
@@ -220,7 +221,7 @@ private fun PdfPages(
     CountReadingTime(container.readingTimer)
 
     val speechSpeed by settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1.0)
-    val speechSource = remember(doc) { PdfSpeech(doc, "pdf:$bookId", ready.title, vm::savePosition) }
+    val speechSource = remember(doc) { PdfSpeech(doc, bookId, "pdf:$bookId", ready.title, vm::savePosition) }
     ReadAloudLifecycle(readAloud, speechSource.key)
     val speech = readAloud.stateFor(speechSource.key)
     var mark by remember(doc) { mutableStateOf<SpokenMark?>(null) }
@@ -400,6 +401,12 @@ private fun PdfPages(
                 },
                 onAction = ::useSelection,
             )
+        }
+    }
+
+    vm.positions?.let { positions ->
+        ArrivedPosition(positions, nav.page + 1, doc.pageCount) { record ->
+            PdfLocator.parse(record.locator)?.let { nav.jump(it.page.coerceIn(0, doc.pageCount - 1), it.fraction) }
         }
     }
 

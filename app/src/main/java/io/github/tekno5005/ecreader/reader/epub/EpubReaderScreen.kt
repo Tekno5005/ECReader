@@ -63,6 +63,7 @@ import io.github.tekno5005.ecreader.data.highlight
 import io.github.tekno5005.ecreader.data.pageLabel
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.reader.ArrivedPosition
 import io.github.tekno5005.ecreader.reader.NoBlank
 import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.PageInfo
@@ -229,7 +230,7 @@ private fun EpubContent(
     CountReadingTime(container.readingTimer)
 
     val speechSource = remember(ready.publication) {
-        EpubSpeech(ready.publication, "epub:$bookId", ready.title, vm::savePosition)
+        EpubSpeech(ready.publication, bookId, "epub:$bookId", ready.title, vm::savePosition)
     }
     ReadAloudLifecycle(readAloud, speechSource.key)
     val speech = readAloud.stateFor(speechSource.key)
@@ -459,6 +460,10 @@ private fun EpubContent(
         onDelete = { uids -> scope.launch { marks.filter { it.uid in uids }.forEach { annotations.delete(it) } } },
     ) { action, color, mode ->
         selectionRequests.tryEmit(SelectionRequest(action, color, mode))
+    }
+
+    if (navigator != null || flow != null) vm.positions?.let { positions ->
+        ArrivedPosition(positions, currentPage, ready.pages.count) { parseLocator(it.locator)?.let(::goTo) }
     }
 
     if (showToc) {

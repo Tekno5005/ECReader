@@ -19,6 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -779,30 +782,38 @@ class LibraryRepository(
         dao.position(computeKey(book))
     }
 
-    /** @param unmovedSince kitap açıldığından beri sayfa değişmediyse açılıştaki kaydın tarihi; kayıt o tarihle kalır */
+    fun observePosition(book: BookEntity): Flow<ReadingPositionEntity?> =
+        flow { emitAll(dao.observePosition(computeKey(book))) }.flowOn(Dispatchers.IO)
+
+    /**
+     * @param updatedAt kaydın tarihi
+     * @param known okuyucunun bildiği son kaydın tarihi
+     * @return kaydedildiyse true; bu arada daha yeni bir konum geldiyse false, gelen kalır
+     */
     suspend fun savePosition(
         book: BookEntity,
         locator: String,
         progress: Float,
         pages: PageProgress,
-        unmovedSince: Long? = null,
-    ) = withContext(Dispatchers.IO) {
+        updatedAt: Long,
+        known: Long,
+    ): Boolean = withContext(Dispatchers.IO) {
         val clamped = progress.coerceIn(0f, 1f)
         val key = computeKey(book)
         db.withTransaction {
-            // Kitap açıkken başka cihazdan yeni konum geldi, burada ise ilerlenmedi: gelen kalır.
-            if (unmovedSince != null && dao.position(key)?.updatedAt != unmovedSince) return@withTransaction
+            if ((dao.position(key)?.updatedAt ?: 0) > known) return@withTransaction false
             dao.upsertPosition(
                 ReadingPositionEntity(
                     key = key,
                     locator = locator,
                     progress = clamped,
-                    updatedAt = unmovedSince ?: System.currentTimeMillis(),
+                    updatedAt = updatedAt,
                     page = pages.page,
                     pageCount = pages.count,
                 ),
             )
             dao.setProgress(book.id, clamped, pages.page, pages.count)
+            true
         }
     }
 

@@ -55,9 +55,9 @@ fun ReadAloud.stateFor(key: String): SpeechState? {
 /** Okuyucu kapanınca okumayı da kapatır. [keep] true ise (sonraki bölümün ekranına geçiş) sürer. */
 @Composable
 fun ReadAloudLifecycle(readAloud: ReadAloud, key: String, keep: () -> Boolean = { false }) {
-    LifecycleStartEffect(readAloud) {
-        readAloud.viewers++
-        onStopOrDispose { readAloud.viewers-- }
+    LifecycleStartEffect(readAloud, key) {
+        readAloud.viewers += key
+        onStopOrDispose { readAloud.viewers -= key }
     }
     DisposableEffect(readAloud, key) {
         onDispose { if (!keep()) readAloud.stop(key) }

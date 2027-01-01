@@ -266,6 +266,8 @@ fun ECReaderTheme(
     theme: AppTheme?,
     menuText: MenuText,
     userFonts: UserFonts,
+    /** Arkadaki uygulama görünür kalır. */
+    transparentWindow: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val resolved = when (themeMode) {
@@ -302,7 +304,7 @@ fun ECReaderTheme(
                 window.navigationBarColor = if (darkIcons) LightBarScrim else DarkBarScrim
             }
             // Ekranlar arasında geçerken altta pencerenin rengi görünür.
-            window.setBackgroundDrawable(colors.background.toArgb().toDrawable())
+            if (!transparentWindow) window.setBackgroundDrawable(colors.background.toArgb().toDrawable())
         }
     }
 
