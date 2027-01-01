@@ -670,7 +670,8 @@
     </plurals>
     <string name="not_synced_yet">Henüz eşitlenmedi</string>
     <string name="sync_address_outside">Adres bu ağda değil</string>
-    <string name="sync_device_silent">Cihaz yanıt vermedi</string>
+    <string name="sync_device_silent">Cihaz yanıt vermedi; diğer cihazda VPN açıksa kapatın</string>
+    <string name="sync_vpn_on">Bu cihazda VPN açık; kapatıp yeniden deneyin</string>
     <string name="sync_time_up">Süre doldu</string>
     <string name="sync_announce_failed">Cihaz ağda duyurulamadı (hata %1$s)</string>
     <string name="sync_discover_failed">Ağda cihaz aranamadı (hata %1$s)</string>
