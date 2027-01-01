@@ -24,8 +24,8 @@ interface VocabularyDao {
     suspend fun insert(item: VocabularyEntity): Long
 
     /** Silme işareti; eşitlemeyle diğer cihazlardan da silinir. */
-    @Query("UPDATE vocabulary SET deleted = :deleted, updatedAt = :at WHERE id = :id")
-    suspend fun setDeleted(id: Long, deleted: Boolean, at: Long)
+    @Query("UPDATE vocabulary SET deleted = :deleted, updatedAt = :at WHERE id IN (:ids)")
+    suspend fun setDeleted(ids: List<Long>, deleted: Boolean, at: Long)
 
     // --- Çalışma ilerlemesi ---
 

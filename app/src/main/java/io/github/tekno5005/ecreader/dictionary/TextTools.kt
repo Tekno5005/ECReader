@@ -8,12 +8,18 @@ package io.github.tekno5005.ecreader.dictionary
 import java.util.Locale
 
 object TextTools {
+    /** Sözlükte aranan ve kelime defterine eklenen en uzun metin. */
+    const val MAX_WORD = 64
 
     /** Seçimin kenarlarındaki noktalama ve boşlukları atar; içteki kesme işaretini korur. */
     fun cleanWord(raw: String): String =
         raw.replace('\u2019', '\'').replace(Regex("\\s+"), " ").trim()
             .trim { !it.isLetterOrDigit() }
-            .take(64)
+            .take(MAX_WORD)
+
+    /** Çevrilecek seçim: satır sonu tirelemesi (PDF) ve görünmeyen heceleme işareti gider, satırlar birleşir. */
+    fun cleanPassage(raw: String): String =
+        raw.replace("\u00AD", "").replace(Regex("-\\s*\n\\s*"), "").replace(Regex("\\s+"), " ").trim()
 
     fun normalize(raw: String): String = cleanWord(raw).lowercase(Locale.ENGLISH)
 

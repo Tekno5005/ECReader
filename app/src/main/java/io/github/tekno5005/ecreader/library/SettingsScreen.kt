@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -105,6 +106,7 @@ fun SettingsScreen(
     vm: LibraryViewModel,
     settings: SettingsRepository,
     onOpenVocabulary: () -> Unit,
+    onOpenDictionary: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenLeftovers: () -> Unit,
     onOpenPlugins: () -> Unit,
@@ -179,6 +181,7 @@ fun SettingsScreen(
             }
             Group(string(R.string.settings_reading)) {
                 Item(string(R.string.vocabulary), Icons.AutoMirrored.Filled.MenuBook, onClick = onOpenVocabulary)
+                Item(string(R.string.dictionary_settings), Icons.Filled.Translate, onClick = onOpenDictionary)
                 Item(string(R.string.stats), Icons.Filled.BarChart, onClick = onOpenStats)
                 Item(string(R.string.reading_screen), Icons.Filled.TouchApp) { showScreen = true }
             }

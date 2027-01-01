@@ -56,6 +56,10 @@ class SavedWords(words: Collection<String>) {
     companion object {
         val NONE = SavedWords(emptyList())
 
+        /** Biri sözlükteyken öbürünün de altı çizilir mi; yalnızca büyük küçük harfi ayrı olan yazılışlar aynıdır. */
+        fun sameWord(a: String, b: String): Boolean =
+            spellings(TextTools.cleanWord(a)).any(spellings(TextTools.cleanWord(b))::contains)
+
         private val TURKISH = Locale.forLanguageTag("tr")
 
         /** Bazı kitaplarda kelimelerin içinde duran, görünmeyen heceleme işareti. */

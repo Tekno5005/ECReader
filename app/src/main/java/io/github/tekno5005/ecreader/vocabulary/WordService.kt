@@ -9,8 +9,7 @@ import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.StudyProgressEntity
 import io.github.tekno5005.ecreader.data.VocabularyDao
 import io.github.tekno5005.ecreader.data.VocabularyEntity
-import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
-import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
+import io.github.tekno5005.ecreader.dictionary.Dictionaries
 import io.github.tekno5005.ecreader.dictionary.TextTools
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.StudyContract
@@ -30,15 +29,15 @@ data class WordContext(
     val sentence: String,
     /** "Sayfa 12" veya bölüm adı. */
     val location: String?,
+    /** Çevrilecek metin: seçimin tamamı. [word] en çok [TextTools.MAX_WORD] karakterdir. */
+    val text: String = word,
 )
 
-/** Sözlükte arama ve kişisel kelime defteri. */
+/** Kişisel kelime defteri; eklenen kelimenin anlamı seçili sözlükten alınır. */
 class WordService(
-    private val dictionary: OfflineDictionary,
+    val dictionaries: Dictionaries,
     private val dao: VocabularyDao,
 ) {
-    suspend fun lookup(word: String): DictionaryEntry? = dictionary.lookup(word)
-
     fun observeAll(): Flow<List<VocabularyEntity>> = dao.observeAll()
 
     /** Kitaplarda altı çizilecek kelimeler: öğrenilenler dışındakiler. */
@@ -48,13 +47,19 @@ class WordService(
         .map(::SavedWords)
         .flowOn(Dispatchers.Default)
 
+    /** [word] sözlükte mi; hangi cümleyle eklendiğine ve öğrenilip öğrenilmediğine bakılmaz. */
+    fun observeIsSaved(word: String): Flow<Boolean> = dao.observeAll()
+        .map { items -> items.any { SavedWords.sameWord(it.word, word) } }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+
     /** @return eklendiyse true; aynı kelime aynı cümleyle zaten varsa false. */
     suspend fun add(ctx: WordContext, bookId: Long?, bookTitle: String?): Boolean {
         val word = TextTools.cleanWord(ctx.word)
         if (word.isEmpty()) return false
         val normalized = TextTools.normalize(word)
         if (dao.count(normalized, ctx.sentence) > 0) return false
-        val entry = dictionary.lookup(word)
+        val entry = dictionaries.active.first().lookup(word).firstOrNull()
         val now = System.currentTimeMillis()
         dao.insert(
             VocabularyEntity(
@@ -74,6 +79,12 @@ class WordService(
         return true
     }
 
+    /** Kelimeyi bütün cümleleriyle çıkarır; biri kalsa altı çizilmeye devam ederdi. */
+    suspend fun remove(word: String) {
+        val ids = dao.observeAll().first().filter { SavedWords.sameWord(it.word, word) }.map { it.id }
+        dao.setDeleted(ids, true, System.currentTimeMillis())
+    }
+
     /** Çalışma eklentisine verilen kelimeler. */
     suspend fun studyWords(): List<StudyWord> = studyWords(dao.observeAll().first(), dao.observeProgress().first())
 
@@ -84,7 +95,7 @@ class WordService(
         dao.upsertProgress(StudyProgressEntity(key, state, learned, System.currentTimeMillis()))
     }
 
-    suspend fun delete(item: VocabularyEntity) = dao.setDeleted(item.id, true, System.currentTimeMillis())
+    suspend fun delete(item: VocabularyEntity) = dao.setDeleted(listOf(item.id), true, System.currentTimeMillis())
 
-    suspend fun restore(item: VocabularyEntity) = dao.setDeleted(item.id, false, System.currentTimeMillis())
+    suspend fun restore(item: VocabularyEntity) = dao.setDeleted(listOf(item.id), false, System.currentTimeMillis())
 }

@@ -6,21 +6,22 @@
 package io.github.tekno5005.ecreader.dictionary
 
 import android.content.Context
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** Sözlükte bulunan madde. [senses] her biri bir anlam grubu. */
-data class DictionaryEntry(val headword: String, val senses: List<String>)
-
 /**
  * Uygulamayla gelen çevrimdışı İngilizce → Türkçe sözlük (FreeDict eng-tur, GPL).
  * assets/dict/eng-tur.tsv: her satır "madde<TAB>anlam1 | anlam2 ...".
  * İlk aramada belleğe yüklenir (~34 bin madde).
  */
-class OfflineDictionary(private val context: Context) {
+class OfflineDictionary(private val context: Context) : Dictionary {
+    override val id get() = "freedict"
+    override val title get() = string(R.string.dictionary_name)
 
     private val mutex = Mutex()
     private var index: Map<String, String>? = null
@@ -39,19 +40,19 @@ class OfflineDictionary(private val context: Context) {
     }
 
     /** Kelimeyi doğrudan, bulamazsa çekim eklerini atarak arar (running → run, tried → try). */
-    suspend fun lookup(raw: String): DictionaryEntry? {
+    override suspend fun lookup(raw: String): List<DictionaryEntry> {
         val word = TextTools.normalize(raw)
-        if (word.isEmpty()) return null
+        if (word.isEmpty()) return emptyList()
         val map = load()
         for (candidate in candidates(word)) {
             val line = map[candidate] ?: continue
             val tab = line.indexOf('\t')
-            return DictionaryEntry(
+            return listOf(DictionaryEntry(
                 headword = line.substring(0, tab),
                 senses = line.substring(tab + 1).split(" | ").filter { it.isNotBlank() },
-            )
+            ))
         }
-        return null
+        return emptyList()
     }
 
     companion object {

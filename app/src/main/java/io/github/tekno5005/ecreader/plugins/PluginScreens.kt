@@ -156,6 +156,7 @@ import io.github.tekno5005.ecreader.updates.Updates
 import io.github.tekno5005.ecreader.updates.rememberUpdateState
 import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import io.github.tekno5005.ecreader.vocabulary.WordContext
+import io.github.tekno5005.ecreader.translate.Translation
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -703,6 +704,7 @@ fun ChapterScreen(
             repo = container.plugins,
             settings = container.settings,
             words = container.words,
+            translation = container.translation,
             readAloud = container.readAloud,
             readingTimer = container.readingTimer,
             pkg = pkg,
@@ -720,6 +722,7 @@ private fun PluginChapterScreen(
     repo: PluginRepository,
     settings: SettingsRepository,
     words: WordService,
+    translation: Translation,
     readAloud: ReadAloud,
     readingTimer: ReadingTimer,
     pkg: String,
@@ -949,7 +952,7 @@ private fun PluginChapterScreen(
     }
 
     wordContext?.let { ctx ->
-        WordSheet(context = ctx, words = words, bookId = null, bookTitle = novel?.title ?: "", onDismiss = { wordContext = null })
+        WordSheet(context = ctx, words = words, translation = translation, bookId = null, bookTitle = novel?.title ?: "", onDismiss = { wordContext = null })
     }
 }
 

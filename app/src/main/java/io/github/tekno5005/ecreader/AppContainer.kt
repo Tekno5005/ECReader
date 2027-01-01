@@ -13,7 +13,7 @@ import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.ChosenCovers
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.READ_WRITE
-import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
+import io.github.tekno5005.ecreader.dictionary.Dictionaries
 import io.github.tekno5005.ecreader.incoming.IncomingFiles
 import io.github.tekno5005.ecreader.language.AppLanguage
 import io.github.tekno5005.ecreader.offline.OfflineBooks
@@ -32,6 +32,7 @@ import io.github.tekno5005.ecreader.sync.DirectSync
 import io.github.tekno5005.ecreader.sync.PairedDevices
 import io.github.tekno5005.ecreader.sync.SyncData
 import io.github.tekno5005.ecreader.sync.SyncManager
+import io.github.tekno5005.ecreader.translate.Translation
 import io.github.tekno5005.ecreader.updates.Updates
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.CoroutineScope
@@ -88,8 +89,10 @@ class AppContainer private constructor(val appContext: Context) {
     val incoming: IncomingFiles by lazy { IncomingFiles(appContext, library) }
 
     val words: WordService by lazy {
-        WordService(OfflineDictionary(appContext), database.vocabularyDao())
+        WordService(Dictionaries(appContext, settings), database.vocabularyDao())
     }
+
+    val translation: Translation by lazy { Translation(appContext, settings) }
 
     val annotations: AnnotationRepository by lazy { AnnotationRepository(library, database.annotationDao()) }
 

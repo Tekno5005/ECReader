@@ -42,6 +42,7 @@ import io.github.tekno5005.ecreader.reader.ReaderScreen
 import io.github.tekno5005.ecreader.reader.pdf.openInOtherViewer
 import io.github.tekno5005.ecreader.themes.ThemesScreen
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
+import io.github.tekno5005.ecreader.dictionary.DictionaryScreen
 import io.github.tekno5005.ecreader.vocabulary.VocabularyScreen
 import io.github.tekno5005.ecreader.plugins.ChapterScreen
 import io.github.tekno5005.ecreader.plugins.NovelScreen
@@ -63,6 +64,7 @@ object Routes {
     const val READER = "reader/{bookId}"
     const val SETTINGS = "settings"
     const val VOCABULARY = "vocabulary"
+    const val DICTIONARY = "dictionary"
     const val STATS = "stats"
     const val LEFTOVERS = "leftovers"
     const val PLUGINS = "plugins"
@@ -170,6 +172,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                 vm = viewModel(library, factory = LibraryViewModel.factory(container)),
                 settings = container.settings,
                 onOpenVocabulary = { open(Routes.VOCABULARY) },
+                onOpenDictionary = { open(Routes.DICTIONARY) },
                 onOpenStats = { open(Routes.STATS) },
                 onOpenLeftovers = { open(Routes.LEFTOVERS) },
                 onOpenPlugins = { open(Routes.PLUGINS) },
@@ -183,6 +186,9 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         }
         composable(Routes.VOCABULARY) {
             VocabularyScreen(words = container.words, plugins = container.plugins, onBack = { close(Routes.VOCABULARY) })
+        }
+        composable(Routes.DICTIONARY) {
+            DictionaryScreen(container.words.dictionaries, container.translation, onBack = { close(Routes.DICTIONARY) })
         }
         composable(Routes.STATS) {
             ReadingStatsScreen(database = container.database, onBack = { close(Routes.STATS) })

@@ -130,11 +130,18 @@ fun ReaderPanels(
         WordSheet(
             context = word,
             words = container.words,
+            translation = container.translation,
             bookId = bookId,
             bookTitle = bookTitle,
             onDismiss = { state.word = null },
         )
     }
+}
+
+/** Kelimeyi "Sözlüğüm"den çıkarır ve söyler. */
+suspend fun removeWord(context: Context, words: WordService, word: String) {
+    words.remove(word)
+    Toast.makeText(context, string(R.string.word_removed, word), Toast.LENGTH_SHORT).show()
 }
 
 /** Kelimeyi "Sözlüğüm"e ekler ve sonucu söyler. */
