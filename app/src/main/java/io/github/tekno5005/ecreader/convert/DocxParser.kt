@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 
 /**
@@ -35,13 +37,13 @@ internal class DocxParser(private val office: OfficeFile, private val title: Str
 
     fun parse(): DraftBook {
         office.read(main) { xml ->
-            if (xml.name != "document") throw ConvertException("Dosya Word belgesi değil.")
+            if (xml.name != "document") throw ConvertException(string(R.string.not_word))
             xml.children { if (it == "body") blocks(xml) }
         }
         flushAnchors()
         if (notes.isNotEmpty()) notes()
         val filled = chapters.filter { it.body.isNotBlank() }
-        if (filled.isEmpty()) throw ConvertException("Belgede metin yok.")
+        if (filled.isEmpty()) throw ConvertException(string(R.string.document_no_text))
         resolveLinks(filled)
         val sample = filled.asSequence().map { TAG.replace(it.body.take(60_000), "") }.joinToString(" ")
         return DraftBook(title, null, TxtParser.guessLanguage(sample), filled, drawing.images, css = OFFICE_CSS)
@@ -294,7 +296,7 @@ internal class DocxParser(private val office: OfficeFile, private val title: Str
                     val html = inside { blocks(xml) }
                     floating.append(html)
                 }
-                "chart" -> line.raw(missing("Grafik"))
+                "chart" -> line.raw(missing(string(R.string.book_chart)))
                 "relIds" -> floating.append(drawing.smartArt(xml, relations))
                 "imagedata" -> xml.relation("id")?.let { line.raw(drawing.image(relations[it], width = null)) }
                 else -> shape(xml, line)
@@ -334,7 +336,7 @@ internal class DocxParser(private val office: OfficeFile, private val title: Str
         }
         chapters += DraftChapter(title = NOTES)
         out = chapters.last().body
-        out.append("<h2 class=\"doc\">$NOTES</h2>\n")
+        out.append("<h2 class=\"doc\">${escapeXml(NOTES)}</h2>\n")
         for ((key, _) in numbers.entries.sortedBy { it.value }) texts[key]?.let(out::append)
     }
 
@@ -352,7 +354,7 @@ internal class DocxParser(private val office: OfficeFile, private val title: Str
     }
 
     private companion object {
-        const val NOTES = "Dipnotlar"
+        val NOTES get() = string(R.string.book_footnotes)
         const val MAX_CHAPTER = 200_000
         const val MAX_WITH_HEADINGS = 60_000
         val SPACES = Regex("\\s+")

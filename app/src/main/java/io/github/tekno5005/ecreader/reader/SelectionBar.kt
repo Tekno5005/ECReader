@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.core.view.descendants
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.HighlightColor
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAction
 import io.github.tekno5005.ecreader.ui.components.menuBorder
@@ -287,7 +289,7 @@ fun HighlightBar(color: HighlightColor, onRecolor: (HighlightColor) -> Unit, onD
     FloatingBar(at) {
         HighlightColor.entries.forEach { Swatch(it, selected = it == color) { onRecolor(it) } }
         BarDivider()
-        BarButton("Sil", onDelete)
+        BarButton(string(R.string.delete), onDelete)
     }
 }
 

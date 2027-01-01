@@ -10,6 +10,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import io.github.tekno5005.ecreader.scanner.Fingerprint
 import io.github.tekno5005.ecreader.scanner.FolderScanner
@@ -144,7 +146,7 @@ class LibraryRepository(
     suspend fun chooseCover(bookId: Long, image: File?) = withContext(Dispatchers.IO) {
         val book = dao.book(bookId) ?: return@withContext
         // Parmak izi yoksa kapak kitaba bağlanamaz.
-        val key = computeKey(book).takeUnless { it.startsWith("uri:") } ?: throw IOException("kitabın dosyası şu an okunamıyor")
+        val key = computeKey(book).takeUnless { it.startsWith("uri:") } ?: throw IOException(string(R.string.book_file_unreadable_now))
         chosenCovers.set(key, image)
     }
 
@@ -390,7 +392,7 @@ class LibraryRepository(
      * @throws IOException kaydedilemedi
      */
     suspend fun addOpenedFile(file: File, name: String, format: BookFormat): Long = withContext(Dispatchers.IO) {
-        val key = Fingerprint.of(resolver, Uri.fromFile(file), file.length()) ?: throw IOException("Dosya okunamadı.")
+        val key = Fingerprint.of(resolver, Uri.fromFile(file), file.length()) ?: throw IOException(string(R.string.file_unreadable))
         val id = dao.booksWithFingerprint(key).firstOrNull(::canOpen)?.id ?: insertOpenedFile(file, name, format, key)
         if (marksDao.marks(key)?.hidden == true) updateMarks(id) { it.copy(hidden = false) }
         dao.markOpened(id, System.currentTimeMillis())
@@ -402,14 +404,14 @@ class LibraryRepository(
         val now = System.currentTimeMillis()
         val tree = OPENED_FILES.toString()
         dao.insertFolder(FolderEntity(treeUri = tree, displayName = "Açılan dosyalar", addedAt = now))
-        val folder = dao.folderByUri(tree) ?: throw IOException("Klasör kaydı oluşturulamadı.")
+        val folder = dao.folderByUri(tree) ?: throw IOException(string(R.string.folder_record_failed))
 
         // 80 karakter, UTF-8'de ek ve uzantıyla birlikte 255 baytlık sınırı aşmaz.
         val base = safeFileName(name.replace(BOOK_EXTENSION, ""), maxLength = 80)
         val target = generateSequence(1) { it + 1 }
             .map { File(openedDir, if (it == 1) "$base.${format.extension}" else "$base ($it).${format.extension}") }
             .first { !it.exists() }
-        if (!file.renameTo(target)) throw IOException("Dosya kaydedilemedi.")
+        if (!file.renameTo(target)) throw IOException(string(R.string.file_not_saved))
 
         val documentUri = DocumentsContract.buildDocumentUriUsingTree(OPENED_FILES, target.name).toString()
         dao.insertBooks(
@@ -487,7 +489,7 @@ class LibraryRepository(
         if (previous != null) {
             val target = Uri.parse(previous.documentUri)
             replaceFile(target, knownKey = null, size = file.length()) {
-                if (!file.renameTo(File(openedDir, DocumentsContract.getDocumentId(target)))) throw IOException("Dosya kaydedilemedi.")
+                if (!file.renameTo(File(openedDir, DocumentsContract.getDocumentId(target)))) throw IOException(string(R.string.file_not_saved))
             } ?: return@withContext false
         } else {
             insertOpenedFile(file, shared.name, shared.format, shared.key)
@@ -543,12 +545,12 @@ class LibraryRepository(
                     val (a, r, complete) = syncFolder(folder)
                     added += a
                     removed += r
-                    if (!complete) incomplete += folder.displayName
+                    if (!complete) incomplete += folder.shownName
                 } catch (e: SecurityException) {
-                    failed += folder.displayName
+                    failed += folder.shownName
                 } catch (e: IOException) {
                     // Kart takılı değil, klasör silinmiş veya sağlayıcı artık yok; kayıtlar olduğu gibi kalır.
-                    failed += folder.displayName
+                    failed += folder.shownName
                 }
             }
             ScanReport(added, removed, failed, incomplete)

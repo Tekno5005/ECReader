@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.ByteArrayOutputStream
@@ -35,7 +37,7 @@ internal class OfficeFile private constructor(
 
     /** Belgenin asıl parçası (ör. word/document.xml). */
     val main: String = relations("").values.firstOrNull { it.type == "officeDocument" }?.target
-        ?: throw ConvertException("Dosya bozuk ya da Office belgesi değil.")
+        ?: throw ConvertException(string(R.string.office_damaged))
 
     /** [part] içindeki kimlikler (r:id) → hedefleri. Hiç bağlantısı yoksa boş. */
     fun relations(part: String): Map<String, Relation> {
@@ -62,7 +64,7 @@ internal class OfficeFile private constructor(
         val xml = newParser()
         xml.setInput(input, null) // kodlama XML bildiriminden
         while (xml.eventType != XmlPullParser.START_TAG) {
-            if (xml.advance() == XmlPullParser.END_DOCUMENT) throw ConvertException("Dosya bozuk.")
+            if (xml.advance() == XmlPullParser.END_DOCUMENT) throw ConvertException(string(R.string.file_damaged))
         }
         block(xml)
     }
@@ -86,7 +88,7 @@ internal class OfficeFile private constructor(
     override fun close() = zip.close()
 
     private fun open(part: String, limit: Long): InputStream {
-        val entry = entries[key(part)] ?: throw ConvertException("Dosya bozuk: içinde $part yok.")
+        val entry = entries[key(part)] ?: throw ConvertException(string(R.string.office_part_missing, part))
         return Limited(zip.getInputStream(entry), limit)
     }
 
@@ -97,7 +99,7 @@ internal class OfficeFile private constructor(
         private fun count(n: Int) {
             left -= n
             budget -= n
-            if (left < 0 || budget < 0) throw ConvertException("Dosya çok büyük.")
+            if (left < 0 || budget < 0) throw ConvertException(string(R.string.file_too_large))
         }
     }
 
@@ -112,18 +114,17 @@ internal class OfficeFile private constructor(
             // Parola korumalı belge ve eski biçimler aynı kapsayıcıyı (OLE) kullanır.
             if (file.inputStream().use { input -> OLE.all { input.read().toByte() == it } }) {
                 throw ConvertException(
-                    "Belge parola korumalı ya da eski biçimde (.doc, .xls, .ppt). " +
-                        "Parolasız .docx, .xlsx ya da .pptx olarak kaydedip yeniden deneyin.",
+                    string(R.string.office_locked_or_old),
                 )
             }
             try {
                 return ZipFile(file, Charsets.ISO_8859_1).use { zip -> block(OfficeFile(zip, newParser)) }
             } catch (e: ZipException) {
-                throw ConvertException("Dosya bozuk.")
+                throw ConvertException(string(R.string.file_damaged))
             } catch (e: EOFException) {
-                throw ConvertException("Dosya bozuk.")
+                throw ConvertException(string(R.string.file_damaged))
             } catch (e: XmlPullParserException) {
-                throw ConvertException("Dosya bozuk.")
+                throw ConvertException(string(R.string.file_damaged))
             }
         }
 
@@ -177,7 +178,7 @@ internal fun XmlPullParser.advance(): Int = try {
 
 /** Okuma özyinelemelidir; kötü niyetli iç içe etiketler yığını taşırmasın. */
 internal fun checkDepth(depth: Int) {
-    if (depth > MAX_DEPTH) throw ConvertException("Dosya bozuk.")
+    if (depth > MAX_DEPTH) throw ConvertException(string(R.string.file_damaged))
 }
 
 /** Etiketin içindeki bütün metin. */

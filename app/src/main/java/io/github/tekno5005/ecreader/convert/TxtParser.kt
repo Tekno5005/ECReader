@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
@@ -67,7 +69,7 @@ internal object TxtParser {
         flush()
 
         val result = mergeContents(chapters).filter { it.title != null || it.body.isNotEmpty() }
-        if (result.isEmpty()) throw ConvertException("Dosyada metin yok.")
+        if (result.isEmpty()) throw ConvertException(string(R.string.file_no_text))
         for (c in result) c.title?.let { c.body.insert(0, "<h2>${escapeXml(it)}</h2>\n") }
         return DraftBook(title, null, guessLanguage(text), result)
     }

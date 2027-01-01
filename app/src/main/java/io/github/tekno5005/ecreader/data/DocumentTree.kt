@@ -12,6 +12,8 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import java.io.IOException
 
 /*
@@ -122,7 +124,7 @@ private inline fun <T : Any> ask(request: () -> T?): T {
     } catch (e: RuntimeException) {
         throw IOException(e.message, e)
     }
-    return answer ?: throw IOException("Klasöre veya dosyaya ulaşılamıyor.")
+    return answer ?: throw IOException(string(R.string.folder_or_file_unreachable))
 }
 
 private val COLUMNS = arrayOf(

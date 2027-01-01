@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 
 /**
  * Kurulan tema dosyasının içeriği: menülerin, kütüphanenin, panellerin ve pencerelerin görünümü.
- * Kitap sayfaları bundan etkilenmez. Biçim `assets/themes/tema-tarifi.txt` içinde anlatılır; uzunluklar dp'dir.
+ * Kitap sayfaları bundan etkilenmez. Biçim `res/raw-tr/theme_guide.txt` içinde anlatılır; uzunluklar dp'dir.
  */
 data class AppTheme(
     val name: String,

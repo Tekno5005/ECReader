@@ -105,7 +105,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.library.CheckRow
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.offline.OfflinePanel
@@ -185,10 +187,10 @@ fun PluginsScreen(
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { FittingText("Eklentiler") },
+                title = { FittingText(string(R.string.plugins)) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
-                    IconButton(onClick = { refreshKey++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Yenile") }
+                    IconButton(onClick = { refreshKey++ }) { Icon(Icons.Filled.Refresh, contentDescription = string(R.string.refresh)) }
                 },
             )
         },
@@ -198,8 +200,7 @@ fun PluginsScreen(
             list == null -> Centered(padding) { CircularProgressIndicator() }
             list.isEmpty() && downloads.isEmpty() -> Centered(padding) {
                 Text(
-                    "Kurulu eklenti yok.\n\nEklentiler ayrı uygulama (APK) olarak kurulur ve burada " +
-                        "kendiliğinden görünür. Denemek için ECReader ile gelen \"örnek kaynak\" APK'sını kurun.",
+                    string(R.string.no_plugins),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -210,10 +211,10 @@ fun PluginsScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) {
                 if (downloads.isNotEmpty()) {
-                    item(key = "downloads") { Text("İndirilenler", style = MaterialTheme.typography.titleSmall) }
+                    item(key = "downloads") { Text(string(R.string.downloads), style = MaterialTheme.typography.titleSmall) }
                     items(downloads, key = { it.book.id }) { d -> DownloadCard(d) { onOpenNovel(d.book.pkg, d.book.url) } }
                     item(key = "plugins") {
-                        Text("Eklentiler", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                        Text(string(R.string.plugins), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
                 items(list, key = { it.trustKey }) { plugin ->
@@ -240,12 +241,12 @@ fun PluginsScreen(
                                 )
                                 if (!plugin.compatible) {
                                     Text(
-                                        "Uyumsuz (eklenti API ${plugin.apiVersion}, ECReader API 1)",
+                                        string(R.string.plugin_incompatible_short, plugin.apiVersion),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.error,
                                     )
                                 } else if (enabled) {
-                                    Text("Açmak için dokunun", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(string(R.string.tap_to_enable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                             Switch(
@@ -264,8 +265,8 @@ fun PluginsScreen(
 
     confirm?.let { plugin ->
         ConfirmDialog(
-            title = "Eklenti etkinleştirilsin mi?",
-            confirm = "Etkinleştir",
+            title = string(R.string.enable_plugin_title),
+            confirm = string(R.string.enable),
             onConfirm = {
                 scope.launch { repo.setTrusted(plugin, true) }
                 confirm = null
@@ -273,15 +274,10 @@ fun PluginsScreen(
             onDismiss = { confirm = null },
         ) {
             Text(
-                "${plugin.label} (${plugin.packageName}) " + when (plugin.kind) {
-                    PluginKind.SOURCE -> "ECReader'a içerik sağlayacak."
-                    PluginKind.STUDY -> "Sözlüğüm'deki kelimeleri, geçtikleri cümleleri ve kitap adlarını okuyacak, " +
-                        "çalışma ilerlemenizi ECReader'a kaydedecek."
-                } + " Eklenti kendi " +
-                    "uygulamasında çalışır ve ECReader'daki dosyalarınıza erişemez; yine de yalnızca " +
-                    "güvendiğiniz kaynaklardan eklenti kurun.\n\nİmza (SHA-256): " +
-                    plugin.certSha256.take(16).chunked(4).joinToString(" ") + "…\n" +
-                    "İmza değişirse eklenti otomatik olarak devre dışı kalır.",
+                when (plugin.kind) {
+                    PluginKind.SOURCE -> string(R.string.enable_source_text, plugin.label, plugin.packageName)
+                    PluginKind.STUDY -> string(R.string.enable_study_text, plugin.label, plugin.packageName)
+                } + " " + string(R.string.enable_plugin_text, plugin.certSha256.take(16).chunked(4).joinToString(" ")),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             )
         }
@@ -294,7 +290,7 @@ private fun DownloadCard(state: OfflineState, onClick: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Text(state.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                offlineSummary(state) + if (state.book.active) " · indiriliyor" else "",
+                offlineSummary(state) + if (state.book.active) " " + string(R.string.downloading_suffix) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -384,14 +380,14 @@ fun SourceScreen(
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { FittingText(info?.name ?: "Kaynak") },
+                title = { FittingText(info?.name ?: string(R.string.plugin_source)) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     settings?.let {
                         IconButton(onClick = {
                             settingsOpened = true
                             context.startActivity(it)
-                        }) { Icon(Icons.Filled.Settings, contentDescription = "Eklenti ayarları") }
+                        }) { Icon(Icons.Filled.Settings, contentDescription = string(R.string.plugin_settings)) }
                     }
                 },
             )
@@ -407,10 +403,10 @@ fun SourceScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text(if (info?.supportsLinks == true) "Ad yazın veya bağlantı yapıştırın" else "Ara") },
+                    label = { Text(if (info?.supportsLinks == true) string(R.string.search_name_or_link) else string(R.string.search)) },
                     singleLine = true,
                     trailingIcon = {
-                        IconButton(onClick = { submit() }) { Icon(Icons.Filled.Search, contentDescription = "Ara") }
+                        IconButton(onClick = { submit() }) { Icon(Icons.Filled.Search, contentDescription = string(R.string.search)) }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
@@ -431,9 +427,9 @@ fun SourceScreen(
                         label = {
                             Text(
                                 when {
-                                    chosen.isEmpty() -> "Filtre"
+                                    chosen.isEmpty() -> string(R.string.filter)
                                     chosen.size <= 2 -> chosen.joinToString { it.label }
-                                    else -> "${chosen.size} seçili"
+                                    else -> string(R.string.selected_count, chosen.size)
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -450,13 +446,13 @@ fun SourceScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "İndirilenler (${downloads.size})",
+                            string(R.string.downloads_count, downloads.size),
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
                             if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (open) "Gizle" else "Göster",
+                            contentDescription = if (open) string(R.string.hide) else string(R.string.show),
                         )
                     }
                 }
@@ -467,12 +463,12 @@ fun SourceScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         if (search.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         Text(
-                            search.message ?: "Yükleniyor…",
+                            search.message ?: string(R.string.loading),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                         )
-                        if (search.loading) TextButton(onClick = { search.stop() }) { Text("Durdur") }
+                        if (search.loading) TextButton(onClick = { search.stop() }) { Text(string(R.string.stop)) }
                     }
                 }
             }
@@ -481,13 +477,13 @@ fun SourceScreen(
                 ResultRow(repo, pkg, search.shown(item), withCover = withDetails || item.coverUrl != null) { onOpenNovel(item.url) }
             }
             if (search.finished && search.results.isEmpty()) {
-                item { Text("Sonuç yok.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(string(R.string.no_results), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (search.hasNext) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { search.more() }) {
-                            Text(search.nextLabel ?: "Daha fazla")
+                            Text(search.nextLabel ?: string(R.string.more))
                         }
                     }
                 }
@@ -505,12 +501,12 @@ private fun FilterSheet(options: List<FilterOption>, initial: Set<String>, onDon
     ModalBottomSheet(onDismissRequest = { onDone(chosen.toSet()) }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (chosen.isEmpty()) "Filtre yok" else "${chosen.size} seçili",
+                if (chosen.isEmpty()) string(R.string.no_filter) else string(R.string.selected_count, chosen.size),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(enabled = chosen.isNotEmpty(), onClick = { chosen = emptyList() }) { Text("Temizle") }
-            TextButton(onClick = { onDone(chosen.toSet()) }) { Text("Uygula") }
+            TextButton(enabled = chosen.isNotEmpty(), onClick = { chosen = emptyList() }) { Text(string(R.string.clear)) }
+            TextButton(onClick = { onDone(chosen.toSet()) }) { Text(string(R.string.apply)) }
         }
         HorizontalDivider()
         LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), modifier = Modifier.navigationBarsPadding()) {
@@ -522,7 +518,7 @@ private fun FilterSheet(options: List<FilterOption>, initial: Set<String>, onDon
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(group, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                             TextButton(onClick = { chosen = if (all) chosen - ids.toSet() else (chosen + ids).distinct() }) {
-                                Text(if (all) "Hiçbiri" else "Hepsi")
+                                Text(if (all) string(R.string.select_none) else string(R.string.select_every))
                             }
                         }
                     }
@@ -614,7 +610,7 @@ fun NovelScreen(
     val chapters = remember(titles, filter) { findChapters(titles, filter) }
     var showChapters by remember { mutableStateOf(false) }
     if (showChapters) {
-        ChapterSheet("Bölümler", titles, last, onOpen = onOpenChapter, onDismiss = { showChapters = false })
+        ChapterSheet(string(R.string.chapters), titles, last, onOpen = onOpenChapter, onDismiss = { showChapters = false })
     }
 
     AppScaffold(
@@ -627,7 +623,7 @@ fun NovelScreen(
                         CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
                     } else {
                         IconButton(enabled = !loading, onClick = { refresh++ }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Yenile")
+                            Icon(Icons.Filled.Refresh, contentDescription = string(R.string.refresh))
                         }
                     }
                 },
@@ -637,7 +633,7 @@ fun NovelScreen(
         val n = novel
         when {
             n == null && error != null -> Centered(padding) { ErrorText(error!!) }
-            n == null -> Centered(padding) { Waiting("Kitap ilk kez açılıyorsa bölüm listesinin alınması birkaç dakika sürebilir.") }
+            n == null -> Centered(padding) { Waiting(string(R.string.novel_first_open)) }
             else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -651,7 +647,7 @@ fun NovelScreen(
                                     onClick = { onOpenChapter(i) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("Devam et: ${chapter.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(string(R.string.continue_with, chapter.title), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -660,7 +656,7 @@ fun NovelScreen(
                                 shape = MaterialTheme.shapes.small,
                                 onClick = { showChapters = true },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Bölümler (${n.chapters.size})") }
+                            ) { Text(string(R.string.chapters_count, n.chapters.size)) }
                         }
                         n.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         if (!images) OfflinePanel(offline, pkg, url, n, download)
@@ -668,7 +664,7 @@ fun NovelScreen(
                             OutlinedTextField(
                                 value = filter,
                                 onValueChange = { filter = it },
-                                label = { Text("Bölüm bul (numara veya ad)") },
+                                label = { Text(string(R.string.find_chapter)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -744,7 +740,7 @@ private fun PluginChapterScreen(
         try {
             val n = repo.novel(pkg, novelUrl)
             novel = n
-            val chapter = n.chapters.getOrNull(index) ?: throw PluginException("Bölüm bulunamadı.")
+            val chapter = n.chapters.getOrNull(index) ?: throw PluginException(string(R.string.chapter_not_found))
             val text = repo.chapter(pkg, n.url, chapter)
             scroll.open(ChapterPositions.key(pkg, n, index))
             content = text
@@ -822,7 +818,7 @@ private fun PluginChapterScreen(
     }
     var showChapters by remember { mutableStateOf(false) }
     if (showChapters) {
-        ChapterSheet("Bölümler", novel?.chapters.orEmpty().map { it.title }, index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
+        ChapterSheet(string(R.string.chapters), novel?.chapters.orEmpty().map { it.title }, index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
     }
 
     Scaffold(
@@ -845,19 +841,19 @@ private fun PluginChapterScreen(
                             }
                         },
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Sesli oku")
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = string(R.string.read_aloud_start))
                     }
                     IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Filled.FormatSize, contentDescription = "Görünüm ayarları")
+                        Icon(Icons.Filled.FormatSize, contentDescription = string(R.string.look_settings))
                     }
                     IconButton(enabled = count > 0, onClick = { showChapters = true }) {
-                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Bölümler")
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = string(R.string.chapters))
                     }
                     IconButton(enabled = index > 0, onClick = { open(index - 1) }) {
-                        Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Önceki bölüm")
+                        Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = string(R.string.previous_chapter))
                     }
                     IconButton(enabled = index + 1 < count, onClick = { open(index + 1) }) {
-                        Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Sonraki bölüm")
+                        Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = string(R.string.next_chapter))
                     }
                 },
             )
@@ -881,10 +877,10 @@ private fun PluginChapterScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     ErrorText(error!!)
-                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { attempt++ }) { Text("Yeniden dene") }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { attempt++ }) { Text(string(R.string.try_again)) }
                 }
                 c == null -> Box(Modifier.align(Alignment.Center).padding(32.dp)) {
-                    Waiting("Bölüm ilk kez açılıyorsa önce siteden indirilir, biraz sürebilir.", color = fg)
+                    Waiting(string(R.string.chapter_first_open), color = fg)
                 }
                 else -> LazyColumn(
                     state = listState,
@@ -940,9 +936,9 @@ private fun PluginChapterScreen(
                     }
                     item {
                         FlowRow(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { open(index - 1) }) { Text("Önceki") }
-                            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { showChapters = true }) { Text("Bölümler") }
-                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index + 1 < count, onClick = { open(index + 1) }) { Text("Sonraki") }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { open(index - 1) }) { Text(string(R.string.previous)) }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { showChapters = true }) { Text(string(R.string.chapters)) }
+                            OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index + 1 < count, onClick = { open(index + 1) }) { Text(string(R.string.next)) }
                         }
                     }
                 }

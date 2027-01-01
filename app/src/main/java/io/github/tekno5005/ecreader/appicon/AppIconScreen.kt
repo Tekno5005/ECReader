@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.FittingText
@@ -46,7 +48,7 @@ fun AppIconScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var selected by remember { mutableStateOf(AppIcon.current(context)) }
     AppScaffold(
-        topBar = { TopAppBar(title = { FittingText("Uygulama simgesi") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { FittingText(string(R.string.app_icon)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -54,8 +56,7 @@ fun AppIconScreen(onBack: () -> Unit) {
         ) {
             Card(border = cardBorder()) {
                 Text(
-                    "Simgeyi seçince ECReader kapanabilir; ana ekrandan yeniden açın. Yeni simgenin ana ekrana gelmesi birkaç " +
-                        "saniye sürebilir. Gelmezse simgeyi uygulamalar listesinden ana ekrana sürükleyin.",
+                    string(R.string.app_icon_hint),
                     modifier = Modifier.padding(16.dp),
                 )
             }

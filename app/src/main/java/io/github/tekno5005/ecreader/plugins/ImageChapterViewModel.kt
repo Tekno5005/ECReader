@@ -14,6 +14,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.ChapterImages
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.reader.epub.EpubOpenException
@@ -82,7 +84,7 @@ class ImageChapterViewModel(
     private suspend fun run() {
         val details = repo.novel(pkg, novelUrl)
         novel = details
-        val chapter = details.chapters.getOrNull(index) ?: throw PluginException("Bölüm bulunamadı.")
+        val chapter = details.chapters.getOrNull(index) ?: throw PluginException(string(R.string.chapter_not_found))
         val file = prepare(chapter.url) { state = ImageChapterState.Preparing(it.done, it.total) }
         if (file == null) {
             finished = true
@@ -107,7 +109,7 @@ class ImageChapterViewModel(
     private suspend fun prepare(url: String, onProgress: (ChapterImages) -> Unit): String? {
         while (true) {
             val images = repo.images(pkg, url) ?: return null
-            if (images.ready) return images.file ?: throw PluginException("Eklenti bölümün dosyasını bildirmedi.")
+            if (images.ready) return images.file ?: throw PluginException(string(R.string.plugin_file_not_named))
             onProgress(images)
             delay(POLL_MS)
         }
@@ -119,11 +121,11 @@ class ImageChapterViewModel(
             withContext(Dispatchers.IO) { CbzDocument.ofChapter(readium.openZip(repo.imagesUri(pkg, file))) }
         }
     } catch (e: SecurityException) {
-        throw PluginException("Eklenti bölümün dosyasını vermedi.")
+        throw PluginException(string(R.string.plugin_file_not_given))
     } catch (e: IOException) {
-        throw PluginException("Bölüm açılamadı.")
+        throw PluginException(string(R.string.chapter_not_opened))
     } catch (e: EpubOpenException) {
-        throw PluginException("Bölüm açılamadı.")
+        throw PluginException(string(R.string.chapter_not_opened))
     }
 
     /** Başka bölüme geçiliyor: bu ekranın istekleri yenisinin işini bölmesin. */

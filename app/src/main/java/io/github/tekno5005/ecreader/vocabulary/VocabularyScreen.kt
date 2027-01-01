@@ -54,7 +54,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.VocabularyEntity
+import io.github.tekno5005.ecreader.data.shownPlace
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugins.InstalledPlugin
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.studyLauncher
@@ -85,12 +89,12 @@ fun VocabularyScreen(words: WordService, plugins: PluginRepository, onBack: () -
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { FittingText(items?.let { "Sözlüğüm (${it.size})" } ?: "Sözlüğüm") },
+                title = { FittingText(items?.let { string(R.string.vocabulary_count, it.size) } ?: string(R.string.vocabulary)) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     study?.let { plugin ->
                         Button(onClick = { openStudy(plugin) }, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(end = 8.dp)) {
-                            Text("Çalış")
+                            Text(string(R.string.study))
                         }
                     }
                 },
@@ -103,8 +107,7 @@ fun VocabularyScreen(words: WordService, plugins: PluginRepository, onBack: () -
             list == null -> Unit
             list.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp)) {
                 Text(
-                    "Henüz kelime yok.\n\nOkurken bir kelimeye uzun basın: EPUB'da çıkan menüden " +
-                        "\"Çevir\" veya \"Sözlüğe ekle\"yi seçin, PDF'te açılan panelden ekleyin.",
+                    string(R.string.no_words),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.Center),
@@ -123,7 +126,7 @@ fun VocabularyScreen(words: WordService, plugins: PluginRepository, onBack: () -
                         onDelete = {
                             scope.launch {
                                 words.delete(item)
-                                val r = snackbar.showSnackbar("\"${item.word}\" silindi", actionLabel = "Geri al")
+                                val r = snackbar.showSnackbar(string(R.string.word_deleted, item.word), actionLabel = string(R.string.undo))
                                 if (r == SnackbarResult.ActionPerformed) words.restore(item)
                             }
                         },
@@ -147,7 +150,7 @@ private fun WordCard(item: VocabularyEntity, expanded: Boolean, onClick: () -> U
                     Text(item.word, style = MaterialTheme.typography.titleMedium)
                     if (!expanded) {
                         Text(
-                            senses.firstOrNull() ?: "Çeviri yok",
+                            senses.firstOrNull() ?: string(R.string.no_translation),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -157,7 +160,7 @@ private fun WordCard(item: VocabularyEntity, expanded: Boolean, onClick: () -> U
                 }
                 if (expanded) {
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Sil")
+                        Icon(Icons.Filled.Delete, contentDescription = string(R.string.delete))
                     }
                 }
             }
@@ -174,9 +177,9 @@ private fun WordCard(item: VocabularyEntity, expanded: Boolean, onClick: () -> U
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                val source = listOfNotNull(item.bookTitle, item.location).joinToString(" · ")
+                val source = listOfNotNull(item.bookTitle, item.location?.let(::shownPlace)).joinToString(" · ")
                 Text(
-                    listOf(source, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.createdAt)))
+                    listOf(source, DateFormat.getDateInstance(DateFormat.MEDIUM, AppLanguage.locale).format(Date(item.createdAt)))
                         .filter { it.isNotBlank() }.joinToString(" — "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

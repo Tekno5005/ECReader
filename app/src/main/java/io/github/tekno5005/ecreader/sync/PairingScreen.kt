@@ -37,6 +37,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.FittingText
@@ -50,7 +52,7 @@ fun PairingScreen(pairing: Pairing, onBack: () -> Unit) {
     LaunchedEffect(pairing, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { pairing.open() } }
 
     AppScaffold(
-        topBar = { TopAppBar(title = { FittingText("Cihaz eşleştir") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { FittingText(string(R.string.pair_device)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -59,12 +61,12 @@ fun PairingScreen(pairing: Pairing, onBack: () -> Unit) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when (val s = step) {
                 PairingStep.Searching -> Search(pairing)
-                is PairingStep.Connecting -> Waiting("${s.name} cihazına bağlanılıyor…")
+                is PairingStep.Connecting -> Waiting(string(R.string.pairing_connecting, s.name))
                 is PairingStep.Compare -> Compare(s, pairing::answer)
                 is PairingStep.Paired -> {
-                    Text("${s.name} eşleştirildi.", style = MaterialTheme.typography.titleMedium)
-                    Text("İki cihaz aynı Wi-Fi'da ve ECReader ikisinde de açık olduğunda kendiliğinden eşitlenir.")
-                    Button(shape = MaterialTheme.shapes.small, onClick = onBack) { Text("Tamam") }
+                    Text(string(R.string.pairing_done, s.name), style = MaterialTheme.typography.titleMedium)
+                    Text(string(R.string.pairing_done_hint))
+                    Button(shape = MaterialTheme.shapes.small, onClick = onBack) { Text(string(R.string.ok)) }
                 }
             }
         }
@@ -77,8 +79,8 @@ private fun Search(pairing: Pairing) {
     val ownName by pairing.ownName.collectAsStateWithLifecycle()
     val others = nearby.values.filter { it.serviceName != ownName }
 
-    Text("Diğer cihazda da ECReader'da bu ekranı açın. İki cihaz aynı Wi-Fi'da olmalı. Sonra birinde diğerinin adına dokunun.")
-    ownName?.let { Text("Bu cihazın adı: ${PairingTalk.displayName(it)}", style = MaterialTheme.typography.titleSmall) }
+    Text(string(R.string.pairing_hint))
+    ownName?.let { Text(string(R.string.pairing_own_name, PairingTalk.displayName(it)), style = MaterialTheme.typography.titleSmall) }
     Column {
         others.forEach { service ->
             HorizontalDivider()
@@ -92,11 +94,9 @@ private fun Search(pairing: Pairing) {
         }
         if (others.isNotEmpty()) HorizontalDivider()
     }
-    Waiting(if (others.isEmpty()) "Diğer cihaz aranıyor…" else "Aranıyor…")
+    Waiting(if (others.isEmpty()) string(R.string.pairing_searching_first) else string(R.string.pairing_searching))
     Text(
-        "Bulunamıyorsa: iki cihazda da Wi-Fi'ın açık, ağ adının aynı ve VPN'in kapalı olduğuna bakın. Yurt, okul, kafe ve " +
-            "misafir ağları cihazların birbirini görmesini engelleyebilir. O zaman bir telefonda mobil erişim noktası " +
-            "(hotspot) açıp diğer cihazı ona bağlayın; eşitleme mobil internet kotasını harcamaz.",
+        string(R.string.pairing_help),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -104,7 +104,7 @@ private fun Search(pairing: Pairing) {
 
 @Composable
 private fun Compare(step: PairingStep.Compare, onAnswer: (Boolean) -> Unit) {
-    Text("${step.name} cihazının ekranındaki kod da bu mu?", style = MaterialTheme.typography.titleMedium)
+    Text(string(R.string.pairing_compare, step.name), style = MaterialTheme.typography.titleMedium)
     Text(
         "${step.code.take(3)} ${step.code.drop(3)}",
         style = MaterialTheme.typography.displayMedium,
@@ -112,16 +112,16 @@ private fun Compare(step: PairingStep.Compare, onAnswer: (Boolean) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     )
     if (step.answered) {
-        Waiting("Diğer cihazda da onaylanması bekleniyor…")
+        Waiting(string(R.string.pairing_waiting))
         return
     }
     Text(
-        "Kod farklıysa ya da diğer cihazda kod yoksa eşleştirmeyin: aynı ağdaki başka biri araya girmeye çalışıyor olabilir.",
+        string(R.string.pairing_compare_hint),
         style = MaterialTheme.typography.bodyMedium,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onAnswer(false) }) { Text("Farklı") }
-        Button(shape = MaterialTheme.shapes.small, onClick = { onAnswer(true) }) { Text("Aynı, eşleştir") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onAnswer(false) }) { Text(string(R.string.pairing_different)) }
+        Button(shape = MaterialTheme.shapes.small, onClick = { onAnswer(true) }) { Text(string(R.string.pairing_same)) }
     }
 }
 

@@ -37,7 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.HighlightColor
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.settings.TextAction
 import io.github.tekno5005.ecreader.settings.TextMenu
@@ -57,7 +59,7 @@ fun TextSelectionSheet(settings: SettingsRepository, kind: ReaderKind, onDismiss
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton(onBack)
-            Text("Metin seçme", style = MaterialTheme.typography.titleMedium)
+            Text(string(R.string.text_selection), style = MaterialTheme.typography.titleMedium)
         }
         Column(
             Modifier
@@ -67,20 +69,20 @@ fun TextSelectionSheet(settings: SettingsRepository, kind: ReaderKind, onDismiss
                 .padding(horizontal = 20.dp),
         ) {
             OptionSetting(
-                "Metin seçilince", listOf(null) + TextAction.entries, direct,
+                string(R.string.when_text_selected), listOf(null) + TextAction.entries, direct,
                 { action ->
                     when (action) {
-                        null -> "Menüyü aç"
-                        TextAction.HIGHLIGHT -> "Hemen vurgula (hızlı vurgu)"
+                        null -> string(R.string.open_menu)
+                        TextAction.HIGHLIGHT -> string(R.string.quick_highlight)
                         else -> action.label
                     }
                 },
                 hint = listOfNotNull(
                     if (direct == null) null else
-                        "Menü açılmaz, parmağınızı kaldırınca bu iş yapılır. Birden çok kelime için uzun basıp kaldırmadan sürükleyin.",
+                        string(R.string.quick_action_hint),
                     if (kind != ReaderKind.PDF) null else
-                        "PDF'te metin seçmek Android 15 ve üstünü gerektirir. " +
-                            if (direct == null) "Tek kelimeye uzun basmak çevirisini, sürükleyerek seçmek menüyü açar." else "",
+                        string(R.string.pdf_selection_hint) + " " +
+                            if (direct == null) string(R.string.pdf_selection_menu_hint) else "",
                 ).joinToString(" ").trim().ifEmpty { null },
                 first = true,
                 below = {
@@ -101,7 +103,7 @@ fun TextSelectionSheet(settings: SettingsRepository, kind: ReaderKind, onDismiss
 /** Menünün düğmeleri alt alta: dokununca gizlenir ya da gösterilir, oklar sırasını değiştirir. */
 @Composable
 private fun TextMenuSetting(menu: TextMenu, onChange: (TextMenu) -> Unit) {
-    Setting("Menünün düğmeleri", hint = "Dokunduğunuz düğme gizlenir ya da gösterilir, oklar sırasını değiştirir. En az biri görünür kalır.") {
+    Setting(string(R.string.menu_buttons), hint = string(R.string.menu_buttons_hint)) {
         Column(Modifier.fillMaxWidth().border(menuBorder(), MaterialTheme.shapes.extraSmall)) {
             menu.order.forEachIndexed { index, action ->
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -120,16 +122,16 @@ private fun TextMenuSetting(menu: TextMenu, onChange: (TextMenu) -> Unit) {
                         modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
                     )
                     IconButton(onClick = { onChange(menu.moved(action, -1)) }, enabled = index > 0) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "${action.label}: yukarı")
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = string(R.string.item_up, action.label))
                     }
                     IconButton(onClick = { onChange(menu.moved(action, 1)) }, enabled = index < menu.order.lastIndex) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "${action.label}: aşağı")
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = string(R.string.item_down, action.label))
                     }
                 }
             }
         }
         if (menu != TextMenu()) {
-            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onChange(TextMenu()) }) { Text("Varsayılana dön") }
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onChange(TextMenu()) }) { Text(string(R.string.back_to_default)) }
         }
     }
 }

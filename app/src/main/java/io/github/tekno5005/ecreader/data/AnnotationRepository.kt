@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.data
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
@@ -12,6 +14,17 @@ import kotlinx.coroutines.flow.flow
 import java.util.UUID
 
 /** Yer imi, not ya da vurgu konan yer. [locator] okuyucunun kendi konum biçimindedir, [quote] seçilen metindir. */
+/**
+ * Sayfanın yer imi, not ve kelimeyle saklanan adı. Kayıtlar cihazlar arasında eşitlenir, bu yüzden arayüz diliyle değişmez;
+ * ekranda [shownPlace] gösterilir.
+ */
+fun pageLabel(page: Int): String = "Sayfa $page"
+
+private val PAGE_LABEL = Regex("Sayfa (\\d+)")
+
+/** Kayıtlı yer adının ekrandaki yazılışı; bölüm adları olduğu gibi kalır. */
+fun shownPlace(label: String): String = PAGE_LABEL.matchEntire(label)?.let { string(R.string.page, it.groupValues[1]) } ?: label
+
 class MarkPlace(val locator: String, val progress: Float, val label: String?, val quote: String? = null)
 
 /** Kütüphanede olmayan bir kitabın kayıtları. [title] null = kitap, adı kayda yazılmadan önce silinmiş. */

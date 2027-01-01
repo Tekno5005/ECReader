@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 
 /** Yazının biçimi; null alan, bir üstteki stilden gelir. Renk ve boyut okuyucunun ayarına bırakılır. */
@@ -108,7 +110,7 @@ internal fun OfficeFile.Relation?.webAddress(): String? = this?.target?.takeIf {
     external && listOf("http://", "https://", "mailto:").any { target.startsWith(it, ignoreCase = true) }
 }
 
-internal fun missing(what: String) = "<span class=\"none\">[$what gösterilmiyor]</span>"
+internal fun missing(what: String) = "<span class=\"none\">[${escapeXml(string(R.string.book_not_shown, what))}]</span>"
 
 /** "1" / "true" / değersiz: açık. */
 internal fun XmlPullParser.isOn(value: String? = attribute("val")): Boolean =

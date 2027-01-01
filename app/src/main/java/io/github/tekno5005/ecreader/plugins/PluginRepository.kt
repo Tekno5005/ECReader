@@ -19,6 +19,8 @@ import android.os.Bundle
 import android.os.RemoteException
 import android.util.LruCache
 import androidx.core.content.pm.PackageInfoCompat
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.ChapterImages
@@ -189,9 +191,9 @@ class PluginRepository(
     /** Yalnızca kurulu, uyumlu ve kullanıcının (aynı imzayla) etkinleştirdiği eklenti. */
     private suspend fun authorityFor(packageName: String): String {
         val plugin = discover().firstOrNull { it.kind == PluginKind.SOURCE && it.packageName == packageName }
-            ?: throw PluginException("Eklenti kurulu değil.")
-        if (!plugin.compatible) throw PluginException("Eklenti bu ECReader sürümüyle uyumlu değil (API ${plugin.apiVersion}).")
-        if (plugin.trustKey !in trusted.first()) throw PluginException("Eklenti etkin değil.")
+            ?: throw PluginException(string(R.string.plugin_not_installed))
+        if (!plugin.compatible) throw PluginException(string(R.string.plugin_incompatible, plugin.apiVersion))
+        if (plugin.trustKey !in trusted.first()) throw PluginException(string(R.string.plugin_not_enabled))
         return plugin.entry
     }
 
@@ -203,9 +205,9 @@ class PluginRepository(
 
     /** @throws PluginException [packageName] etkin çalışma eklentisi değil */
     suspend fun requireStudyPlugin(packageName: String?) {
-        val active = studyPlugin() ?: throw PluginException("Eklenti etkin değil. ECReader'da Ayarlar → Eklentiler ekranından açın.")
+        val active = studyPlugin() ?: throw PluginException(string(R.string.plugin_not_enabled_open))
         if (active.packageName != packageName) {
-            throw PluginException("ECReader'da ${active.label} etkin; aynı anda tek çalışma eklentisi kullanılabilir.")
+            throw PluginException(string(R.string.plugin_other_study_active, active.label))
         }
     }
 
@@ -306,7 +308,7 @@ class PluginRepository(
         if (old.size >= MAX_COVERS) old.sortedBy { it.lastModified() }.take(MAX_COVERS / 4).forEach { it.delete() }
         val part = File.createTempFile("cover", null, coverDir)
         part.writeBytes(bytes)
-        if (!part.renameTo(file)) throw IOException("Kapak kaydedilemedi")
+        if (!part.renameTo(file)) throw IOException(string(R.string.cover_not_saved))
         return file
     }
 
@@ -315,7 +317,7 @@ class PluginRepository(
         return request(pkg, method, arg, extras) { result ->
             val packed = result.getByteArray(PluginContract.KEY_JSON_GZIP)
                 ?.let { bytes -> GZIPInputStream(bytes.inputStream()).bufferedReader().use { it.readText() } }
-            JSONObject(packed ?: result.getString(PluginContract.KEY_JSON) ?: throw PluginException("Eklenti boş yanıt verdi."))
+            JSONObject(packed ?: result.getString(PluginContract.KEY_JSON) ?: throw PluginException(string(R.string.plugin_empty_answer)))
         }
     }
 
@@ -324,20 +326,20 @@ class PluginRepository(
         return withContext(Dispatchers.IO) {
             // "Unstable" istemci: eklenti çökerse ECReader süreci etkilenmez.
             val client = context.contentResolver.acquireUnstableContentProviderClient(authority)
-                ?: throw PluginException("Eklentiye bağlanılamadı.")
+                ?: throw PluginException(string(R.string.plugin_unreachable))
             try {
-                val result = client.call(method, arg, extras) ?: throw PluginException("Eklenti boş yanıt verdi.")
+                val result = client.call(method, arg, extras) ?: throw PluginException(string(R.string.plugin_empty_answer))
                 result.getString(PluginContract.KEY_ERROR)?.let { throw PluginException(it) }
                 read(result)
             } catch (e: RemoteException) {
-                throw PluginException("Eklenti yanıt vermedi.")
+                throw PluginException(string(R.string.plugin_no_answer))
             } catch (e: JSONException) {
-                throw PluginException("Eklentinin yanıtı okunamadı.")
+                throw PluginException(string(R.string.plugin_answer_unreadable))
             } catch (e: IOException) {
-                throw PluginException("Eklentinin yanıtı okunamadı.")
+                throw PluginException(string(R.string.plugin_answer_unreadable))
             } catch (e: RuntimeException) {
                 if (e is PluginException) throw e
-                throw PluginException("Eklenti hatası: ${e.message}")
+                throw PluginException(string(R.string.plugin_error, e.message))
             } finally {
                 client.close()
             }

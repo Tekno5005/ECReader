@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.max
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.ReadingScreen
 import io.github.tekno5005.ecreader.settings.ThemeMode
 import kotlinx.coroutines.delay
@@ -113,7 +115,7 @@ fun PageFrame(
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(footerTop).background(paper)) {
                 val known = info.count > 0
                 InfoLine(
-                    if (known) "Sayfa ${info.page} / ${info.count}" else "",
+                    if (known) string(R.string.page_of, info.page, info.count) else "",
                     if (known) "%${info.page * 100 / info.count}" else "",
                     pageInk(theme),
                     sides.height(line),

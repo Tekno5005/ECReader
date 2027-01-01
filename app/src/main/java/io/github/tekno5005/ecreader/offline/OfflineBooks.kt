@@ -6,7 +6,9 @@
 package io.github.tekno5005.ecreader.offline
 
 import android.content.Context
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.ChapterItem
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
@@ -340,7 +342,7 @@ class OfflineBooks(
             errors = 0
             val now = System.currentTimeMillis()
             if (items.isEmpty()) {
-                if (now - quietSince > MAX_QUIET) return pause(id, "Kaynak uzun süredir bölüm vermiyor.")
+                if (now - quietSince > MAX_QUIET) return pause(id, string(R.string.source_silent))
                 delay(POLL_DELAY)
                 continue
             }
@@ -351,13 +353,13 @@ class OfflineBooks(
                 val chapter = byUrl[item.url] ?: continue
                 val content = item.content
                 if (content == null) {
-                    suspects[chapter.id] = item.error ?: "bilinmeyen hata"
+                    suspects[chapter.id] = item.error ?: string(R.string.unknown_error)
                     continue
                 }
                 saved[chapter.id] = try {
                     store.saveChapter(id, chapter.id, content)
                 } catch (e: IOException) {
-                    return pause(id, "Kaydedilemedi; telefonda yer kalmamış olabilir.")
+                    return pause(id, string(R.string.offline_not_saved))
                 }
             }
             if (saved.isNotEmpty()) succeeded = true
@@ -407,7 +409,7 @@ class OfflineBooks(
 
     /** Kitap "sürecek" olarak kalır: uygulama açılınca veya arka plan görevinde yeniden denenir. */
     private suspend fun pause(id: String, message: String?) {
-        change(id) { it.copy(message = message ?: "bilinmeyen hata") }
+        change(id) { it.copy(message = message ?: string(R.string.unknown_error)) }
     }
 
     private suspend fun cancelRemote(pkg: String) {
@@ -443,7 +445,7 @@ class OfflineBooks(
                 }
                 library.rescanAll()
             } catch (e: IOException) {
-                change(book.id) { it.copy(message = "Dosya yazılamadı. ${e.message}") }
+                change(book.id) { it.copy(message = string(R.string.file_not_written_reason, e.message)) }
             }
         }
     }
@@ -458,6 +460,7 @@ class OfflineBooks(
     }
 
     companion object {
+        /** Kitapla birlikte saklanan işaret; ekrandaki yazısı ayrıdır ve dile göre değişir. */
         const val WAITING_FOR_WIFI = "Wi-Fi bekleniyor"
         private const val MAX_WIFI_WAIT = 2 * 3_600_000L
         private const val WINDOW = 40

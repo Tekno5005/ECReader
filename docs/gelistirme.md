@@ -7,6 +7,7 @@
 | Manga eklentisine yeni bir site | [2](#2-manga-eklentisi-için-site-eklentisi) |
 | Telefonda denemek için APK | [3](#3-deneme-apksı) |
 | Herkesin indireceği sürüm | [4](#4-sürüm-çıkarma) |
+| Arayüze yeni yazı ya da yeni dil | [5](#5-arayüz-dili) |
 
 Yalnızca erişim hakkınız olan veya yayıncının izin verdiği kaynaklar için eklenti yazın.
 
@@ -116,5 +117,29 @@ her kod gönderiminde sürüm APK'sını da derler; yeşil işaret derlendiğini
   kurallarını getirir. Adıyla ya da yansımayla çağrılan yeni bir sınıf eklenirse buraya kural yazılır.
 - Sınıf ve yöntem adları kısaltılmaz; çökme kaydı olduğu gibi okunur. Satır numarası gerekirse aynı etiketten derleyin ve
   `app/build/outputs/mapping/release/mapping.txt` dosyasını `retrace` aracına verin.
-- Kitaplıkların Türkçe ve İngilizce dışındaki çevirileri APK'ya girmez (`localeFilters`).
+- Kitaplıkların yalnızca uygulamada olan dillerdeki çevirileri APK'ya girer (`localeFilters`).
 - `manga-plugin` hiç küçültülmez; site eklentileri sınıflara adıyla bağlanır.
+
+## 5. Arayüz dili
+`app` modülünün yazıları kodda değil dil dosyalarındadır: `app/src/main/res/values/strings.xml` İngilizce (cihazın dilinde
+çeviri yoksa görünen dil), `values-tr/strings.xml` Türkçe. Eklenti modüllerinin yazıları Türkçedir ve kendi kodlarındadır.
+
+### Yeni dil
+1. `values/strings.xml` dosyasını `app/src/main/res/values-<dil>/` klasörüne kopyalayın (Almanca `values-de`, Brezilya
+   Portekizcesi `values-pt-rBR`) ve çevirin. `translatable="false"` olan satırları silin.
+2. `%1$s` gibi yer tutucuların hepsi kalır, sırası değişebilir. Kesme ve çift tırnak işaretinin önüne `\` konur.
+   `<plurals>` içinde dilin istediği bütün biçimler (`one`, `few`, `many`, `other`) yazılır.
+
+Başka bir yere dokunulmaz: ayarlardaki **Dil** listesi, Android 13+ telefonun kendi dil ayarı ve kitaplık çevirileri klasörden
+çıkar (`app/build.gradle.kts`). Tema tarifi isteğe bağlı olarak `raw-<dil>/theme_guide.txt` ile çevrilir; yoksa İngilizcesi verilir.
+
+### Yeni yazı
+- Yazıyı **iki dosyaya da** aynı adla ekleyin ve kodda `string(R.string.ad)` ile okuyun; sayıya göre değişen yazı için
+  `plural(R.plurals.ad, sayı, …)`. İkisi de `language/AppLanguage.kt` içindedir, Compose'ta ve arka planda aynı biçimde kullanılır;
+  `stringResource` kullanılmaz. Android 12 ve öncesinde `context.getString` seçilen dili bilmez.
+- Yazı bir kez hesaplanıp `val` içinde ya da `remember` ile saklanmaz; dil değişince eski dilde kalır. Sabit yerine `get()` yazın.
+- Cümle parçalarını birleştirmeyin; değişen yeri yer tutucuyla verin.
+- Tarih ve sayılar `AppLanguage.locale` ile yazılır.
+- **Saklanan, eşitlenen ya da karşılaştırılan değer çevrilmez:** veritabanı ve JSON alanları, ayar anahtarları, dosya adları,
+  "Açılan dosyalar" klasörünün kaydı, yer imindeki "Sayfa 12". Bunlar kayıtta sabittir, ekranda çevrilir
+  (`shownName`, `shownPlace`).

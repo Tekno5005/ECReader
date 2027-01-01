@@ -32,8 +32,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.appicon.AppIconScreen
 import io.github.tekno5005.ecreader.incoming.IncomingFileException
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.library.LeftoverNotesScreen
 import io.github.tekno5005.ecreader.library.LibraryScreen
 import io.github.tekno5005.ecreader.library.LibraryViewModel
@@ -291,7 +293,7 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
         AlertDialog(
             modifier = Modifier.dialogBorder(),
             onDismissRequest = { handOffError = null },
-            title = { Text("Başka uygulamada açılamadı") },
+            title = { Text(string(R.string.other_app_failed)) },
             text = { Text(error.message) },
             confirmButton = {
                 TextButton(
@@ -299,18 +301,18 @@ fun ECReaderNavHost(container: AppContainer, noticeBook: MutableStateFlow<String
                         handOffError = null
                         open(Routes.reader(error.bookId))
                     },
-                ) { Text("ECReader'da aç") }
+                ) { Text(string(R.string.open_in_ecreader)) }
             },
-            dismissButton = { TextButton(onClick = { handOffError = null }) { Text("Kapat") } },
+            dismissButton = { TextButton(onClick = { handOffError = null }) { Text(string(R.string.close)) } },
         )
     }
     incomingError?.let { message ->
         AlertDialog(
             modifier = Modifier.dialogBorder(),
             onDismissRequest = { incomingError = null },
-            title = { Text("Dosya açılamadı") },
+            title = { Text(string(R.string.file_not_opened)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { incomingError = null }) { Text("Tamam") } },
+            confirmButton = { TextButton(onClick = { incomingError = null }) { Text(string(R.string.ok)) } },
         )
     }
 }

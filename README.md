@@ -108,12 +108,15 @@ isteğe bağlı ayrı APK'lardır.
   renginde, EPUB gece.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
   Arayüz rengi varsayılan olarak gridir, kütüphanenin veya okuyucunun ayarlarından değiştirilir.
+- **Arayüz dili:** Türkçe ve İngilizce; **Ayarlar → Dil** ile seçilir, seçilmezse cihazın dili kullanılır (ikisi de değilse
+  İngilizce). Eklentilerin yazıları Türkçedir, dahili sözlük İngilizce → Türkçedir. Yeni dil ekleme:
+  [docs/gelistirme.md](docs/gelistirme.md#5-arayüz-dili).
 - **Uygulama simgesi:** ana ekrandaki simge **Ayarlar → Uygulama simgesi** ekranından seçilir.
 - **Tema kurma:** menülerin, kütüphanenin ve pencerelerin görünümü tek bir JSON dosyasıyla değişir: renkler, yazı tipi,
   köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **Ayarlar → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay
   zekânıza verip istediğiniz görünümü anlatın, hazırladığı dosyayı aynı ekrandan seçin. Tema kod içermez; hatalı ya da
   yazıları okunmayan dosya kurulmaz, neyin yanlış olduğu söylenir. Kitap sayfaları değişmez. Biçim:
-  [tema-tarifi.txt](app/src/main/assets/themes/tema-tarifi.txt).
+  [theme_guide.txt](app/src/main/res/raw-tr/theme_guide.txt).
 - **Menü yazısı:** menülerin, kütüphanenin ve pencerelerin yazı boyutu (%80–150) ve tipi kitap sayfasınınkinden ayrı seçilir
   (**Ayarlar → Menü yazısı**). Telefondan eklenen yazı tipleri de kullanılır. Seçilen yazı tipi kurulu temanınkinin yerine geçer.
 
@@ -127,6 +130,7 @@ isteğe bağlı ayrı APK'lardır.
 | `scanner` | SAF klasör tarayıcı, kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
 | `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
+| `language` | Arayüz dili: seçim, yazıların okunması, tarih ve sayı biçimi |
 | `library` | Kütüphane ve ayarlar ekranları, ViewModel'i |
 | `reader` | Okuyucuların ortak çubukları, ayar panelleri, not ve seçim pencereleri |
 | `reader/pdf` | `PdfRenderer` sarmalayıcısı (tek iş parçacığı + LRU önbellek) ve okuyucu; CBZ ve resimli bölümler de bununla gösterilir |

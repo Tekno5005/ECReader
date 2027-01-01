@@ -1,4 +1,861 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Uygulamanın İngilizce yazıları; cihazın dilinde çeviri yoksa bunlar görünür. Türkçesi values-tr klasöründedir.
+     Yeni dil ekleme: docs/gelistirme.md, "Arayüz dili". -->
 <resources>
-    <string name="app_name">ECReader</string>
+    <string name="app_name" translatable="false">ECReader</string>
+
+    <!-- Uygulama simgesi -->
+    <string name="icon_pages">Flowing pages</string>
+    <string name="icon_book">Book</string>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_hint">ECReader may close when you pick an icon; open it again from the home screen. The new icon can take a few seconds to reach the home screen. If it doesn\'t appear, drag it there from the app list.</string>
+
+    <!-- Çevrilen belgeler (TXT, FB2, Office); book_ ile başlayanlar kitabın içinde görünür -->
+    <string name="convert_not_written">Couldn\'t write the converted file.</string>
+    <string name="file_too_large">The file is too large.</string>
+    <string name="convert_not_this_format">This format isn\'t converted.</string>
+    <string name="fb2_missing_in_zip">There is no FB2 in the zip.</string>
+    <string name="fb2_damaged_or_encoding">The FB2 file is damaged or its text encoding is unknown.</string>
+    <string name="not_word">The file isn\'t a Word document.</string>
+    <string name="document_no_text">The document has no text.</string>
+    <string name="book_chart">Chart</string>
+    <string name="book_footnotes">Footnotes</string>
+    <string name="fb2_damaged">The FB2 file is damaged.</string>
+    <string name="not_fb2">The file isn\'t in FB2 format.</string>
+    <string name="file_no_text">The file has no text.</string>
+    <string name="book_notes">Notes</string>
+    <string name="book_picture">Picture</string>
+    <string name="book_diagram">Diagram</string>
+    <string name="office_damaged">The file is damaged or isn\'t an Office document.</string>
+    <string name="file_damaged">The file is damaged.</string>
+    <string name="office_part_missing">The file is damaged: %1$s is missing from it.</string>
+    <string name="office_locked_or_old">The document is password protected or in an old format (.doc, .xls, .ppt). Save it as .docx, .xlsx or .pptx without a password and try again.</string>
+    <string name="not_powerpoint">The file isn\'t a PowerPoint presentation.</string>
+    <string name="presentation_empty">The presentation has no slides.</string>
+    <string name="book_slide">Slide %1$s</string>
+    <string name="book_embedded_object">Embedded object</string>
+    <string name="not_excel">The file isn\'t an Excel workbook.</string>
+    <string name="workbook_no_sheets">The workbook has no visible sheets.</string>
+    <string name="cell_true">TRUE</string>
+    <string name="cell_false">FALSE</string>
+    <string name="untitled_book">Book</string>
+    <string name="book_not_shown">%1$s not shown</string>
+    <string name="book_sheet_empty">This sheet is empty.</string>
+    <string name="book_table_cut">The table is too large: the rest (row %1$s and beyond) isn\'t shown.</string>
+
+    <!-- Dosyalar, klasörler, biçimler -->
+    <string name="format_txt">Text (TXT)</string>
+    <string name="format_cbz">Comic (CBZ)</string>
+    <string name="file_not_written">couldn\'t write the file</string>
+    <string name="folder_or_file_unreachable">Can\'t reach the folder or the file.</string>
+    <string name="highlight_yellow">Yellow</string>
+    <string name="highlight_green">Green</string>
+    <string name="highlight_pink">Pink</string>
+    <string name="highlight_purple">Purple</string>
+    <string name="book_file_unreadable_now">the book\'s file can\'t be read right now</string>
+    <string name="file_unreadable">Couldn\'t read the file.</string>
+    <string name="folder_record_failed">Couldn\'t create the folder record.</string>
+    <string name="file_not_saved">Couldn\'t save the file.</string>
+    <string name="opened_files">Opened files</string>
+
+    <!-- Başka uygulamadan açılan dosyalar -->
+    <string name="incoming_address_unsupported">This file address isn\'t supported.</string>
+    <string name="incoming_unsupported">This file isn\'t a supported book, is damaged or is password protected. ECReader opens PDF, EPUB, TXT, FB2, CBZ, DOCX, XLSX and PPTX.</string>
+    <string name="incoming_no_permission">No permission to read the file. Open it again from the app that sent it.</string>
+    <string name="incoming_failed">Couldn\'t get the file: %1$s</string>
+
+    <!-- Kütüphane ve ayarlar -->
+    <string name="open_book">Open book</string>
+    <plurals name="series_book_count">
+        <item quantity="one">Series, %1$s book</item>
+        <item quantity="other">Series, %1$s books</item>
+    </plurals>
+    <string name="show_series_books">Show the books in the series</string>
+    <plurals name="series_finished_count">
+        <item quantity="one">%1$s / %2$s finished</item>
+        <item quantity="other">%1$s / %2$s finished</item>
+    </plurals>
+    <string name="not_started">Not started</string>
+    <string name="open_shelf">Open shelf</string>
+    <string name="page_of">Page %1$s / %2$s</string>
+    <string name="finished">Finished</string>
+    <string name="reading_now">Reading</string>
+    <string name="back_to_library_restore">Put back in the library</string>
+    <string name="favorite">Favorite</string>
+    <string name="series">Series</string>
+    <string name="shelves">Shelves</string>
+    <string name="share">Share</string>
+    <string name="delete">Delete</string>
+    <string name="edit_book_info">Edit book info</string>
+    <string name="share_series">Share series</string>
+    <string name="dissolve_series">Split up series</string>
+    <string name="edit_series">Edit series</string>
+    <string name="share_series_no_permission">Couldn\'t share the series: no folder permission.</string>
+    <plurals name="share_series_missing">
+        <item quantity="one">The file of %1$s book wasn\'t found, so the series wasn\'t shared. Refresh the library.</item>
+        <item quantity="other">The files of %1$s books weren\'t found, so the series wasn\'t shared. Refresh the library.</item>
+    </plurals>
+    <string name="share_no_app">No app found to share with.</string>
+    <string name="share_no_permission">Couldn\'t share the file: no folder permission.</string>
+    <string name="delete_file_title">Delete the file?</string>
+    <string name="remove_from_library_title">Remove from the library?</string>
+    <string name="delete_file">Delete file</string>
+    <string name="remove">Remove</string>
+    <string name="delete_file_text">%1$s will be permanently deleted from the phone. This can\'t be undone.</string>
+    <string name="remove_from_library_text">The file stays on the phone. You can put the book back from the “Removed” filter.</string>
+    <string name="delete_file_too">Delete the file from the phone too</string>
+    <string name="book_info">Book info</string>
+    <string name="save">Save</string>
+    <string name="find_online">Find online</string>
+    <string name="cover_from_file">The cover goes back to the one in the file.</string>
+    <string name="title">Title</string>
+    <string name="author">Author</string>
+    <string name="order_in_shelf">Order in the shelf and the series</string>
+    <string name="to_read">To read</string>
+    <string name="hide_cover">Hide the cover</string>
+    <string name="edit_book_info_hint">Only how it looks in the library changes; the file isn\'t touched.</string>
+    <string name="back_to_file_info">Back to the info in the file</string>
+    <string name="new_cover">New cover</string>
+    <string name="keep_old">Keep the old one</string>
+    <string name="keep_old_empty">Keep the old one (empty)</string>
+    <string name="keep_old_value">Keep the old one: %1$s</string>
+    <string name="no_shelves">No shelves yet. Create one below.</string>
+    <string name="delete_named_shelf">Delete the shelf %1$s</string>
+    <string name="new_shelf">New shelf</string>
+    <string name="create_shelf_and_add">Create the shelf and add the book</string>
+    <string name="ok">OK</string>
+    <string name="delete_shelf_title">Delete the shelf?</string>
+    <string name="delete_shelf_text">The shelf “%1$s” is deleted on the devices you sync with too. The books in it stay in the library.</string>
+    <string name="book_actions">Book actions</string>
+    <string name="series_actions">Series actions</string>
+    <plurals name="book_count">
+        <item quantity="one">%1$s book</item>
+        <item quantity="other">%1$s books</item>
+    </plurals>
+    <string name="leftover_notes">Leftover notes</string>
+    <string name="leftovers_unreadable_folders">These folders couldn\'t be read completely: %1$s.\n\nThe books may still be there; the list isn\'t shown so that their notes aren\'t deleted by mistake. If the card isn\'t inserted, insert it and try again; if the folder no longer exists, remove it in Settings → Folders.</string>
+    <string name="try_again">Try again</string>
+    <string name="no_leftovers">No leftover notes.\n\nIf a bookmark, note or highlight is left from a book that isn\'t in the library, it shows up here.</string>
+    <plurals name="records_deleted">
+        <item quantity="one">%1$s record deleted.</item>
+        <item quantity="other">%1$s records deleted.</item>
+    </plurals>
+    <string name="leftovers_hint">These books aren\'t in the library, but their records are still here. Books whose file was deleted or moved, whose folder was removed, or that are only on another device of yours show up here. Don\'t delete them if you\'ll add the book again; when the file comes back, its notes attach by themselves.</string>
+    <string name="select_all">Select all</string>
+    <string name="choose_leftovers">Choose books to delete</string>
+    <plurals name="delete_chosen_records">
+        <item quantity="one">Delete selected (%1$s record)</item>
+        <item quantity="other">Delete selected (%1$s records)</item>
+    </plurals>
+    <string name="delete_records_title">Delete the records?</string>
+    <string name="delete_records_text">This can\'t be undone; the records don\'t come back even if the book is added later. Records on the other devices you sync with aren\'t touched.</string>
+    <string name="unnamed_book">Book with no known name</string>
+    <string name="add_folder">Add folder</string>
+    <string name="web_novels">Web novels</string>
+    <string name="manga">Manga</string>
+    <string name="study">Study</string>
+    <string name="library_no_folders">No folder added yet.\nChoose a folder that holds your books (PDF, EPUB, TXT, FB2, CBZ, DOCX, XLSX, PPTX).</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="no_results_for">No results for “%1$s”.</string>
+    <string name="library_no_books">No books found in the added folders.\nPull down to refresh.</string>
+    <string name="delete_permission_title">Delete permission needed</string>
+    <string name="choose_the_folder">Choose the folder</string>
+    <string name="delete_permission_text">ECReader can only read this folder. When you choose the same folder (“%1$s”) on the next screen and allow access, the file is deleted.</string>
+    <string name="undo">Undo</string>
+    <string name="close_search">Close search</string>
+    <string name="back_to_library">Back to the library</string>
+    <string name="search_hint">Title or file name</string>
+    <string name="clear">Clear</string>
+    <string name="library">Library</string>
+    <string name="search">Search</string>
+    <string name="list_view">List view</string>
+    <string name="grid_view">Grid view</string>
+    <string name="edit_shelf">Edit shelf</string>
+    <string name="delete_shelf">Delete shelf</string>
+    <string name="sort">Sort</string>
+    <string name="settings">Settings</string>
+    <string name="filter_all">All</string>
+    <string name="filter_favorites">Favorites</string>
+    <string name="filter_to_read">To read</string>
+    <string name="filter_removed">Removed (%1$s)</string>
+    <string name="no_favorites">No favorite books.\nTap the star on a book card to add one.</string>
+    <string name="no_to_read">The to-read list is empty.\nTo add a book, tap the pencil on its card and tick “To read”.</string>
+    <string name="no_finished">No books marked as finished.</string>
+    <string name="shelf_empty">This shelf is empty.</string>
+    <string name="no_removed">No removed books.</string>
+    <string name="all_books">All books (%1$s)</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="folder_permission_failed">Couldn\'t get access to the folder.</string>
+    <string name="folder_already_added">This folder is already added.</string>
+    <string name="folder_removed">“%1$s” was removed from the library.</string>
+    <string name="cover_not_saved_reason">Couldn\'t save the cover: %1$s.</string>
+    <string name="shelf_replaced_by_series">The shelf was removed because the series takes its place: %1$s.</string>
+    <string name="book_removed">“%1$s” was removed from the library.</string>
+    <string name="file_deleted">File deleted.</string>
+    <string name="file_not_deleted">Couldn\'t delete the file. The folder\'s provider may not allow deleting.</string>
+    <string name="permission_denied_not_deleted">Permission wasn\'t given, so the file wasn\'t deleted.</string>
+    <string name="other_folder_not_deleted">A different folder was chosen, so the file wasn\'t deleted. Choose the folder “%1$s”.</string>
+    <string name="write_permission_not_deleted">Couldn\'t get write permission, so the file wasn\'t deleted.</string>
+    <string name="library_up_to_date">The library is up to date.</string>
+    <plurals name="new_books">
+        <item quantity="one">%1$s new book</item>
+        <item quantity="other">%1$s new books</item>
+    </plurals>
+    <plurals name="books_removed">
+        <item quantity="one">%1$s book removed</item>
+        <item quantity="other">%1$s books removed</item>
+    </plurals>
+    <string name="menu_text">Menu text</string>
+    <string name="menu_text_hint">The text of book pages doesn\'t change; that is in the reading settings.</string>
+    <string name="menu_font_hint">Default is the font of the installed theme, or the phone\'s if there is no theme. If you choose another one, it is used in every theme.</string>
+    <string name="font_size_percent">Text size (%)</string>
+    <string name="title_or_isbn">Title or ISBN</string>
+    <string name="author_optional">Author (can stay empty)</string>
+    <string name="online_search_hint">When you tap “Search”, only what is in these two boxes is sent to Open Library (openlibrary.org); covers are downloaded from there too. Like every website, it sees your phone\'s IP address.</string>
+    <string name="online_no_results">No results. Remove the author or shorten the title and try again. You can also enter the ISBN from the back of the book.</string>
+    <string name="online_choose">Tap your book; you\'ll see the changes before you save.</string>
+    <string name="choose_this_book">Choose this book</string>
+    <string name="no_cover">no cover</string>
+    <string name="page_color">Page color</string>
+    <string name="page_color_hint">A book opens in the color of its file type. With “Match theme”, the page turns to that color in the Night and Sepia themes and keeps its own color in Light and System.</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="new_series">New series</string>
+    <string name="remove_from_series">Remove from series</string>
+    <string name="dissolve_series_title">Split up the series?</string>
+    <string name="dissolve">Split up</string>
+    <plurals name="dissolve_series_text">
+        <item quantity="one">The series “%1$s” goes away. The %2$s book in it isn\'t deleted and shows on its own in the library.</item>
+        <item quantity="other">The series “%1$s” goes away. The %2$s books in it aren\'t deleted and show one by one in the library.</item>
+    </plurals>
+    <string name="folders">Folders</string>
+    <string name="scanning">Scanning…</string>
+    <string name="show_recent">Show recently read books</string>
+    <string name="settings_reading">Reading</string>
+    <string name="vocabulary">My words</string>
+    <string name="stats">Reading statistics</string>
+    <string name="reading_screen">Reading screen</string>
+    <string name="settings_look">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="interface_color">Interface color</string>
+    <string name="install_theme">Install theme</string>
+    <string name="settings_other">Other</string>
+    <string name="sync">Sync</string>
+    <string name="plugins">Plugins</string>
+    <string name="licenses">Licenses</string>
+    <string name="no_folders">No folders yet.</string>
+    <string name="close">Close</string>
+    <string name="remove_folder_title">Remove the folder?</string>
+    <string name="remove_folder_text">“%1$s” will be removed from the library. Your files aren\'t deleted; they only leave the list.</string>
+    <string name="shelf_name">Shelf name</string>
+    <string name="shelf_name_taken">There is already a shelf with this name.</string>
+    <string name="series_name">Series name</string>
+    <string name="series_name_taken">There is already a series with this name.</string>
+    <string name="cancel">Cancel</string>
+    <plurals name="books_selected">
+        <item quantity="one">%1$s book selected</item>
+        <item quantity="other">%1$s books selected</item>
+    </plurals>
+    <string name="search_books">Search books</string>
+    <string name="in_series">in the series %1$s</string>
+    <string name="language">Language</string>
+    <string name="language_device">Device language</string>
+    <plurals name="bookmark_count">
+        <item quantity="one">%1$s bookmark</item>
+        <item quantity="other">%1$s bookmarks</item>
+    </plurals>
+    <plurals name="note_count">
+        <item quantity="one">%1$s note</item>
+        <item quantity="other">%1$s notes</item>
+    </plurals>
+    <plurals name="highlight_count">
+        <item quantity="one">%1$s highlight</item>
+        <item quantity="other">%1$s highlights</item>
+    </plurals>
+    <string name="folders_unreachable">Couldn\'t reach these folders: %1$s (the permission was removed or the card isn\'t inserted).</string>
+
+    <!-- Lisanslar -->
+    <string name="license_ecreader">© 2026 ECReader contributors. GPL-3.0-or-later. Source code: github.com/Tekno5005/ECReader</string>
+    <string name="license_readium">EPUB reader. © Readium Foundation. BSD-3-Clause</string>
+    <string name="license_readium_js">JavaScript libraries inside Readium</string>
+    <string name="license_kotlin">© JetBrains s.r.o. and Kotlin contributors. Apache-2.0</string>
+    <string name="license_plugin_api">ECReader plugin interface (plugin-api)</string>
+    <string name="license_desugar">Java libraries. GPL-2.0 with Classpath Exception</string>
+    <string name="license_freedict">Dictionary data; Mehmet Ali Vardar, Michael Bunk. © 1999-2017. GPL-2.0-or-later. Distributed here under GPL 3. Source: freedict.org</string>
+    <string name="license_font_ofl">Font. SIL Open Font License 1.1</string>
+    <string name="license_open_dyslexic">Font; Abelardo Gonzalez, based on Bitstream Vera. CC BY 3.0 and the Bitstream Vera license</string>
+    <string name="license_accessible_dfa">Font. © Orange. SIL Open Font License 1.1</string>
+    <string name="license_duospace">Font; based on IBM Plex. SIL Open Font License 1.1</string>
+
+    <!-- Dosya açma uyarıları -->
+    <string name="other_app_failed">Couldn\'t open in another app</string>
+    <string name="open_in_ecreader">Open in ECReader</string>
+    <string name="file_not_opened">Couldn\'t open the file</string>
+
+    <!-- Çevrimdışı okuma -->
+    <string name="new_chapters">New chapters</string>
+    <plurals name="new_chapters_downloaded">
+        <item quantity="one">%1$s new chapter downloaded</item>
+        <item quantity="other">%1$s new chapters downloaded</item>
+    </plurals>
+    <string name="offline_format_app">Inside the app</string>
+    <string name="offline_format_epub">EPUB file</string>
+    <string name="offline_format_txt">TXT file</string>
+    <string name="source_silent">The source hasn\'t given any chapters for a long time.</string>
+    <string name="unknown_error">unknown error</string>
+    <string name="offline_not_saved">Couldn\'t save; the phone may be out of space.</string>
+    <string name="file_not_written_reason">Couldn\'t write the file. %1$s</string>
+    <string name="file_open_failed">Couldn\'t open the file.</string>
+    <string name="folder_no_write_permission">No permission to write to the folder; choose the folder again.</string>
+    <string name="folder_write_failed">Couldn\'t write to the folder: %1$s</string>
+    <string name="folder_not_chosen">No folder chosen.</string>
+    <string name="book_chapter_not_downloaded">[This chapter couldn\'t be downloaded.]</string>
+    <plurals name="offline_summary">
+        <item quantity="one">%1$s / %2$s chapter · %3$s</item>
+        <item quantity="other">%1$s / %2$s chapters · %3$s</item>
+    </plurals>
+    <string name="download_to_read_offline">Download to read offline</string>
+    <string name="offline_downloaded">Downloaded: %1$s</string>
+    <string name="offline_paused">Paused: %1$s It will be tried again by itself.</string>
+    <string name="offline_downloading">Downloading. You can leave the app.</string>
+    <string name="offline_queued">In the queue.</string>
+    <plurals name="offline_missing">
+        <item quantity="one">%1$s chapter not downloaded.</item>
+        <item quantity="other">%1$s chapters not downloaded.</item>
+    </plurals>
+    <string name="offline_file_pending">The file will be written when the book is closed in the reader.</string>
+    <string name="offline_in_folder">%1$s in the folder you chose.</string>
+    <plurals name="offline_failed">
+        <item quantity="one">%1$s chapter couldn\'t be downloaded</item>
+        <item quantity="other">%1$s chapters couldn\'t be downloaded</item>
+    </plurals>
+    <string name="show">Show</string>
+    <string name="download_new_chapters">Download new chapters automatically</string>
+    <string name="stop">Stop</string>
+    <string name="download">Download</string>
+    <string name="delete_downloads_title">Delete the downloads?</string>
+    <string name="delete_downloads_text">%1$s will be deleted from the phone; you can go on reading the book online.</string>
+    <string name="delete_downloads_file_kept">The %1$s written to your folder isn\'t deleted.</string>
+    <string name="failed_chapters">Chapters that couldn\'t be downloaded</string>
+    <plurals name="more_chapters">
+        <item quantity="one">and %1$s more chapter</item>
+        <item quantity="other">and %1$s more chapters</item>
+    </plurals>
+    <string name="folder_not_writable">Can\'t write to this folder; choose another one.</string>
+    <plurals name="download_chapters">
+        <item quantity="one">Download %1$s chapter</item>
+        <item quantity="other">Download %1$s chapters</item>
+    </plurals>
+    <string name="download_settings">Download settings</string>
+    <string name="apply">Apply</string>
+    <string name="download_format">Format</string>
+    <string name="download_format_app_hint">The book opens without internet, just as in the plugin.</string>
+    <string name="download_format_file_hint">The book opens without internet in the app too, and a file is also written to the folder you choose. If the folder is in your library, the book shows up there as well. When a new chapter arrives the file is renewed; your place and notes are kept.</string>
+    <string name="no_folder_picker">The phone has no folder picker.</string>
+    <string name="folder_value">Folder: %1$s</string>
+    <string name="network">Network</string>
+    <string name="wifi_only">Wi-Fi only</string>
+    <string name="wifi_or_mobile">Wi-Fi or mobile network</string>
+    <string name="network_hint">Applies to the downloads and automatic updates of all books.</string>
+    <string name="download_new_chapters_hint">Checked about every 12 hours when there is internet; you get a notification when a new chapter is downloaded.</string>
+    <string name="folder_chosen">chosen</string>
+    <string name="channel_downloads">Book downloads</string>
+    <string name="downloading_book">Downloading a book</string>
+    <string name="preparing">Preparing</string>
+    <plurals name="download_progress">
+        <item quantity="one">%1$s / %2$s chapter</item>
+        <item quantity="other">%1$s / %2$s chapters</item>
+    </plurals>
+    <string name="offline_waiting_wifi">Waiting for Wi-Fi. It continues where it left off once connected.</string>
+    <plurals name="download_waiting_wifi">
+        <item quantity="one">Waiting for Wi-Fi · %1$s / %2$s chapter</item>
+        <item quantity="other">Waiting for Wi-Fi · %1$s / %2$s chapters</item>
+    </plurals>
+
+    <!-- İnternetten kitap bilgisi -->
+    <string name="open_library_unreadable">Couldn\'t read Open Library\'s answer. Try again in a while.</string>
+    <string name="cover_not_opened">Couldn\'t open the cover picture.</string>
+    <string name="cover_not_saved_to_phone">Couldn\'t save the cover to the phone.</string>
+    <string name="cover_not_saved">Couldn\'t save the cover</string>
+    <string name="open_library_busy">Open Library isn\'t accepting requests right now. Try again in a few minutes.</string>
+    <string name="open_library_failed">Open Library didn\'t answer (HTTP %1$s). Try again in a while.</string>
+    <string name="open_library_unreachable">Couldn\'t reach openlibrary.org. Check your internet connection.</string>
+    <string name="answer_too_large">The answer is too large</string>
+
+    <!-- Eklentiler -->
+    <string name="chapters">Chapters</string>
+    <plurals name="pages_ready">
+        <item quantity="one">%1$s/%2$s page</item>
+        <item quantity="other">%1$s/%2$s pages</item>
+    </plurals>
+    <string name="chapter_preparing">Preparing the chapter…</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="chapter_not_found">Chapter not found.</string>
+    <string name="plugin_file_not_named">The plugin didn\'t name the chapter\'s file.</string>
+    <string name="plugin_file_not_given">The plugin didn\'t hand over the chapter\'s file.</string>
+    <string name="chapter_not_opened">Couldn\'t open the chapter.</string>
+    <string name="plugin_not_installed">The plugin isn\'t installed.</string>
+    <string name="plugin_incompatible">The plugin doesn\'t work with this version of ECReader (API %1$s).</string>
+    <string name="plugin_not_enabled">The plugin isn\'t enabled.</string>
+    <string name="plugin_not_enabled_open">The plugin isn\'t enabled. Turn it on in ECReader under Settings → Plugins.</string>
+    <string name="plugin_other_study_active">%1$s is enabled in ECReader; only one study plugin can be used at a time.</string>
+    <string name="plugin_empty_answer">The plugin gave an empty answer.</string>
+    <string name="plugin_unreachable">Couldn\'t connect to the plugin.</string>
+    <string name="plugin_no_answer">The plugin didn\'t answer.</string>
+    <string name="plugin_answer_unreadable">Couldn\'t read the plugin\'s answer.</string>
+    <string name="plugin_error">Plugin error: %1$s</string>
+    <string name="refresh">Refresh</string>
+    <string name="no_plugins">No plugins installed.\n\nPlugins are installed as separate apps (APK) and show up here by themselves. To try one, install the “sample source” APK that comes with ECReader.</string>
+    <string name="downloads">Downloads</string>
+    <string name="plugin_incompatible_short">Not compatible (plugin API %1$s, ECReader API 1)</string>
+    <string name="tap_to_enable">Tap to turn on</string>
+    <string name="enable_plugin_title">Turn on the plugin?</string>
+    <string name="enable">Turn on</string>
+    <string name="downloading_suffix">· downloading</string>
+    <string name="plugin_source">Source</string>
+    <string name="plugin_settings">Plugin settings</string>
+    <string name="search_name_or_link">Type a name or paste a link</string>
+    <string name="filter">Filter</string>
+    <string name="selected_count">%1$s selected</string>
+    <string name="downloads_count">Downloads (%1$s)</string>
+    <string name="hide">Hide</string>
+    <string name="loading">Loading…</string>
+    <string name="no_results">No results.</string>
+    <string name="more">More</string>
+    <string name="no_filter">No filter</string>
+    <string name="select_none">None</string>
+    <string name="select_every">All</string>
+    <string name="novel_first_open">If the book is opened for the first time, getting its chapter list can take a few minutes.</string>
+    <string name="continue_with">Continue: %1$s</string>
+    <string name="chapters_count">Chapters (%1$s)</string>
+    <string name="find_chapter">Find a chapter (number or name)</string>
+    <string name="read_aloud_start">Read aloud</string>
+    <string name="look_settings">Appearance settings</string>
+    <string name="previous_chapter">Previous chapter</string>
+    <string name="next_chapter">Next chapter</string>
+    <string name="chapter_first_open">If the chapter is opened for the first time, it is downloaded from the site first, which can take a while.</string>
+    <string name="enable_source_text">%1$s (%2$s) will provide content to ECReader.</string>
+    <string name="enable_study_text">%1$s (%2$s) will read the words in My words, the sentences they appear in and the book titles, and will save your study progress to ECReader.</string>
+    <string name="enable_plugin_text">The plugin runs in its own app and can\'t reach your files in ECReader; still, install plugins only from sources you trust.\n\nSignature (SHA-256): %1$s…\nIf the signature changes, the plugin is turned off automatically.</string>
+
+    <!-- Okuyucu -->
+    <string name="bookmarks_count">Bookmarks (%1$s)</string>
+    <string name="notes_count">Notes (%1$s)</string>
+    <string name="highlights_count">Highlights (%1$s)</string>
+    <string name="no_bookmarks">No bookmarks. Mark this page with the bookmark button in the top bar.</string>
+    <string name="no_notes">No notes. Select text and choose “Take note”, or use the note button in the top bar.</string>
+    <string name="no_highlights">No highlights. Select text, tap “Highlight” and choose a color.</string>
+    <string name="edit">Edit</string>
+    <string name="page">Page %1$s</string>
+    <string name="take_note">Take note</string>
+    <string name="edit_note">Edit note</string>
+    <string name="note">Note</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="add_bookmark">Add bookmark</string>
+    <string name="add_note">Add note</string>
+    <string name="bookmarks_and_notes">Bookmarks and notes</string>
+    <string name="contents">Contents</string>
+    <string name="share_book">Share book</string>
+    <string name="word_added">“%1$s” was added to your words</string>
+    <string name="word_already_added">“%1$s” is already in your words</string>
+    <string name="book_not_found">Book not found.</string>
+    <string name="color_scheme">Color scheme</string>
+    <string name="color_scheme_sheet_hint">The page color of this file type is chosen separately: Settings → Page color.</string>
+    <string name="color_scheme_original">Pages are shown in their original colors.</string>
+    <string name="color_scheme_theme_hint">The installed theme changes the menus; this setting changes only the page.</string>
+    <string name="page_turning">Page turning</string>
+    <string name="page_turning_continuous_hint">Chapters follow each other in one long scroll.</string>
+    <string name="reading_screen_summary">Screen orientation, bars, info lines, tap areas</string>
+    <string name="text_selection">Text selection</string>
+    <string name="text_selection_summary">What happens when you select, the menu\'s buttons, quick highlight</string>
+    <string name="font_weight_percent">Text weight (%)</string>
+    <string name="line_spacing">Line spacing</string>
+    <string name="text_alignment">Text alignment</string>
+    <string name="hyphenation">Hyphenation</string>
+    <string name="page_margins">Page margins</string>
+    <string name="two_pages">Two pages in landscape</string>
+    <string name="two_pages_pdf_hint">With sideways page turning, two pages side by side when the screen is wide.</string>
+    <string name="two_pages_epub_hint">Two columns when the phone is sideways or a foldable screen is open.</string>
+    <string name="volume_keys">Turn pages with the volume keys</string>
+    <string name="open_last_book">Open the last book at start</string>
+    <string name="open_last_book_hint">When the app opens, the last book you read opens where you left off.</string>
+    <string name="font_missing_letters">This font doesn\'t have these letters, they are shown in another font: %1$s</string>
+    <string name="font">Font</string>
+    <string name="adding">Adding…</string>
+    <string name="add_from_file">Add from file</string>
+    <string name="remove_named_title">Remove “%1$s”?</string>
+    <string name="remove_font_text">The copy in the app is deleted and can\'t be used in menus and books; the original file you chose isn\'t touched.</string>
+    <string name="setting_previous">%1$s: previous</string>
+    <string name="setting_next">%1$s: next</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="screen_orientation">Screen orientation</string>
+    <string name="screen_orientation_hint">Applies to the whole app.</string>
+    <string name="screen_orientation_large_hint">On a screen this large, Android may not apply “Portrait” and “Landscape”; “Keep current” works.</string>
+    <string name="keep_screen_on">Keep the screen on while reading</string>
+    <string name="keep_screen_on_hint">When on, the phone doesn\'t turn off and lock the screen by itself while a book is open. The power button still turns it off.</string>
+    <string name="status_bar">Show the status bar while reading</string>
+    <string name="status_bar_hint">The clock, battery and notifications at the top of the screen.</string>
+    <string name="navigation_bar">Show the navigation bar while reading</string>
+    <string name="navigation_bar_hint">The back and home buttons, or the gesture line.</string>
+    <string name="page_header">Info line at the top of the page</string>
+    <string name="page_header_hint">The chapter or book name and the time.</string>
+    <string name="page_footer">Info line at the bottom of the page</string>
+    <string name="page_footer_hint">The page number and percentage.</string>
+    <string name="external_pdf">Open PDFs in another app</string>
+    <string name="external_pdf_hint">A PDF opened from the library goes to the phone\'s PDF app. Your place there isn\'t saved in ECReader.</string>
+    <string name="external_pdf_limit">If the file is larger than (MB)</string>
+    <string name="tap_areas">Tap areas</string>
+    <string name="tap_areas_hint">Tap an area and choose what it does. Applies to page-by-page view; in scrolling views every tap opens the menu. At least one area stays as the menu.</string>
+    <string name="back_to_default">Back to default</string>
+    <string name="when_text_selected">When text is selected</string>
+    <string name="open_menu">Open the menu</string>
+    <string name="quick_highlight">Highlight right away (quick highlight)</string>
+    <string name="quick_action_hint">The menu doesn\'t open; this happens when you lift your finger. For more than one word, press and hold, then drag without lifting.</string>
+    <string name="pdf_selection_hint">Selecting text in a PDF needs Android 15 or later.</string>
+    <string name="pdf_selection_menu_hint">Pressing and holding one word opens its translation; dragging to select opens the menu.</string>
+    <string name="menu_buttons">The menu\'s buttons</string>
+    <string name="menu_buttons_hint">Tap a button to hide or show it; the arrows change its place. At least one stays visible.</string>
+    <string name="item_up">%1$s: up</string>
+    <string name="item_down">%1$s: down</string>
+    <string name="word_not_found">Not found in the offline dictionary.</string>
+    <plurals name="more_senses">
+        <item quantity="one">… +%1$s meaning</item>
+        <item quantity="other">… +%1$s meanings</item>
+    </plurals>
+    <string name="dictionary_name">FreeDict English–Turkish</string>
+    <string name="in_vocabulary">In your words</string>
+    <string name="add_word">Add to my words</string>
+    <string name="books_stay_offline">Books can\'t connect to the internet</string>
+    <string name="chapter_of">Chapter %1$s / %2$s</string>
+    <string name="book_not_found_refresh">Book not found. Refresh the library.</string>
+    <string name="book_not_opened_reason">Couldn\'t open the book: %1$s</string>
+    <string name="book_unreadable_moved">Couldn\'t read the book. The file may have been moved.</string>
+    <string name="book_not_opened_permission">Couldn\'t open the book. The folder permission may have been removed.</string>
+    <string name="file_address_invalid">The file address isn\'t valid.</string>
+    <string name="file_shorter">The file is shorter than expected</string>
+    <string name="picture_missing">No picture</string>
+    <string name="external_pdf_no_permission">Couldn\'t give the file to another app: no folder permission.</string>
+    <string name="external_pdf_no_app">The phone has no other app that can open PDFs.</string>
+    <string name="pdf_read_aloud_needs_15">Reading a PDF aloud needs Android 15.</string>
+    <string name="pdf_word_needs_15">Selecting words in a PDF needs Android 15.</string>
+    <string name="no_selectable_text">There is no selectable text here.</string>
+    <string name="book_not_opened_locked">Couldn\'t open the book. The file may be password protected, or the folder permission may have been removed.</string>
+    <string name="book_not_opened_damaged">Couldn\'t open the book. The file may be damaged or moved.</string>
+    <string name="comic_not_opened">Couldn\'t open the comic. The file is damaged or isn\'t a zip.</string>
+    <string name="pdf_no_pages">This PDF has no pages.</string>
+
+    <!-- Ayarların seçenekleri -->
+    <string name="color_gray">Gray</string>
+    <string name="color_brown">Brown</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_green">Green</string>
+    <string name="color_red">Red</string>
+    <string name="color_purple">Purple</string>
+    <string name="sort_title">Title (A-Z)</string>
+    <string name="sort_recent">Last read</string>
+    <string name="sort_added">Last added</string>
+    <string name="default_choice">Default</string>
+    <string name="page_color_theme">Match theme</string>
+    <string name="page_color_original">Its own color</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_sepia">Sepia</string>
+    <string name="orientation_system">Follow system</string>
+    <string name="orientation_portrait">Portrait</string>
+    <string name="orientation_landscape">Landscape</string>
+    <string name="orientation_current">Keep current</string>
+    <string name="external_pdf_never">Off</string>
+    <string name="external_pdf_large">For large files</string>
+    <string name="external_pdf_always">Always</string>
+    <string name="alignment_original">Original</string>
+    <string name="alignment_justify">Justified</string>
+    <string name="alignment_left">Left</string>
+    <string name="alignment_center">Centered</string>
+    <string name="alignment_right">Right</string>
+    <string name="page_turn_horizontal">Sideways</string>
+    <string name="page_turn_vertical">Up and down</string>
+    <string name="page_turn_continuous">Up and down (continuous)</string>
+    <string name="tap_previous">Previous page</string>
+    <string name="tap_menu">Menu</string>
+    <string name="tap_next">Next page</string>
+    <string name="tap_none">Nothing</string>
+    <string name="action_translate">Translate</string>
+    <string name="action_highlight">Highlight</string>
+    <string name="action_listen">Listen</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="font_not_saved">Couldn\'t save the font.</string>
+    <string name="font_already_added">“%1$s” is already added.</string>
+    <string name="font_too_large">The file is too large; it can be 20 MB at most.</string>
+    <string name="file_unreadable_reason">Couldn\'t read the file: %1$s</string>
+    <string name="file_permission_failed">Couldn\'t get permission to read the file.</string>
+    <string name="font_no_letters">The file\'s name has no letters. Rename it and choose it again.</string>
+    <string name="not_a_font">This file isn\'t a usable font. Choose a TTF or OTF file.</string>
+    <string name="font_publisher">The book\'s own</string>
+    <string name="font_serif">Serif (system)</string>
+    <string name="font_sans">Sans (system)</string>
+    <string name="font_mono">Typewriter (system)</string>
+    <string name="font_literata" translatable="false">Literata</string>
+    <string name="font_lora" translatable="false">Lora</string>
+    <string name="font_source_serif" translatable="false">Source Serif 4</string>
+    <string name="font_atkinson" translatable="false">Atkinson Hyperlegible</string>
+    <string name="font_comfortaa" translatable="false">Comfortaa</string>
+    <string name="font_open_dyslexic" translatable="false">OpenDyslexic</string>
+    <string name="font_accessible_dfa" translatable="false">AccessibleDfA</string>
+    <string name="font_duospace" translatable="false">iA Writer Duospace</string>
+
+    <!-- Sesli okuma -->
+    <string name="speech_no_text">There is no text to read after this point.</string>
+    <string name="speech_text_unreadable">Couldn\'t read the text.</string>
+    <string name="speech_next_unreadable">Couldn\'t read the next chapter.</string>
+    <string name="speech_engine_failed">The speech engine couldn\'t read the text.</string>
+    <string name="speech_no_engine">No working text-to-speech engine was found on the phone.</string>
+    <string name="read_aloud">Reading aloud</string>
+    <string name="previous_sentence">Previous sentence</string>
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="next_sentence">Next sentence</string>
+    <string name="read_aloud_close">Stop reading aloud</string>
+    <string name="speech_speed">Reading speed</string>
+    <string name="install_voice">Install voice</string>
+    <string name="speech_no_voice">The phone has no offline voice installed for %1$s.</string>
+    <string name="speech_speed_value">Speed: %1$s</string>
+
+    <!-- Okuma istatistikleri -->
+    <string name="duration_hours">%1$s h</string>
+    <string name="duration_minutes">%1$s min</string>
+    <string name="stats_hint">Time is counted while a book is open on the screen; the counter stops if the screen isn\'t touched for %1$s minutes. Listening with the screen off isn\'t counted.</string>
+    <string name="stats_no_record">No reading time recorded yet. Counting started when this page was added; what you read before doesn\'t show here. As you read, the last 7 and 90 days appear here.</string>
+    <string name="stats_books">Books read</string>
+    <string name="stats_books_detail">Books marked “Finished”</string>
+    <string name="stats_total">Total time</string>
+    <string name="stats_since">since %1$s</string>
+    <string name="stats_average">Daily average</string>
+    <string name="stats_average_detail">Including days without reading</string>
+    <plurals name="days">
+        <item quantity="one">%1$s day</item>
+        <item quantity="other">%1$s days</item>
+    </plurals>
+    <string name="stats_streak">Reading streak</string>
+    <string name="stats_streak_detail">Days read in a row</string>
+    <plurals name="last_days">
+        <item quantity="one">Last %1$s day</item>
+        <item quantity="other">Last %1$s days</item>
+    </plurals>
+    <string name="minutes_unit">minutes</string>
+    <string name="today">Today</string>
+    <plurals name="days_read">
+        <item quantity="one">Read on %1$s day</item>
+        <item quantity="other">Read on %1$s days</item>
+    </plurals>
+    <plurals name="stats_grid_spoken">
+        <item quantity="one">Read on %2$s day of the last %1$s</item>
+        <item quantity="other">Read on %2$s days of the last %1$s</item>
+    </plurals>
+    <string name="no_record">no record</string>
+    <string name="minutes_and_more">%1$s+ min</string>
+    <plurals name="minutes_spoken">
+        <item quantity="one">%1$s minute</item>
+        <item quantity="other">%1$s minutes</item>
+    </plurals>
+
+    <!-- Eşitleme -->
+    <string name="sync_book_invalid">The book sent by the other device isn\'t valid.</string>
+    <string name="sync_book_not_written">Couldn\'t write the received book to this device: %1$s</string>
+    <string name="sync_book_not_offered">The other device asked for a book that isn\'t on the list.</string>
+    <string name="sync_keystore_unavailable">The device\'s secure key store can\'t be used: %1$s</string>
+    <string name="sync_key_failed">Couldn\'t create the device key</string>
+    <string name="sync_restart_needed">Android hasn\'t applied ECReader\'s new network permission yet. Restart this device once.</string>
+    <string name="sync_not_paired_device">Device isn\'t paired</string>
+    <string name="sync_connect_failed">Couldn\'t connect to the device: %1$s. %2$s</string>
+    <string name="sync_unexpected_device">Unexpected device.</string>
+    <string name="sync_not_saved">Couldn\'t save the received data: %1$s</string>
+    <string name="sync_books_interrupted">The book transfer stopped halfway.</string>
+    <string name="sync_too_large">The data to sync is too large (%1$s MB).</string>
+    <string name="sync_data_invalid">The data sent by the other device isn\'t valid.</string>
+    <string name="sync_data_unreadable">Couldn\'t read the data sent by the other device.</string>
+    <string name="sync_other_format">ECReader on the other device uses a different sync format. Update both.</string>
+    <string name="sync_clock">The clocks of the two devices differ. Set the date and time to automatic on both and try again.</string>
+    <string name="sync_timeout">The other device didn\'t answer in time. %1$s</string>
+    <string name="sync_disconnected">The connection was lost; the partly received data wasn\'t used. %1$s If it keeps happening, remove the pairing on both devices and pair them again.</string>
+    <string name="sync_check">Both devices must be on the same Wi-Fi with ECReader open on both.</string>
+    <string name="sync_not_visible">The device isn\'t visible on the network. %1$s</string>
+    <string name="direct_sync">Directly, on the same Wi-Fi</string>
+    <string name="direct_sync_hint">No account, server or other app is needed. Pair the devices once; when they are on the same Wi-Fi and ECReader is open on both, they sync by themselves, encrypted.</string>
+    <string name="direct_sync_help">If a device isn\'t visible: open ECReader on the other device too and check that both are on the same Wi-Fi. Dorm, school and guest networks can keep devices from seeing each other; then connect one to the other\'s mobile hotspot.</string>
+    <string name="pair_device">Pair a device</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_books">Transfer book files too</string>
+    <string name="sync_books_hint">Books that are on one device but not on the other are copied. They are kept inside the app, in the “Opened files” folder. A book deleted on one device isn\'t deleted on the other. It must be on on both devices.</string>
+    <plurals name="sync_removed_books">
+        <item quantity="one">%1$s book deleted on this device doesn\'t come back with sync.</item>
+        <item quantity="other">%1$s books deleted on this device don\'t come back with sync.</item>
+    </plurals>
+    <string name="sync_removed_again">Bring deleted ones too</string>
+    <string name="unpair_title">Remove the pairing?</string>
+    <string name="unpair_text">%1$s can no longer sync with this device. Records synced so far stay on both devices. Remove it from the list on the other device too.</string>
+    <string name="device_visible">Visible on the network</string>
+    <string name="device_not_visible">Not visible on the network right now</string>
+    <string name="syncing">Syncing…</string>
+    <string name="sync_receiving_book">Receiving book (%1$s/%2$s)</string>
+    <string name="sync_sending_book">Sending book (no. %1$s)</string>
+    <string name="sync_keep_open">Keep ECReader open on both devices until it finishes.</string>
+    <plurals name="sync_books_received">
+        <item quantity="one">%1$s book file received.</item>
+        <item quantity="other">%1$s book files received.</item>
+    </plurals>
+    <plurals name="sync_books_no_space">
+        <item quantity="one">%1$s book wasn\'t taken because there is no space on this device.</item>
+        <item quantity="other">%1$s books weren\'t taken because there is no space on this device.</item>
+    </plurals>
+    <string name="not_synced_yet">Not synced yet</string>
+    <string name="sync_address_outside">The address isn\'t on this network</string>
+    <string name="sync_device_silent">The device didn\'t answer</string>
+    <string name="sync_time_up">Time ran out</string>
+    <string name="sync_announce_failed">Couldn\'t announce the device on the network (error %1$s)</string>
+    <string name="sync_discover_failed">Couldn\'t look for devices on the network (error %1$s)</string>
+    <string name="sync_no_address">Couldn\'t get the device\'s address</string>
+    <string name="sync_no_address_error">Couldn\'t get the device\'s address (error %1$s)</string>
+    <string name="pairing_not_confirmed">Not confirmed on the other device.</string>
+    <string name="pairing_timeout">Time ran out, the pairing wasn\'t completed.</string>
+    <string name="pairing_disconnected">The connection was lost, the pairing wasn\'t completed.</string>
+    <string name="pairing_connect_failed">Couldn\'t connect to the device (%1$s). This screen must be open on both devices, and the other\'s name tapped on only one of them.</string>
+    <string name="pairing_refused">Not paired. If the codes differ, someone may be intercepting on the network; try again on a Wi-Fi you trust.</string>
+    <string name="pairing_connecting">Connecting to %1$s…</string>
+    <string name="pairing_done">%1$s is paired.</string>
+    <string name="pairing_done_hint">The two devices sync by themselves when they are on the same Wi-Fi and ECReader is open on both.</string>
+    <string name="pairing_hint">Open this screen in ECReader on the other device too. Both devices must be on the same Wi-Fi. Then tap the other\'s name on one of them.</string>
+    <string name="pairing_own_name">This device\'s name: %1$s</string>
+    <string name="pairing_searching_first">Looking for the other device…</string>
+    <string name="pairing_searching">Searching…</string>
+    <string name="pairing_help">If it can\'t be found: check that Wi-Fi is on, the network name is the same and VPN is off on both devices. Dorm, school, cafe and guest networks can keep devices from seeing each other. Then turn on a mobile hotspot on one phone and connect the other device to it; syncing doesn\'t use your mobile data.</string>
+    <string name="pairing_compare">Is this also the code on the screen of %1$s?</string>
+    <string name="pairing_waiting">Waiting for confirmation on the other device…</string>
+    <string name="pairing_compare_hint">If the code is different or the other device shows none, don\'t pair: someone else on the same network may be trying to get in between.</string>
+    <string name="pairing_different">Different</string>
+    <string name="pairing_same">Same, pair</string>
+    <string name="pairing_self">A device can\'t be paired with itself.</string>
+    <string name="pairing_inconsistent">The other device gave an inconsistent answer. Someone on the same network may be intercepting.</string>
+    <string name="unnamed_device">Unnamed device</string>
+    <string name="sync_summary">%1$s positions, %2$s words/bookmarks/notes, %3$s shelf/mark changes received.</string>
+    <string name="sync_shelf_unnamed">Shelf without a name</string>
+    <string name="sync_reading_time_invalid">Invalid reading time</string>
+    <string name="sync_key_invalid">Invalid book key</string>
+    <string name="sync_text_too_long">Too long: %1$s</string>
+    <string name="sync_progress_invalid">Invalid progress</string>
+    <string name="sync_folder_permission_failed">Couldn\'t get access to the folder. Choose another folder.</string>
+    <string name="sync_folder_no_permission">No access to the folder. Choose the folder again.</string>
+    <string name="sync_folder_io_failed">Couldn\'t read/write the file: %1$s</string>
+    <string name="sync_failed">Couldn\'t sync: %1$s</string>
+    <string name="sync_folder_not_loaded">The folder\'s contents haven\'t loaded yet.</string>
+    <string name="sync_file_not_written">Couldn\'t write the sync file</string>
+    <string name="sync_title">Sync between devices</string>
+    <string name="sync_hint">What is synced: reading positions and progress, bookmarks, notes and highlights, My words and study progress, recently opened books, series, shelves, favorites, to-read and finished marks, reading statistics. Book files are transferred only by direct sync. If a record changed on two devices, the latest change counts.</string>
+    <string name="folder_sync">With a folder</string>
+    <string name="folder_sync_hint">If the devices can\'t be on at the same time: ECReader writes a small sync file to a folder you choose and reads the other devices\' files in the same folder. To carry the folder between devices, use a free folder sync app (recommended: Syncthing; Nextcloud or FolderSync work too).</string>
+    <string name="sync_folder">Sync folder</string>
+    <string name="sync_folder_none">Not chosen (sync is off)</string>
+    <string name="sync_folder_alone">There is no file from another device in the folder. Choose the same folder on the other device too.</string>
+    <plurals name="sync_folder_received">
+        <item quantity="one">From %1$s device: %2$s</item>
+        <item quantity="other">From %1$s devices: %2$s</item>
+    </plurals>
+    <string name="change_folder">Change folder</string>
+    <string name="folder_sync_off">Turn off folder sync</string>
+    <string name="folder_sync_when">Folder sync runs by itself when the app opens and when it goes to the background.</string>
+    <string name="root_folder">Root folder</string>
+    <plurals name="sync_books_kept">
+        <item quantity="one">%1$s received book is in the library.</item>
+        <item quantity="other">%1$s received books are in the library.</item>
+    </plurals>
+    <string name="sync_books_rest">The rest come with the next sync; keep ECReader open on both devices meanwhile.</string>
+    <string name="last_sync">Last sync: %1$s</string>
+
+    <!-- Temalar; theme_ ile başlayan kuralları temayı yapan yapay zekâ okur -->
+    <string name="theme_version">ecreaderTheme must be 1; this ECReader reads only format 1.</string>
+    <string name="theme_one_sea">There can be at most one \"sea\" layer in scene.layers.</string>
+    <string name="theme_fix_dark">(make the text lighter or what is behind it darker)</string>
+    <string name="theme_fix_light">(make the text darker or what is behind it lighter)</string>
+    <string name="theme_contrast">The contrast between colors.%1$s (%2$s) and %3$s (%4$s) is %5$s; it must be at least %6$s%7$s.</string>
+    <string name="theme_sea_mix">the mix of the colors in %1$s with the last color of the sky in the distance</string>
+    <string name="theme_particles">The particles in colors that blend with the text take up too much space: the total of count × size × size × stretch is %1$s, it must be at most %2$s. Use fewer or smaller ones, or bring their colors closer to the background.</string>
+    <plurals name="theme_more_problems">
+        <item quantity="one">… and %1$s more problem.</item>
+        <item quantity="other">… and %1$s more problems.</item>
+    </plurals>
+    <string name="theme_object">an object</string>
+    <plurals name="theme_list_of">
+        <item quantity="one">a list of %1$s item</item>
+        <item quantity="other">a list of %1$s items</item>
+    </plurals>
+    <string name="theme_must_be">%1$s%2$s must be %3$s; in the file: %4$s.</string>
+    <string name="theme_name_rule">one line of text with 1-40 characters</string>
+    <string name="theme_number_range">a number between %1$s and %2$s, without quotes</string>
+    <string name="theme_number">a number</string>
+    <string name="theme_flag">true or false</string>
+    <string name="theme_color">a color in the form \"#RRGGBB\"</string>
+    <string name="theme_list_rule">a list of %1$s-%2$s %3$s</string>
+    <string name="theme_object_braces">an object { }</string>
+    <string name="theme_palette">an object with 1-16 colors, for example {\"a\": \"#RRGGBB\"}</string>
+    <string name="theme_single_character">%1$s%2$s: \"%3$s\" must be a single character and not a dot.</string>
+    <string name="theme_of_texts">texts</string>
+    <string name="theme_row_rule">text with 1-64 characters</string>
+    <plurals name="theme_characters">
+        <item quantity="one">%1$s character</item>
+        <item quantity="other">%1$s characters</item>
+    </plurals>
+    <string name="theme_place">two numbers between 0 and 1, for example [0.5, 1]</string>
+    <string name="theme_not_object">The file must be a JSON object that starts with {.</string>
+    <string name="theme_extra_text">There is other text after the JSON object; the file must hold only JSON.</string>
+    <string name="theme_cut_short">The file is cut short: the JSON isn\'t closed.</string>
+    <string name="theme_json_place">(around line %1$s, character %2$s)</string>
+    <string name="theme_not_json">The file isn\'t valid JSON%1$s. There must be no explanation, ``` mark, or extra or missing comma.</string>
+    <string name="theme_too_deep">The JSON is nested too deeply; this format has at most %1$s levels.</string>
+    <string name="theme_duplicate">\"%1$s\" is written twice in the same object.</string>
+    <string name="theme_not_saved">Couldn\'t save the theme.</string>
+    <string name="theme_not_saved_reason">Couldn\'t save the theme: %1$s</string>
+    <string name="theme_too_large">The file is too large; a theme file can be %1$s KB at most.</string>
+    <string name="theme_installed">“%1$s” was installed.</string>
+    <string name="theme_guide_title">Have your own AI design the look of the menus:</string>
+    <string name="theme_guide_1">1. Save the recipe file and give it to an AI such as ChatGPT, Claude or Gemini.</string>
+    <string name="theme_guide_save">Save the recipe file</string>
+    <string name="theme_guide_2">2. Describe the look you want, for example “pixel art, a wavy sea behind”. Download the file it gives you.</string>
+    <string name="theme_guide_3">3. Choose the theme file you downloaded.</string>
+    <string name="install_theme_from_file">Install theme from file</string>
+    <string name="own_look">ECReader\'s own look</string>
+    <string name="theme_unreadable">Unreadable theme file</string>
+    <string name="themes_hint">Themes change the menus, the library, panels and dialogs. Book pages stay in the color scheme from the reading settings. If you chose a font in “Menu text”, it is used instead of the theme\'s.</string>
+    <string name="remove_theme_title">Remove the theme?</string>
+    <string name="remove_theme_text">The copy in the app is deleted; the original file you downloaded isn\'t touched.</string>
+    <string name="remove_named_theme">Remove the theme %1$s</string>
+    <string name="theme_failed">Couldn\'t install the theme</string>
+    <string name="copy">Copy</string>
+    <string name="theme_problems_message">ECReader didn\'t install this theme file. Fix these and give the whole file again:\n%1$s</string>
+    <string name="theme_problems_label">Theme error</string>
+    <string name="theme_problems_hint">Copy the errors and send them to the AI that made the theme, then choose the corrected file again.</string>
+    <string name="file_open_failed_lower">couldn\'t open the file</string>
+    <string name="theme_guide_saved">Recipe file saved.</string>
+    <string name="theme_guide_not_saved">Couldn\'t save the recipe file: %1$s</string>
+    <string name="theme_missing">nothing</string>
+    <string name="theme_of_colors">colors</string>
+    <string name="theme_of_objects">objects</string>
+    <string name="theme_one_of">one of these: %1$s</string>
+    <string name="theme_letter_no_color">%1$s%2$s uses %3$s, which has no color in %1$scolors. An empty square is a dot.</string>
+    <string name="theme_in_file">In the file</string>
+    <string name="theme_in_object">In %1$s</string>
+    <string name="theme_unknown_field">%1$s, unknown field: %2$s. Possible ones: %3$s.</string>
+    <string name="theme_guide_file">ecreader-theme-recipe.txt</string>
+
+    <!-- Ortak düğmeler -->
+    <string name="back">Back</string>
+    <string name="no_contents">This book has no table of contents.</string>
+
+    <!-- Sözlüğüm -->
+    <string name="vocabulary_count">My words (%1$s)</string>
+    <string name="no_words">No words yet.\n\nPress and hold a word while reading: in an EPUB choose “Translate” or “Add to my words” from the menu, in a PDF add it from the panel that opens.</string>
+    <string name="word_deleted">“%1$s” deleted</string>
+    <string name="no_translation">No translation</string>
+    <string name="study_progress_too_long">The progress record is too long.</string>
+    <string name="study_word_gone">This word is no longer in My words.</string>
 </resources>

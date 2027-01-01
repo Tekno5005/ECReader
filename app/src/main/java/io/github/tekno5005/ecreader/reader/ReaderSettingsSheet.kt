@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.BuiltInFont
 import io.github.tekno5005.ecreader.settings.FontException
@@ -127,70 +129,70 @@ fun ReaderSettingsSheet(settings: SettingsRepository, kind: ReaderKind, onDismis
                 .padding(horizontal = 20.dp),
         ) {
             OptionSetting(
-                "Renk düzeni", ThemeMode.entries, theme, { it.label },
+                string(R.string.color_scheme), ThemeMode.entries, theme, { it.label },
                 hint = if (LocalPageTheme.current != pageThemeFor(theme)) {
-                    "Bu dosya türünün sayfa rengi ayrı seçilir: Ayarlar → Sayfa rengi."
+                    string(R.string.color_scheme_sheet_hint)
                 } else {
                     listOfNotNull(
-                        if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) "Sayfalar orijinal renkleriyle gösterilir." else null,
-                        if (installedTheme != null) "Kurulu tema menüleri değiştirir, bu ayar yalnızca sayfayı." else null,
+                        if (theme == ThemeMode.SYSTEM || theme == ThemeMode.LIGHT) string(R.string.color_scheme_original) else null,
+                        if (installedTheme != null) string(R.string.color_scheme_theme_hint) else null,
                     ).joinToString(" ").ifEmpty { null }
                 },
                 first = true,
             ) { scope.launch { settings.setThemeMode(it) } }
             if (installedTheme == null) {
-                OptionSetting("Arayüz rengi", AccentColor.entries, accent, { it.label }) {
+                OptionSetting(string(R.string.interface_color), AccentColor.entries, accent, { it.label }) {
                     scope.launch { settings.setAccent(it) }
                 }
             }
             if (kind == ReaderKind.PDF || kind == ReaderKind.EPUB) {
                 val turns = if (kind == ReaderKind.PDF) PageTurn.entries - PageTurn.CONTINUOUS else PageTurn.entries
                 OptionSetting(
-                    "Sayfa çevirme", turns, pageTurn, { it.label },
-                    hint = if (pageTurn == PageTurn.CONTINUOUS) "Bölümler arka arkaya, tek akışta kayar." else null,
+                    string(R.string.page_turning), turns, pageTurn, { it.label },
+                    hint = if (pageTurn == PageTurn.CONTINUOUS) string(R.string.page_turning_continuous_hint) else null,
                 ) {
                     scope.launch {
                         if (kind == ReaderKind.PDF) settings.setPdfPageTurn(it) else settings.setEpubPageTurn(it)
                     }
                 }
             }
-            LinkSetting("Okuma ekranı", hint = "Ekran yönü, çubuklar, bilgi satırları, dokunma alanları") { screen = true }
+            LinkSetting(string(R.string.reading_screen), hint = string(R.string.reading_screen_summary)) { screen = true }
             // Web roman bölümünde seçim menüsü yoktur; uzun basılan kelimenin çevirisi açılır.
             if (kind != ReaderKind.PLUGIN) {
-                LinkSetting("Metin seçme", hint = "Seçince ne olacağı, menünün düğmeleri, hızlı vurgu") { textSelection = true }
+                LinkSetting(string(R.string.text_selection), hint = string(R.string.text_selection_summary)) { textSelection = true }
             }
 
             if (kind != ReaderKind.PDF) {
                 FontSetting(settings.userFonts, BuiltInFont.entries, style.font) { f -> update { it.copy(font = f) } }
                 NumberSetting(
-                    "Yazı boyutu (%)", style.fontSize, ReadingStyle.MIN_SIZE..ReadingStyle.MAX_SIZE, 0.05, Percent,
+                    string(R.string.font_size_percent), style.fontSize, ReadingStyle.MIN_SIZE..ReadingStyle.MAX_SIZE, 0.05, Percent,
                 ) { v -> update { it.copy(fontSize = v) } }
                 NumberSetting(
-                    "Yazı kalınlığı (%)", style.fontWeight, ReadingStyle.MIN_WEIGHT..ReadingStyle.MAX_WEIGHT, 0.1, Percent,
+                    string(R.string.font_weight_percent), style.fontWeight, ReadingStyle.MIN_WEIGHT..ReadingStyle.MAX_WEIGHT, 0.1, Percent,
                 ) { v -> update { it.copy(fontWeight = v) } }
                 NumberSetting(
-                    "Satır aralığı", style.lineHeight, ReadingStyle.MIN_LINE..ReadingStyle.MAX_LINE, 0.1, Decimal,
+                    string(R.string.line_spacing), style.lineHeight, ReadingStyle.MIN_LINE..ReadingStyle.MAX_LINE, 0.1, Decimal,
                 ) { v -> update { it.copy(lineHeight = v) } }
-                OptionSetting("Metin hizalama", TextAlignment.entries, style.align, { it.label }) { a ->
+                OptionSetting(string(R.string.text_alignment), TextAlignment.entries, style.align, { it.label }) { a ->
                     update { it.copy(align = a) }
                 }
-                SwitchSetting("Sözcük kesme (tireleme)", style.hyphens) { on -> update { it.copy(hyphens = on) } }
-                SwitchSetting("Sayfa kenar boşluğu", style.margins) { on -> update { it.copy(margins = on) } }
+                SwitchSetting(string(R.string.hyphenation), style.hyphens) { on -> update { it.copy(hyphens = on) } }
+                SwitchSetting(string(R.string.page_margins), style.margins) { on -> update { it.copy(margins = on) } }
             }
 
             if (kind == ReaderKind.PDF || kind == ReaderKind.EPUB) {
                 SwitchSetting(
-                    "Yatay yönde iki sayfa",
+                    string(R.string.two_pages),
                     twoPages,
-                    hint = if (kind == ReaderKind.PDF) "Yatay sayfa çevirmede, ekran genişken iki sayfa yan yana." else
-                        "Telefon yatayken veya katlanabilir ekran açıkken iki sütun.",
+                    hint = if (kind == ReaderKind.PDF) string(R.string.two_pages_pdf_hint) else
+                        string(R.string.two_pages_epub_hint),
                 ) { scope.launch { settings.setTwoPagesLandscape(it) } }
             }
-            SwitchSetting("Ses tuşlarıyla sayfa çevir", volumeKeys) { scope.launch { settings.setVolumeKeys(it) } }
+            SwitchSetting(string(R.string.volume_keys), volumeKeys) { scope.launch { settings.setVolumeKeys(it) } }
             SwitchSetting(
-                "Açılışta son kitabı aç",
+                string(R.string.open_last_book),
                 autoOpen,
-                hint = "Uygulama açılınca en son okunan kitap kaldığı yerden açılır.",
+                hint = string(R.string.open_last_book_hint),
             ) { scope.launch { settings.setAutoOpenLast(it) } }
         }
     }
@@ -223,7 +225,7 @@ internal fun FontSetting(
             note = try {
                 val (font, missing) = userFonts.add(uri)
                 onSelect(font)
-                if (missing.isEmpty()) null else "Bu yazı tipinde şu harfler yok, başka yazı tipiyle gösterilir: $missing"
+                if (missing.isEmpty()) null else string(R.string.font_missing_letters, missing)
             } catch (e: FontException) {
                 e.message
             } finally {
@@ -232,14 +234,14 @@ internal fun FontSetting(
         }
     }
 
-    OptionSetting("Yazı tipi", fonts, selected, { it.label }, hint = note ?: hint, first = first, family = { families[it] }, below = {
+    OptionSetting(string(R.string.font), fonts, selected, { it.label }, hint = note ?: hint, first = first, family = { families[it] }, below = {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Android çoğu yazı tipi dosyasının türünü bilmez; süzülürse seçilemezler. İçeriği UserFonts denetler.
             OutlinedButton(shape = MaterialTheme.shapes.small, enabled = !adding, onClick = { pickFile.launch(arrayOf("*/*")) }) {
-                Text(if (adding) "Ekleniyor…" else "Dosyadan ekle")
+                Text(if (adding) string(R.string.adding) else string(R.string.add_from_file))
             }
             if (selected is UserFont) {
-                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { removing = selected }) { Text("Kaldır") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { removing = selected }) { Text(string(R.string.remove)) }
             }
         }
     }) {
@@ -249,8 +251,8 @@ internal fun FontSetting(
 
     removing?.let { font ->
         ConfirmDialog(
-            title = "“${font.name}” kaldırılsın mı?",
-            confirm = "Kaldır",
+            title = string(R.string.remove_named_title, font.name),
+            confirm = string(R.string.remove),
             onConfirm = {
                 removing = null
                 note = null
@@ -258,7 +260,7 @@ internal fun FontSetting(
             },
             onDismiss = { removing = null },
             danger = true,
-        ) { Text("Uygulamadaki kopyası silinir, menülerde ve kitaplarda kullanılamaz; seçtiğiniz özgün dosyaya dokunulmaz.") }
+        ) { Text(string(R.string.remove_font_text)) }
     }
 }
 
@@ -287,11 +289,11 @@ internal fun Stepper(label: String, onPrevious: (() -> Unit)?, onNext: (() -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "$label: önceki")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = string(R.string.setting_previous, label))
         }
         Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { value() }
         IconButton(onClick = { onNext?.invoke() }, enabled = onNext != null) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "$label: sonraki")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = string(R.string.setting_next, label))
         }
     }
 }
@@ -362,7 +364,7 @@ internal fun SwitchSetting(label: String, checked: Boolean, hint: String? = null
             onPrevious = if (checked) ({ onChange(false) }) else null,
             onNext = if (!checked) ({ onChange(true) }) else null,
         ) {
-            ValueText(if (checked) "Açık" else "Kapalı", onClick = { onChange(!checked) })
+            ValueText(if (checked) string(R.string.on) else string(R.string.off), onClick = { onChange(!checked) })
         }
     }
 }

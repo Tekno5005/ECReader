@@ -5,6 +5,9 @@
  */
 package io.github.tekno5005.ecreader.settings
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
+
 /** Menülerin, kütüphanenin, panellerin ve pencerelerin yazısı. Kitap sayfasınınki [ReadingStyle] ile ayrıca seçilir. */
 data class MenuText(
     /** [ThemeOwnFont] dışındaki her seçim kurulu temanın yazı tipinin yerine geçer. */
@@ -34,6 +37,6 @@ data class MenuText(
 /** Kurulu temanın yazı tipi; uygulamanın kendi görünümünde telefonunki. Kitap sayfası için seçilmez. */
 data object ThemeOwnFont : ReadingFont {
     override val id get() = "theme"
-    override val label get() = "Varsayılan"
+    override val label get() = string(R.string.default_choice)
     override val css get() = null
 }

@@ -26,10 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.MarkPlace
 import io.github.tekno5005.ecreader.data.highlight
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.theme.LocalUiTheme
 import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.vocabulary.WordContext
@@ -134,7 +136,7 @@ fun ReaderPanels(
 /** Kelimeyi "Sözlüğüm"e ekler ve sonucu söyler. */
 suspend fun addWord(context: Context, words: WordService, word: WordContext, bookId: Long, bookTitle: String) {
     val added = words.add(word, bookId, bookTitle)
-    val text = if (added) "“${word.word}” sözlüğe eklendi" else "“${word.word}” zaten sözlükte"
+    val text = if (added) string(R.string.word_added, word.word) else string(R.string.word_already_added, word.word)
     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }
 
@@ -148,7 +150,7 @@ fun ReaderMessage(text: String, onBack: () -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
-                TextButton(onClick = onBack) { Text("Kütüphaneye dön") }
+                TextButton(onClick = onBack) { Text(string(R.string.back_to_library)) }
             }
         }
     }

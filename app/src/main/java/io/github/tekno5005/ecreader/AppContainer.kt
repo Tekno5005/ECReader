@@ -15,6 +15,7 @@ import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.READ_WRITE
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.incoming.IncomingFiles
+import io.github.tekno5005.ecreader.language.AppLanguage
 import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.offline.OfflineNetwork
 import io.github.tekno5005.ecreader.online.OnlineBooks
@@ -45,6 +46,9 @@ import kotlinx.coroutines.flow.stateIn
  * Elle yazılmış basit bağımlılık kabı. Uygulama ömrü boyunca tek örnek ([of]).
  */
 class AppContainer private constructor(val appContext: Context) {
+    init {
+        AppLanguage.start(appContext)
+    }
 
     /** Ekranlardan bağımsız arka plan işleri (kapak üretimi vb.). */
     val appScope = CoroutineScope(SupervisorJob())

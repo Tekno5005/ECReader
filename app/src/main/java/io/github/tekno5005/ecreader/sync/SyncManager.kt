@@ -7,9 +7,11 @@ package io.github.tekno5005.ecreader.sync
 
 import android.content.Context
 import android.net.Uri
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.READ_WRITE
 import io.github.tekno5005.ecreader.data.createInTree
 import io.github.tekno5005.ecreader.data.listTree
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +66,7 @@ class SyncManager(
                 try {
                     treeUri?.let { resolver.takePersistableUriPermission(it, READ_WRITE) }
                 } catch (e: SecurityException) {
-                    _status.value = SyncStatus.Failed("Klasöre erişim izni alınamadı. Başka bir klasör seçin.")
+                    _status.value = SyncStatus.Failed(string(R.string.sync_folder_permission_failed))
                     return@launch
                 }
                 val old = settings.syncFolder.first()
@@ -96,12 +98,12 @@ class SyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SecurityException) {
-                SyncStatus.Failed("Klasöre erişim izni yok. Klasörü yeniden seçin.")
+                SyncStatus.Failed(string(R.string.sync_folder_no_permission))
             } catch (e: IOException) {
-                SyncStatus.Failed("Dosya okunamadı/yazılamadı: ${e.message}")
+                SyncStatus.Failed(string(R.string.sync_folder_io_failed, e.message))
             } catch (e: RuntimeException) {
                 // Klasörü sunan uygulamanın hatası; eşitleme sonra yeniden denenir.
-                SyncStatus.Failed("Eşitlenemedi: ${e.message}")
+                SyncStatus.Failed(string(R.string.sync_failed, e.message))
             }
         }
     }
@@ -129,11 +131,11 @@ class SyncManager(
         // Birleşik durumu kendi dosyamıza yaz.
         val own = files.firstOrNull { it.name == ownName }?.uri
         // Dosyamız listede henüz görünmüyor olabilir; ikincisi oluşturulmaz.
-        if (own == null && !listing.complete) throw IOException("Klasörün içeriği henüz yüklenmedi.")
+        if (own == null && !listing.complete) throw IOException(string(R.string.sync_folder_not_loaded))
         val target = own ?: resolver.createInTree(tree, "application/json", ownName)
         val payload = data.export(deviceId).toString()
         resolver.openOutputStream(target, "wt")?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            ?: throw IOException("Eşitleme dosyası yazılamadı")
+            ?: throw IOException(string(R.string.sync_file_not_written))
 
         settings.setLastSyncAt(System.currentTimeMillis())
         return SyncStatus.Done(devices, received)

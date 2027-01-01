@@ -19,7 +19,10 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import androidx.core.content.ContextCompat
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.convert.TxtParser
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -112,7 +115,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
                 val index = if (list.isEmpty()) 0 else pick(list).coerceIn(0, list.size)
                 val from = list.getOrNull(index)?.let { Spoken(unit, index, it) } ?: firstAfter(unit)
                 if (from == null) {
-                    fail("Buradan sonra okunacak metin yok.")
+                    fail(string(R.string.speech_no_text))
                     return@launch
                 }
                 _state.value = _state.value?.copy(current = from)
@@ -120,7 +123,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                fail(e.message ?: "Metin okunamadı.")
+                fail(e.message ?: string(R.string.speech_text_unreadable))
             }
         }
     }
@@ -253,7 +256,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    endMessage = e.message ?: "Sonraki bölüm okunamadı."
+                    endMessage = e.message ?: string(R.string.speech_next_unreadable)
                     null
                 }
                 if (item == null) {
@@ -285,7 +288,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         // Ses çıkışı açılamadığında motor cümleyi "başladı" deyip hatayla bitirir; art arda hatalar sayılır.
         errors = if (failed) errors + 1 else 0
         if (errors >= MAX_ERRORS) {
-            fail("Ses motoru metni okuyamadı.")
+            fail(string(R.string.speech_engine_failed))
         } else if (ended && queued.isEmpty()) {
             finish()
         } else {
@@ -329,7 +332,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val engine = TextToSpeech(context) { status.complete(it) }
         tts = engine
         if (status.await() != TextToSpeech.SUCCESS) {
-            fail("Telefonda çalışan bir metin okuma motoru bulunamadı.", missingVoice = true)
+            fail(string(R.string.speech_no_engine), missingVoice = true)
             return false
         }
         engine.setOnUtteranceProgressListener(Progress())
@@ -338,7 +341,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val locale = languageOf(load(from.unit))
         if (!chooseVoice(engine, locale)) {
             fail(
-                "Telefonda ${locale.getDisplayLanguage(Locale.forLanguageTag("tr"))} için yüklü, çevrimdışı bir ses yok.",
+                string(R.string.speech_no_voice, locale.getDisplayLanguage(AppLanguage.locale)),
                 missingVoice = true,
             )
             return false
@@ -352,7 +355,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val declared = source?.locale?.takeIf { it.language.isNotEmpty() && it.language != "und" }
         val guess = TxtParser.guessLanguage(sentences.asSequence().map { it.text }.take(400).joinToString(" "))
         return when {
-            guess == null -> declared ?: Locale.getDefault()
+            guess == null -> declared ?: AppLanguage.device
             declared?.language == guess -> declared
             else -> Locale.forLanguageTag(guess)
         }

@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.online.CoverSize
 import io.github.tekno5005.ecreader.online.OnlineBook
 import io.github.tekno5005.ecreader.online.OnlineBooks
@@ -103,8 +105,8 @@ fun OnlineSearchDialog(
     }
 
     ConfirmDialog(
-        title = "İnternetten bul",
-        confirm = "Ara",
+        title = string(R.string.find_online),
+        confirm = string(R.string.search),
         enabled = title.isNotBlank() && state != SearchState.Searching && picking == null,
         onConfirm = { search() },
         onDismiss = onDismiss,
@@ -112,11 +114,10 @@ fun OnlineSearchDialog(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(title, { title = it }, label = { Text("Başlık ya da ISBN") }, maxLines = 3)
-                    OutlinedTextField(author, { author = it }, label = { Text("Yazar (boş kalabilir)") }, singleLine = true)
+                    OutlinedTextField(title, { title = it }, label = { Text(string(R.string.title_or_isbn)) }, maxLines = 3)
+                    OutlinedTextField(author, { author = it }, label = { Text(string(R.string.author_optional)) }, singleLine = true)
                     Text(
-                        "\u201cAra\u201dya basınca yalnızca bu iki kutuda yazan, Open Library'ye (openlibrary.org) gönderilir; " +
-                            "kapaklar da oradan iner. Her internet sitesi gibi telefonunuzun IP adresini görür.",
+                        string(R.string.online_search_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -132,9 +133,9 @@ fun OnlineSearchDialog(
                     item {
                         Text(
                             if (current.books.isEmpty()) {
-                                "Sonuç yok. Yazarı silip ya da başlığı kısaltıp yeniden deneyin. Kitabın arkasındaki ISBN de yazılabilir."
+                                string(R.string.online_no_results)
                             } else {
-                                "Kitabınıza dokunun; kaydetmeden önce değişiklikleri görürsünüz."
+                                string(R.string.online_choose)
                             },
                         )
                     }
@@ -155,7 +156,7 @@ private fun ErrorText(message: String) = Text(message, color = MaterialTheme.col
 private fun ResultRow(online: OnlineBooks, book: OnlineBook, loading: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().clickable(enabled, onClickLabel = "Bu kitabı seç", onClick = onClick).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().clickable(enabled, onClickLabel = string(R.string.choose_this_book), onClick = onClick).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -165,7 +166,7 @@ private fun ResultRow(online: OnlineBooks, book: OnlineBook, loading: Boolean, e
             book.author?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            val detail = listOfNotNull(book.published, "kapak yok".takeIf { book.coverId == null }).joinToString(", ")
+            val detail = listOfNotNull(book.published, string(R.string.no_cover).takeIf { book.coverId == null }).joinToString(", ")
             if (detail.isNotEmpty()) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

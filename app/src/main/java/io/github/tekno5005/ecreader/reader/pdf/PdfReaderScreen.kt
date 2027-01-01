@@ -82,11 +82,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.HighlightColor
 import io.github.tekno5005.ecreader.data.MarkPlace
 import io.github.tekno5005.ecreader.data.highlight
+import io.github.tekno5005.ecreader.data.pageLabel
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.PageInfo
 import io.github.tekno5005.ecreader.reader.ReaderChrome
@@ -235,7 +238,7 @@ private fun PdfPages(
 
     fun readFromHere() {
         if (!doc.hasText) {
-            Toast.makeText(context, "PDF'in sesli okunması için Android 15 gerekiyor.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, string(R.string.pdf_read_aloud_needs_15), Toast.LENGTH_SHORT).show()
             return
         }
         val from = nav.fraction
@@ -258,7 +261,7 @@ private fun PdfPages(
     fun selectText(press: TextPress): Boolean {
         if (!press.from.inside) return false
         if (!doc.hasText) {
-            val reason = if (doc is PdfDocument) "PDF'te kelime seçmek için Android 15 gerekiyor." else "Burada seçilebilir metin yok."
+            val reason = if (doc is PdfDocument) string(R.string.pdf_word_needs_15) else string(R.string.no_selectable_text)
             Toast.makeText(context, reason, Toast.LENGTH_SHORT).show()
             return false
         }
@@ -266,7 +269,7 @@ private fun PdfPages(
         scope.launch {
             val hit = doc.wordAt(press.from.page, press.from.x, press.from.y)
             if (hit == null) {
-                Toast.makeText(context, "Burada seçilebilir metin yok.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, string(R.string.no_selectable_text), Toast.LENGTH_SHORT).show()
                 return@launch
             }
             selecting = true
@@ -274,7 +277,7 @@ private fun PdfPages(
             // Sürüklenmeden basılan kelimenin çevirisi, araya menü girmeden açılır.
             if (hit.range == null || (!press.dragged && settings.textAction.first() == null)) {
                 nav.selection = null
-                panels.word = WordContext(hit.word, hit.sentence, "Sayfa ${press.from.page + 1}")
+                panels.word = WordContext(hit.word, hit.sentence, pageLabel(press.from.page + 1))
             }
             selecting = false
         }
@@ -284,7 +287,7 @@ private fun PdfPages(
     fun useSelection(action: TextAction, color: HighlightColor) {
         val passage = nav.selection ?: return
         nav.selection = null
-        val label = "Sayfa ${passage.page + 1}"
+        val label = pageLabel(passage.page + 1)
         val word = WordContext(TextTools.cleanWord(passage.text), passage.sentence, label)
         val place = MarkPlace(PdfLocator(passage.page, passage.at).toString(), (passage.page + passage.at) / doc.pageCount, label, passage.text)
         when (action) {
@@ -361,7 +364,7 @@ private fun PdfPages(
         }
 
         val bookmarksHere = marks.filter { it.kind == AnnotationKind.BOOKMARK && PdfLocator.parse(it.locator)?.page == nav.page }
-        fun place() = MarkPlace(PdfLocator(nav.page, 0f).toString(), nav.page.toFloat() / doc.pageCount, "Sayfa ${nav.page + 1}")
+        fun place() = MarkPlace(PdfLocator(nav.page, 0f).toString(), nav.page.toFloat() / doc.pageCount, pageLabel(nav.page + 1))
         ReaderChrome(
             visible = chromeVisible,
             title = ready.title,
@@ -876,7 +879,7 @@ private fun PdfPage(
         image?.let {
             Image(
                 bitmap = it,
-                contentDescription = "Sayfa ${index + 1}",
+                contentDescription = string(R.string.page, index + 1),
                 contentScale = ContentScale.FillBounds,
                 colorFilter = pageColorFilter(theme),
                 modifier = Modifier.fillMaxSize(),
@@ -909,7 +912,7 @@ private fun PdfPage(
 @Composable
 internal fun PageSlider(page: Int, pageCount: Int, onJump: (Int) -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
-    Text("Sayfa ${(dragging?.roundToInt() ?: page) + 1} / $pageCount", style = MaterialTheme.typography.labelLarge)
+    Text(string(R.string.page_of, (dragging?.roundToInt() ?: page) + 1, pageCount), style = MaterialTheme.typography.labelLarge)
     if (pageCount > 1) {
         Slider(
             value = dragging ?: page.toFloat(),

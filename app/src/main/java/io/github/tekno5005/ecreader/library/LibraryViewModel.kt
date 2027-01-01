@@ -12,12 +12,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.DeleteFileResult
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.ScanReport
 import io.github.tekno5005.ecreader.data.ShelfEntity
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.LibrarySort
 import io.github.tekno5005.ecreader.settings.LibraryViewMode
@@ -207,10 +210,10 @@ class LibraryViewModel(
             val added = try {
                 repo.addFolder(treeUri)
             } catch (e: SecurityException) {
-                notify("Klasöre erişim izni alınamadı.")
+                notify(string(R.string.folder_permission_failed))
                 return@launch
             }
-            if (!added) notify("Bu klasör zaten ekli.")
+            if (!added) notify(string(R.string.folder_already_added))
             // Ekli klasörün izni yenilenmiş olabilir; o da yeniden taranır.
             scan(announce = added)
         }
@@ -219,7 +222,7 @@ class LibraryViewModel(
     fun removeFolder(folder: FolderEntity) {
         viewModelScope.launch {
             repo.removeFolder(folder)
-            notify("\"${folder.displayName}\" kütüphaneden kaldırıldı.")
+            notify(string(R.string.folder_removed, folder.displayName))
         }
     }
 
@@ -282,7 +285,7 @@ class LibraryViewModel(
                     is CoverChange.Chosen -> repo.chooseCover(item.id, cover.image)
                 }
             } catch (e: IOException) {
-                notify("Kapak kaydedilemedi: ${e.message}.")
+                notify(string(R.string.cover_not_saved_reason, e.message))
             }
         }
     }
@@ -308,7 +311,7 @@ class LibraryViewModel(
     fun saveSeries(series: String?, name: String, add: Set<Long>, remove: Set<Long>) {
         viewModelScope.launch {
             val shelves = repo.saveSeries(series, name, add, remove)
-            if (shelves.isNotEmpty()) notify("Yerini seri aldığı için raf kaldırıldı: ${shelves.joinToString()}.")
+            if (shelves.isNotEmpty()) notify(string(R.string.shelf_replaced_by_series, shelves.joinToString()))
         }
     }
 
@@ -330,7 +333,7 @@ class LibraryViewModel(
     fun hide(item: LibraryBook) {
         viewModelScope.launch {
             repo.updateMarks(item.id) { it.copy(hidden = true) }
-            notify("\u201c${item.book.title}\u201d kütüphaneden kaldırıldı.", undo = { restore(item) })
+            notify(string(R.string.book_removed, item.book.title), undo = { restore(item) })
         }
     }
 
@@ -342,8 +345,8 @@ class LibraryViewModel(
     fun deleteFile(bookId: Long) {
         viewModelScope.launch {
             when (repo.deleteFile(bookId)) {
-                DeleteFileResult.DELETED -> notify("Dosya silindi.")
-                DeleteFileResult.FAILED -> notify("Dosya silinemedi. Klasörün sağlayıcısı silmeye izin vermiyor olabilir.")
+                DeleteFileResult.DELETED -> notify(string(R.string.file_deleted))
+                DeleteFileResult.FAILED -> notify(string(R.string.file_not_deleted))
                 DeleteFileResult.NEEDS_PERMISSION ->
                     repo.folderOf(bookId)?.let { _writeRequest.value = WriteRequest(bookId, it) }
             }
@@ -360,14 +363,14 @@ class LibraryViewModel(
         _writeRequest.value = null
         viewModelScope.launch {
             if (treeUri == null) {
-                notify("İzin verilmedi, dosya silinmedi.")
+                notify(string(R.string.permission_denied_not_deleted))
             } else if (treeUri.toString() != request.folder.treeUri) {
-                notify("Farklı bir klasör seçildi, dosya silinmedi. \u201c${request.folder.displayName}\u201d klasörünü seçin.")
+                notify(string(R.string.other_folder_not_deleted, request.folder.displayName))
             } else {
                 try {
                     repo.grantWrite(treeUri)
                 } catch (e: SecurityException) {
-                    notify("Yazma izni alınamadı, dosya silinmedi.")
+                    notify(string(R.string.write_permission_not_deleted))
                     return@launch
                 }
                 deleteFile(request.bookId)
@@ -408,18 +411,17 @@ class LibraryViewModel(
 
     private fun ScanReport.describe(): String = buildString {
         when {
-            added == 0 && removed == 0 -> append("Kütüphane güncel.")
+            added == 0 && removed == 0 -> append(string(R.string.library_up_to_date))
             else -> {
-                if (added > 0) append("$added yeni kitap")
+                if (added > 0) append(plural(R.plurals.new_books, added, added))
                 if (added > 0 && removed > 0) append(", ")
-                if (removed > 0) append("$removed kitap kaldırıldı")
+                if (removed > 0) append(plural(R.plurals.books_removed, removed, removed))
                 append('.')
             }
         }
         if (failedFolders.isNotEmpty()) {
-            append(" Erişilemeyen klasör: ")
-            append(failedFolders.joinToString())
-            append(" (izin kaldırılmış veya kart takılı değil).")
+            append(' ')
+            append(string(R.string.folders_unreachable, failedFolders.joinToString()))
         }
     }
 

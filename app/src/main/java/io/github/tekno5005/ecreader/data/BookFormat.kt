@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.data
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import java.io.File
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -25,8 +27,8 @@ enum class BookFormat {
     val label: String
         get() = when (this) {
             PDF, EPUB, FB2 -> name
-            TXT -> "Metin (TXT)"
-            CBZ -> "Çizgi roman (CBZ)"
+            TXT -> string(R.string.format_txt)
+            CBZ -> string(R.string.format_cbz)
             DOCX -> "Word"
             XLSX -> "Excel"
             PPTX -> "PowerPoint"

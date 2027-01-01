@@ -5,10 +5,17 @@
  */
 package io.github.tekno5005.ecreader.settings
 
-enum class ThemeMode(val label: String) {
+import androidx.annotation.StringRes
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
+
+enum class ThemeMode(@param:StringRes private val labelId: Int) {
     /** Sistemin açık/koyu ayarını izler. */
-    SYSTEM("Sistem"),
-    LIGHT("Açık"),
-    NIGHT("Gece"),
-    SEPIA("Sepya"),
+    SYSTEM(R.string.theme_system),
+    LIGHT(R.string.theme_light),
+    NIGHT(R.string.theme_night),
+    SEPIA(R.string.theme_sepia),
+    ;
+
+    val label: String get() = string(labelId)
 }

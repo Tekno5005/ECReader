@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 import java.util.Locale
 
@@ -45,7 +47,7 @@ internal class XlsxParser(private val office: OfficeFile, private val title: Str
     fun parse(): DraftBook {
         val sheets = mutableListOf<Pair<String, OfficeFile.Relation>>()
         office.read(office.main) { xml ->
-            if (xml.name != "workbook") throw ConvertException("Dosya Excel kitabı değil.")
+            if (xml.name != "workbook") throw ConvertException(string(R.string.not_excel))
             xml.children { tag ->
                 when (tag) {
                     "workbookPr" -> date1904 = xml.attribute("date1904")?.let(xml::isOn) == true
@@ -64,9 +66,9 @@ internal class XlsxParser(private val office: OfficeFile, private val title: Str
             val chapter = DraftChapter(title = name)
             chapter.body.append("<h2 class=\"doc\">").append(escapeXml(name)).append("</h2>\n")
             chapters += chapter
-            if (sheet.type == "worksheet") sheet(sheet.target) else chapter.body.append("<p>").append(missing("Grafik")).append("</p>")
+            if (sheet.type == "worksheet") sheet(sheet.target) else chapter.body.append("<p>").append(missing(string(R.string.book_chart))).append("</p>")
         }
-        if (chapters.isEmpty()) throw ConvertException("Kitapta görünen sayfa yok.")
+        if (chapters.isEmpty()) throw ConvertException(string(R.string.workbook_no_sheets))
         val sample = strings.asSequence().take(5_000).joinToString(" ")
         return DraftBook(title, null, TxtParser.guessLanguage(sample), chapters, drawing.images, css = OFFICE_CSS + WIDE)
     }
@@ -148,7 +150,7 @@ internal class XlsxParser(private val office: OfficeFile, private val title: Str
             // Sonucu hesaplanmamış formül (dosyayı Excel yazmamış): formülün kendisi gösterilir. Boş metin sonucu (str) boştur.
             raw == null -> formula?.takeIf { it.isNotEmpty() && type == "n" }?.let { "=$it" }
             type == "s" -> raw.trim().toIntOrNull()?.let(strings::getOrNull)
-            type == "b" -> if (raw == "1") "DOĞRU" else "YANLIŞ"
+            type == "b" -> if (raw == "1") string(R.string.cell_true) else string(R.string.cell_false)
             type == "n" -> (style?.format ?: plain).format(raw.trim())
             else -> raw
         }
@@ -166,7 +168,7 @@ internal class XlsxParser(private val office: OfficeFile, private val title: Str
         val links = office.relations(part)
         if (layout.rows.isNotEmpty()) table(part, layout)
         layout.drawing?.let { links[it] }?.let { drawings(it.target) }
-        if (layout.rows.isEmpty() && layout.drawing == null) chapters.last().body.append("<p class=\"none\">Bu sayfa boş.</p>")
+        if (layout.rows.isEmpty() && layout.drawing == null) chapters.last().body.append("<p class=\"none\">${escapeXml(string(R.string.book_sheet_empty))}</p>")
     }
 
     private fun layout(part: String): Layout {
@@ -243,7 +245,7 @@ internal class XlsxParser(private val office: OfficeFile, private val title: Str
                     if (this.cells + cells.size > MAX_CELLS) {
                         full = true
                         end()
-                        out().append("<p class=\"none\">Tablo çok büyük: buradan sonrası (").append(number).append(". satır ve ötesi) gösterilmiyor.</p>\n")
+                        out().append("<p class=\"none\">${escapeXml(string(R.string.book_table_cut, number))}</p>\n")
                         return@rows
                     }
                     this.cells += cells.size
@@ -340,7 +342,7 @@ internal class XlsxParser(private val office: OfficeFile, private val title: Str
                 when (tag) {
                     "Fallback" -> Unit
                     "pic" -> out.append("<div class=\"img\">").append(drawing.picture(xml, links)).append("</div>\n")
-                    "chart" -> out.append("<p>").append(missing("Grafik")).append("</p>\n")
+                    "chart" -> out.append("<p>").append(missing(string(R.string.book_chart))).append("</p>\n")
                     "relIds" -> out.append(drawing.smartArt(xml, links))
                     "txBody" -> out.append(drawing.textBody(xml, links) { false })
                     else -> xml.children(::visit)

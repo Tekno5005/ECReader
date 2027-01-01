@@ -8,6 +8,7 @@ package io.github.tekno5005.ecreader.offline
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.convert.DraftBook
 import io.github.tekno5005.ecreader.convert.DraftChapter
 import io.github.tekno5005.ecreader.convert.DraftImage
@@ -17,6 +18,7 @@ import io.github.tekno5005.ecreader.convert.escapeXml
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.createInTree
 import io.github.tekno5005.ecreader.data.safeFileName
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
@@ -43,7 +45,7 @@ internal class OfflineExporter(
             }
             val target = book.file?.let(Uri::parse)?.takeIf(::exists) ?: create(book).also { created = it }
             val key = library.replaceFile(target, book.fileKey, temp.length()) {
-                val out = context.contentResolver.openOutputStream(target, "wt") ?: throw IOException("Dosya açılamadı.")
+                val out = context.contentResolver.openOutputStream(target, "wt") ?: throw IOException(string(R.string.file_open_failed))
                 out.use { o -> temp.inputStream().use { it.copyTo(o) } }
             } ?: return null
             created = null
@@ -51,10 +53,10 @@ internal class OfflineExporter(
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            throw IOException("Klasöre yazma izni yok; klasörü yeniden seçin.")
+            throw IOException(string(R.string.folder_no_write_permission))
         } catch (e: RuntimeException) {
             // Klasör silinmiş ya da sağlayıcı isteği reddetti.
-            throw IOException("Klasöre yazılamadı: ${e.message}")
+            throw IOException(string(R.string.folder_write_failed, e.message))
         } finally {
             temp.delete()
             // Yazılamayan yeni dosya boş hâlde kalmasın.
@@ -78,7 +80,7 @@ internal class OfflineExporter(
     }
 
     private fun create(book: OfflineBook): Uri {
-        val tree = Uri.parse(book.folder ?: throw IOException("Klasör seçilmemiş."))
+        val tree = Uri.parse(book.folder ?: throw IOException(string(R.string.folder_not_chosen)))
         val name = safeFileName(book.title, maxLength = 100)
         return context.contentResolver.createInTree(tree, book.format.mimeType, "$name.${book.format.extension}")
     }
@@ -119,5 +121,5 @@ internal class OfflineExporter(
     }
 
     private fun paragraphs(book: OfflineBook, chapter: OfflineChapter): List<String> =
-        store.chapter(book.id, chapter.id)?.paragraphs ?: listOf("[Bu bölüm indirilemedi.]")
+        store.chapter(book.id, chapter.id)?.paragraphs ?: listOf(string(R.string.book_chapter_not_downloaded))
 }

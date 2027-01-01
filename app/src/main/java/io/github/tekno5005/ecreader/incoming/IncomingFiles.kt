@@ -10,10 +10,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.fileName
 import io.github.tekno5005.ecreader.data.openForReading
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -40,24 +42,23 @@ class IncomingFiles(private val context: Context, private val library: LibraryRe
      */
     suspend fun receive(file: Uri): Long = withContext(Dispatchers.IO) {
         // file: adresi izin denetiminden geçmez; uygulamanın kendi özel dosyasını da gösterebilir.
-        if (file.scheme != ContentResolver.SCHEME_CONTENT) throw IncomingFileException("Bu dosya adresi desteklenmiyor.")
+        if (file.scheme != ContentResolver.SCHEME_CONTENT) throw IncomingFileException(string(R.string.incoming_address_unsupported))
         try {
             val copy = File.createTempFile("incoming", null, context.cacheDir)
             try {
                 copyTo(copy, file)
                 val name = resolver.fileName(file)
                 val format = BookFormat.detectContent(copy, name, resolver.getType(file)) ?: throw IncomingFileException(
-                    "Bu dosya desteklenen bir kitap değil, bozuk ya da parola korumalı. " +
-                        "ECReader PDF, EPUB, TXT, FB2, CBZ, DOCX, XLSX ve PPTX açar.",
+                    string(R.string.incoming_unsupported),
                 )
                 library.addOpenedFile(copy, name, format)
             } finally {
                 copy.delete()
             }
         } catch (e: SecurityException) {
-            throw IncomingFileException("Dosyayı okuma izni yok. Gönderen uygulamadan yeniden açın.")
+            throw IncomingFileException(string(R.string.incoming_no_permission))
         } catch (e: IOException) {
-            throw IncomingFileException("Dosya alınamadı: ${e.message}")
+            throw IncomingFileException(string(R.string.incoming_failed, e.message))
         }
     }
 

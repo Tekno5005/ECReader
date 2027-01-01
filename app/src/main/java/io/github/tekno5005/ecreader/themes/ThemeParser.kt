@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import java.io.EOFException
 import java.io.IOException
 import java.io.StringReader
@@ -31,7 +34,7 @@ fun parseTheme(text: String): AppTheme {
     val root = Fields("", readJson(text), problems)
     val version = root.number("ecreaderTheme", 1f..Float.MAX_VALUE)
     problems.throwIfAny()
-    if (version != 1f) throw ThemeException("ecreaderTheme 1 olmalı; bu ECReader yalnızca 1. biçimi okuyor.")
+    if (version != 1f) throw ThemeException(string(R.string.theme_version))
 
     val corners = root.child("corners")
     val theme = AppTheme(
@@ -66,7 +69,7 @@ private fun scene(f: Fields, problems: Problems): Scene {
     val pixel = f.number("pixel", 0f..12f)
     val sky = f.colors("sky", 1..6)
     val layers = f.children("layers", 0..12).mapNotNull { layer(it, sky) }
-    if (layers.count { it is Sea } > 1) problems.add("scene.layers içinde en çok bir \"sea\" katmanı olabilir.")
+    if (layers.count { it is Sea } > 1) problems.add(string(R.string.theme_one_sea))
     f.finish()
     return Scene(pixel, sky, layers)
 }
@@ -129,11 +132,11 @@ private fun leastOverOther(key: String) = if (key == "text") TEXT_CONTRAST else 
 private fun checkContrast(theme: AppTheme, problems: Problems) {
     val c = theme.colors
     val dark = c.text.isSpecified && c.background.isSpecified && c.text.luminance() > c.background.luminance()
-    val fix = if (dark) " (yazı daha açık ya da arkası daha koyu)" else " (yazı daha koyu ya da arkası daha açık)"
+    val fix = if (dark) " " + string(R.string.theme_fix_dark) else " " + string(R.string.theme_fix_light)
     fun check(key: String, color: Color, other: String, on: Color, least: Double) {
         if (readable(color, on, least)) return
         val value = contrast(color, on)
-        problems.add("colors.$key (${color.hex()}) ile $other (${on.hex()}) arasındaki kontrast ${floor(value)}; en az $least olmalı$fix.")
+        problems.add(string(R.string.theme_contrast, key, color.hex(), other, on.hex(), floor(value), least, fix))
     }
     val writing = listOf("text" to c.text, "mutedText" to c.mutedText, "accent" to c.accent)
     for ((key, color) in writing + ("danger" to c.danger)) {
@@ -157,7 +160,7 @@ private fun checkContrast(theme: AppTheme, problems: Problems) {
             val least = leastOverOther(key)
             if (given.any { !readable(color, it, least) }) continue
             val closest = sea.rows.flatMap { it.water + it.foam }.minBy { contrast(color, it) }
-            check(key, color, "$place içindeki renklerin uzakta gökyüzünün son rengiyle karışımı", closest, least)
+            check(key, color, string(R.string.theme_sea_mix, place), closest, least)
         }
     }
     scene.sky.forEachIndexed { i, color -> checkBehind("scene.sky[$i]", color) }
@@ -173,8 +176,7 @@ private fun checkContrast(theme: AppTheme, problems: Problems) {
     }
     if (bright > MAX_BRIGHT_AREA) {
         problems.add(
-            "Yazıyla karışan renkteki parçacıklar çok yer kaplıyor: count × size × size × stretch toplamı ${bright.toInt()}, " +
-                "en çok $MAX_BRIGHT_AREA olmalı. Sayılarını ya da boylarını azaltın veya renklerini arka plana yaklaştırın.",
+            string(R.string.theme_particles, bright.toInt(), MAX_BRIGHT_AREA),
         )
     }
 }
@@ -202,7 +204,7 @@ private class Problems {
     }
 
     fun throwIfAny() {
-        if (list.size > MAX) throw ThemeException(list.take(MAX) + "… ve ${list.size - MAX} sorun daha.")
+        if (list.size > MAX) throw ThemeException(list.take(MAX) + plural(R.plurals.theme_more_problems, list.size - MAX, list.size - MAX))
         if (list.isNotEmpty()) throw ThemeException(list.toList())
     }
 
@@ -225,20 +227,20 @@ private class Fields(private val path: String, private val values: Map<*, *>, pr
 
     private fun wrong(key: String, expected: String, value: Any?) {
         val shown = when (value) {
-            null -> "yok"
-            is Map<*, *> -> "bir nesne"
-            is List<*> -> if (value.size <= 3) value.toString().take(40) else "${value.size} öğelik bir liste"
+            null -> string(R.string.theme_missing)
+            is Map<*, *> -> string(R.string.theme_object)
+            is List<*> -> if (value.size <= 3) value.toString().take(40) else plural(R.plurals.theme_list_of, value.size, value.size)
             is String -> "\"${value.take(30)}\""
             is Double -> value.toString().removeSuffix(".0")
             else -> value.toString()
         }
-        problems.add("$path$key $expected olmalı; dosyada: $shown.")
+        problems.add(string(R.string.theme_must_be, path, key, expected, shown))
     }
 
     fun name(key: String): String {
         val value = value(key)
         val name = (value as? String)?.trim()
-        if (name.isNullOrEmpty() || name.length > 40 || name.any { it.isISOControl() }) wrong(key, "1-40 karakterlik tek satır yazı", value)
+        if (name.isNullOrEmpty() || name.length > 40 || name.any { it.isISOControl() }) wrong(key, string(R.string.theme_name_rule), value)
         return name.orEmpty()
     }
 
@@ -247,21 +249,21 @@ private class Fields(private val path: String, private val values: Map<*, *>, pr
         if (value == null && default != null) return default
         val number = (value as? Double)?.toFloat()
         if (number != null && number in range) return number
-        val expected = if (range.endInclusive == Float.MAX_VALUE) "bir sayı" else "${range.start.toInt()} ile ${range.endInclusive.toInt()} arasında, tırnaksız bir sayı"
+        val expected = if (range.endInclusive == Float.MAX_VALUE) string(R.string.theme_number) else string(R.string.theme_number_range, range.start.toInt(), range.endInclusive.toInt())
         wrong(key, expected, value)
         return range.start
     }
 
     fun flag(key: String, default: Boolean): Boolean {
         val value = value(key) ?: return default
-        if (value !is Boolean) wrong(key, "true ya da false", value)
+        if (value !is Boolean) wrong(key, string(R.string.theme_flag), value)
         return value == true
     }
 
     fun <T : Any> oneOf(key: String, choices: List<T>, name: (T) -> String): T? {
         val value = value(key)
         val choice = choices.firstOrNull { name(it) == value }
-        if (choice == null) wrong(key, "şunlardan biri: ${choices.joinToString { "\"${name(it)}\"" }}", value)
+        if (choice == null) wrong(key, string(R.string.theme_one_of, choices.joinToString { "\"${name(it)}\"" }), value)
         return choice
     }
 
@@ -271,54 +273,54 @@ private class Fields(private val path: String, private val values: Map<*, *>, pr
 
     private fun toColor(key: String, value: Any?): Color {
         if (value is String && COLOR.matches(value)) return Color(0xFF000000 or value.drop(1).toLong(16))
-        wrong(key, "\"#RRGGBB\" biçiminde bir renk", value)
+        wrong(key, string(R.string.theme_color), value)
         return Color.Unspecified
     }
 
-    fun colors(key: String, size: IntRange): List<Color> = list(key, size, "renk").mapIndexed { i, c -> toColor("$key[$i]", c) }
+    fun colors(key: String, size: IntRange): List<Color> = list(key, size, string(R.string.theme_of_colors)).mapIndexed { i, c -> toColor("$key[$i]", c) }
 
     private fun list(key: String, size: IntRange, of: String): List<Any?> {
         val value = value(key)
         if (value is List<*> && value.size in size) return value
-        wrong(key, "${size.first}-${size.last} öğelik $of listesi", value)
+        wrong(key, string(R.string.theme_list_rule, size.first, size.last, of), value)
         return emptyList()
     }
 
     fun child(key: String): Fields {
         val value = value(key)
-        if (value !is Map<*, *>) wrong(key, "bir nesne { }", value)
+        if (value !is Map<*, *>) wrong(key, string(R.string.theme_object_braces), value)
         return Fields("$path$key.", value as? Map<*, *> ?: return Fields("$path$key.", emptyMap<String, Any>(), Problems()), problems)
     }
 
     fun optionalChild(key: String): Fields? = if (value(key) == null) null else child(key)
 
-    fun children(key: String, size: IntRange): List<Fields> = list(key, size, "nesne").mapIndexedNotNull { i, child ->
-        if (child !is Map<*, *>) wrong("$key[$i]", "bir nesne { }", child)
+    fun children(key: String, size: IntRange): List<Fields> = list(key, size, string(R.string.theme_of_objects)).mapIndexedNotNull { i, child ->
+        if (child !is Map<*, *>) wrong("$key[$i]", string(R.string.theme_object_braces), child)
         (child as? Map<*, *>)?.let { Fields("$path$key[$i].", it, problems) }
     }
 
     fun palette(key: String): Map<Char, Color> {
         val value = value(key)
         if (value !is Map<*, *> || value.size !in 1..16) {
-            wrong(key, "1-16 renkli bir nesne, örneğin {\"a\": \"#RRGGBB\"}", value)
+            wrong(key, string(R.string.theme_palette), value)
             return emptyMap()
         }
         return value.entries.associate { (name, color) ->
             val letter = (name as String).singleOrNull()
-            if (letter == null || letter == Sprite.EMPTY) problems.add("$path$key: \"${name.take(10)}\" tek bir karakter olmalı ve nokta olmamalı.")
+            if (letter == null || letter == Sprite.EMPTY) problems.add(string(R.string.theme_single_character, path, key, name.take(10)))
             (letter ?: Sprite.EMPTY) to toColor("$key.$name", color)
         }
     }
 
     /** Kısa satırların sağı boş kalır. */
     fun pixelRows(key: String, letters: Set<Char>): List<String> {
-        val rows = list(key, 1..64, "yazı").mapIndexed { i, row ->
-            if (row !is String || row.length !in 1..64) wrong("$key[$i]", "1-64 karakterlik yazı", if (row is String) "${row.length} karakter" else row)
+        val rows = list(key, 1..64, string(R.string.theme_of_texts)).mapIndexed { i, row ->
+            if (row !is String || row.length !in 1..64) wrong("$key[$i]", string(R.string.theme_row_rule), if (row is String) plural(R.plurals.theme_characters, row.length, row.length) else row)
             row as? String ?: ""
         }
         val unknown = rows.flatMap { it.toSet() }.toSet() - letters - Sprite.EMPTY
         if (unknown.isNotEmpty()) {
-            problems.add("$path$key içindeki ${unknown.joinToString { "\"$it\"" }} için ${path}colors içinde renk yok. Boş kare noktadır.")
+            problems.add(string(R.string.theme_letter_no_color, path, key, unknown.joinToString { "\"$it\"" }))
         }
         return rows
     }
@@ -326,7 +328,7 @@ private class Fields(private val path: String, private val values: Map<*, *>, pr
     fun places(key: String, size: IntRange): List<Pair<Float, Float>> = list(key, size, "[x, y]").mapIndexed { i, place ->
         val numbers = (place as? List<*>)?.mapNotNull { (it as? Double)?.toFloat() }.orEmpty()
         if (numbers.size != 2 || numbers.any { it !in 0f..1f }) {
-            wrong("$key[$i]", "0 ile 1 arasında iki sayı, örneğin [0.5, 1]", place)
+            wrong("$key[$i]", string(R.string.theme_place), place)
             0f to 0f
         } else {
             numbers[0] to numbers[1]
@@ -337,8 +339,8 @@ private class Fields(private val path: String, private val values: Map<*, *>, pr
     fun finish() {
         val unknown = values.keys - known.toSet()
         if (unknown.isEmpty()) return
-        val place = if (path.isEmpty()) "Dosyada" else "${path.dropLast(1)} içinde"
-        problems.add("$place bilinmeyen alan: ${unknown.joinToString { "\"${it.toString().take(30)}\"" }}. Olabilecekler: ${known.joinToString()}.")
+        val place = if (path.isEmpty()) string(R.string.theme_in_file) else string(R.string.theme_in_object, path.dropLast(1))
+        problems.add(string(R.string.theme_unknown_field, place, unknown.joinToString { "\"${it.toString().take(30)}\"" }, known.joinToString()))
     }
 
     private companion object {
@@ -353,28 +355,28 @@ private const val MAX_DEPTH = 8
 private fun readJson(text: String): Map<*, *> {
     val reader = JsonReader(StringReader(text))
     try {
-        if (reader.peek() != JsonToken.BEGIN_OBJECT) throw ThemeException("Dosya { ile başlayan bir JSON nesnesi olmalı.")
+        if (reader.peek() != JsonToken.BEGIN_OBJECT) throw ThemeException(string(R.string.theme_not_object))
         val root = reader.value(1) as Map<*, *>
-        if (reader.peek() != JsonToken.END_DOCUMENT) throw ThemeException("JSON nesnesinden sonra başka yazı var; dosyada yalnızca JSON olmalı.")
+        if (reader.peek() != JsonToken.END_DOCUMENT) throw ThemeException(string(R.string.theme_extra_text))
         return root
     } catch (e: EOFException) {
-        throw ThemeException("Dosya yarım kalmış: JSON'un kapanışı yok.")
+        throw ThemeException(string(R.string.theme_cut_short))
     } catch (e: IOException) {
         // İletinin sonunda yer bulunur: "... at line 3 column 14 path $.colors".
-        val place = Regex("line (\\d+) column (\\d+)").find(e.message.orEmpty())?.destructured?.let { (line, column) -> " ($line. satır, $column. karakter dolayı)" }
-        throw ThemeException("Dosya geçerli bir JSON değil${place.orEmpty()}. Açıklama, ``` işareti, fazladan ya da eksik virgül olmamalı.")
+        val place = Regex("line (\\d+) column (\\d+)").find(e.message.orEmpty())?.destructured?.let { (line, column) -> " " + string(R.string.theme_json_place, line, column) }
+        throw ThemeException(string(R.string.theme_not_json, place.orEmpty()))
     }
 }
 
 private fun JsonReader.value(depth: Int): Any? {
-    if (depth > MAX_DEPTH) throw ThemeException("JSON çok derin iç içe; bu biçimde en çok $MAX_DEPTH kat olur.")
+    if (depth > MAX_DEPTH) throw ThemeException(string(R.string.theme_too_deep, MAX_DEPTH))
     return when (peek()) {
         JsonToken.BEGIN_OBJECT -> {
             val result = LinkedHashMap<String, Any?>()
             beginObject()
             while (hasNext()) {
                 val name = nextName()
-                if (name in result) throw ThemeException("\"${name.take(30)}\" aynı nesnede iki kez yazılmış.")
+                if (name in result) throw ThemeException(string(R.string.theme_duplicate, name.take(30)))
                 result[name] = value(depth + 1)
             }
             endObject()

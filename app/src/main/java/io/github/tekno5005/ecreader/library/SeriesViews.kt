@@ -54,7 +54,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.LibraryBook
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.dialogBorder
 
@@ -101,8 +104,8 @@ fun SeriesSheet(
                     place.fillMaxWidth()
                         .semantics { customActions = moveActions(order, item.id) }
                         .combinedClickable(
-                            onClickLabel = "Kitabı aç",
-                            onLongClickLabel = "Kitap işlemleri",
+                            onClickLabel = string(R.string.open_book),
+                            onLongClickLabel = string(R.string.book_actions),
                             onLongClick = { onLongPress(item) },
                             onClick = { onOpen(item) },
                         )
@@ -115,7 +118,7 @@ fun SeriesSheet(
                         Text(item.book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         DottedProgress(item)
                     }
-                    Toggle(item.finished, Icons.Filled.DoneAll, "Okundu", Modifier) { onToggleFinished(item) }
+                    Toggle(item.finished, Icons.Filled.DoneAll, string(R.string.finished), Modifier) { onToggleFinished(item) }
                     if (books.size > 1) DragHandle(order, item.id)
                 }
             }
@@ -131,8 +134,8 @@ private fun moveActions(order: DragOrder, id: Long): List<CustomAccessibilityAct
         true
     }
     return buildList {
-        if (index > 0) add(action("Yukarı taşı", index - 1))
-        if (index in 0 until order.ids.lastIndex) add(action("Aşağı taşı", index + 1))
+        if (index > 0) add(action(string(R.string.move_up), index - 1))
+        if (index in 0 until order.ids.lastIndex) add(action(string(R.string.move_down), index + 1))
     }
 }
 
@@ -171,7 +174,7 @@ fun SeriesDialog(
     AlertDialog(
         modifier = Modifier.dialogBorder(),
         onDismissRequest = onDismiss,
-        title = { Text("Seri") },
+        title = { Text(string(R.string.series)) },
         text = {
             LazyColumn(Modifier.heightIn(max = 280.dp)) {
                 items(series, key = { it }) { name ->
@@ -188,16 +191,16 @@ fun SeriesDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onNew) { Text("Yeni seri") } },
+        confirmButton = { TextButton(onClick = onNew) { Text(string(R.string.new_series)) } },
         dismissButton = {
-            if (item.series != null) TextButton(onClick = { onRemove(item.series) }) { Text("Seriden çıkar") }
+            if (item.series != null) TextButton(onClick = { onRemove(item.series) }) { Text(string(R.string.remove_from_series)) }
         },
     )
 }
 
 @Composable
 fun DissolveSeriesDialog(series: LibraryEntry.Series, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    ConfirmDialog(title = "Seri dağıtılsın mı?", confirm = "Dağıt", onConfirm = onConfirm, onDismiss = onDismiss) {
-        Text("\u201c${series.name}\u201d serisi kalkar. İçindeki ${series.books.size} kitap silinmez, kütüphanede tek tek görünür.")
+    ConfirmDialog(title = string(R.string.dissolve_series_title), confirm = string(R.string.dissolve), onConfirm = onConfirm, onDismiss = onDismiss) {
+        Text(plural(R.plurals.dissolve_series_text, series.books.size, series.name, series.books.size))
     }
 }

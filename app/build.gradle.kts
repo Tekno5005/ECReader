@@ -10,6 +10,12 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// Arayüz dilleri klasörlerden çıkar: values İngilizcedir (bkz. res/resources.properties), her values-<dil>/strings.xml bir çeviridir.
+val translations = file("src/main/res").listFiles().orEmpty()
+    .filter { it.name.startsWith("values-") && it.resolve("strings.xml").isFile }
+    .map { it.name.removePrefix("values-") }
+    .sorted()
+
 android {
     namespace = "io.github.tekno5005.ecreader"
     // Compose 1.13 (BOM 2026.12.00) en az 37.1 istiyor; 37.2 güncel stable platform.
@@ -25,6 +31,8 @@ android {
         targetSdk = 36
         versionCode = 11
         versionName = "0.1.10"
+        // Ayarlardaki dil listesi (bkz. language/AppLanguage.kt); "pt-rBR" klasörünün dili "pt-BR"dir.
+        buildConfigField("String", "LANGUAGES", "\"${(listOf("en") + translations.map { it.replace("-r", "-") }).joinToString(",")}\"")
     }
 
     signingConfigs {
@@ -54,14 +62,17 @@ android {
     }
 
     androidResources {
-        // Uygulamanın yazıları Türkçe; kitaplıkların öbür dillerdeki çevirileri yer kaplamasın. Varsayılan dil İngilizce kalır.
-        localeFilters += "tr"
+        // Kitaplıkların uygulamada olmayan dillerdeki çevirileri yer kaplamasın.
+        localeFilters += listOf("en") + translations
+        // Android 13+ telefonun ayarlarında uygulamaya dil seçtirir; listeyi bu üretir.
+        generateLocaleConfig = true
         // Readium'un çizgi roman oynatıcısı; ECReader kullanmaz.
         ignoreAssetsPatterns += "!<dir>divina"
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

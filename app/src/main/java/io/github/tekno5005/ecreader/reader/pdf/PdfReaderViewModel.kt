@@ -12,8 +12,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.PositionSaver
 import io.github.tekno5005.ecreader.reader.epub.EpubOpenException
 import io.github.tekno5005.ecreader.reader.epub.ReadiumServices
@@ -69,7 +71,7 @@ class PdfReaderViewModel(
     }
 
     private suspend fun load() {
-        val book = repo.book(bookId) ?: return fail("Kitap bulunamadı. Kütüphaneyi yenileyin.")
+        val book = repo.book(bookId) ?: return fail(string(R.string.book_not_found_refresh))
         val saved = repo.loadPosition(book)
         positions = PositionSaver(repo, appScope, book, saved)
 
@@ -77,18 +79,18 @@ class PdfReaderViewModel(
             // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın, aşağıda kapatılır.
             withContext(NonCancellable) { PagedDocument.open(context, readium, book) }
         } catch (e: SecurityException) {
-            return fail("Kitap açılamadı. Dosya parola korumalı olabilir ya da klasör izni kaldırılmış olabilir.")
+            return fail(string(R.string.book_not_opened_locked))
         } catch (e: IOException) {
-            return fail("Kitap açılamadı. Dosya bozuk veya taşınmış olabilir.")
+            return fail(string(R.string.book_not_opened_damaged))
         } catch (e: EpubOpenException) {
-            return fail("Çizgi roman açılamadı. Dosya bozuk ya da zip biçiminde değil.")
+            return fail(string(R.string.comic_not_opened))
         }
         if (!viewModelScope.isActive) {
             appScope.launch { doc.close() }
             return
         }
         document = doc
-        if (doc.pageCount == 0) return fail("Bu PDF'te sayfa yok.")
+        if (doc.pageCount == 0) return fail(string(R.string.pdf_no_pages))
 
         val at = saved?.locator?.let(PdfLocator::parse)
         val page = (at?.page ?: 0).coerceIn(0, doc.pageCount - 1)

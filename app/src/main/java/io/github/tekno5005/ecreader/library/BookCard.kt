@@ -72,10 +72,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.data.exists
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.online.OnlineBooks
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.cardBorder
@@ -83,7 +87,6 @@ import io.github.tekno5005.ecreader.ui.components.dialogBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 
 /** Kart düğmelerinin yaptığı işler. */
 class BookActions(
@@ -112,7 +115,7 @@ fun BookCard(item: LibraryBook, actions: BookActions, modifier: Modifier = Modif
         title = book.title,
         author = book.author,
         detail = listOfNotNull(book.format.name, formatSize(book.sizeBytes)).joinToString(", "),
-        clickLabel = "Kitabı aç",
+        clickLabel = string(R.string.open_book),
         onClick = { actions.open(item) },
         progress = { DottedProgress(item) },
         buttons = { CardButtons(item, actions) },
@@ -127,13 +130,13 @@ fun SeriesCard(series: LibraryEntry.Series, actions: BookActions, modifier: Modi
         cover = { SeriesCover(series, it, titled = false) },
         title = series.title,
         author = series.books.map { it.book.author }.distinct().singleOrNull(),
-        detail = "Seri, ${series.books.size} kitap",
-        clickLabel = "Serinin kitaplarını göster",
+        detail = plural(R.plurals.series_book_count, series.books.size, series.books.size),
+        clickLabel = string(R.string.show_series_books),
         onClick = { actions.openSeries(series) },
         progress = {
             val done = series.books.count { it.isRead }
             val value = series.progress
-            val text = if (value > 0f) "$done / ${series.books.size} okundu" else "Başlanmadı"
+            val text = if (value > 0f) plural(R.plurals.series_finished_count, series.books.size, done, series.books.size) else string(R.string.not_started)
             DottedProgress(value, atEnd = done == series.books.size, text)
         },
         buttons = { SeriesButtons(series, actions) },
@@ -195,7 +198,7 @@ fun ShelfCard(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(
-            Modifier.clickable(onClickLabel = "Rafı aç", onClick = onClick).padding(12.dp),
+            Modifier.clickable(onClickLabel = string(R.string.open_shelf), onClick = onClick).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -234,10 +237,10 @@ internal val LibraryEntry.Series.progress: Float get() = books.map { it.progress
 internal fun DottedProgress(item: LibraryBook) {
     val book = item.book
     val text = when {
-        item.finished -> book.pageCount?.let { "Sayfa $it / $it" } ?: "Okundu"
-        book.page != null && book.pageCount != null -> "Sayfa ${book.page} / ${book.pageCount}"
-        book.progress > 0f -> "Okunuyor"
-        else -> "Başlanmadı"
+        item.finished -> book.pageCount?.let { string(R.string.page_of, it, it) } ?: string(R.string.finished)
+        book.page != null && book.pageCount != null -> string(R.string.page_of, book.page, book.pageCount)
+        book.progress > 0f -> string(R.string.reading_now)
+        else -> string(R.string.not_started)
     }
     DottedProgress(item.progress, item.isRead, text)
 }
@@ -281,20 +284,20 @@ private fun CardButtons(item: LibraryBook, actions: BookActions) {
             TextButton(onClick = { actions.restore(item) }) {
                 Icon(Icons.Filled.Restore, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Kütüphaneye geri al")
+                Text(string(R.string.back_to_library_restore))
             }
             return@Row
         }
         Toggle(
             item.favorite, if (item.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-            "Favori", slot,
+            string(R.string.favorite), slot,
         ) { actions.toggleFavorite(LibraryEntry.Book(item)) }
-        Toggle(item.series != null, Icons.Filled.Layers, "Seri", slot) { actions.series(item) }
-        Toggle(item.finished, Icons.Filled.DoneAll, "Okundu", slot) { actions.toggleFinished(LibraryEntry.Book(item)) }
-        Toggle(item.shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, "Raflar", slot) { actions.shelves(item) }
-        Action(Icons.Filled.Share, "Paylaş", slot) { actions.share(item) }
-        Action(Icons.Filled.Delete, "Sil", slot) { actions.remove(item) }
-        Action(Icons.Filled.Edit, "Kitap bilgisini düzenle", slot) { actions.edit(item) }
+        Toggle(item.series != null, Icons.Filled.Layers, string(R.string.series), slot) { actions.series(item) }
+        Toggle(item.finished, Icons.Filled.DoneAll, string(R.string.finished), slot) { actions.toggleFinished(LibraryEntry.Book(item)) }
+        Toggle(item.shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, string(R.string.shelves), slot) { actions.shelves(item) }
+        Action(Icons.Filled.Share, string(R.string.share), slot) { actions.share(item) }
+        Action(Icons.Filled.Delete, string(R.string.delete), slot) { actions.remove(item) }
+        Action(Icons.Filled.Edit, string(R.string.edit_book_info), slot) { actions.edit(item) }
     }
 }
 
@@ -304,15 +307,15 @@ private fun SeriesButtons(series: LibraryEntry.Series, actions: BookActions) {
         val slot = Modifier.weight(1f)
         Toggle(
             series.favorite, if (series.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-            "Favori", slot,
+            string(R.string.favorite), slot,
         ) { actions.toggleFavorite(series) }
-        Toggle(series.finished, Icons.Filled.DoneAll, "Okundu", slot) { actions.toggleFinished(series) }
-        Toggle(series.books.first().shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, "Raflar", slot) {
+        Toggle(series.finished, Icons.Filled.DoneAll, string(R.string.finished), slot) { actions.toggleFinished(series) }
+        Toggle(series.books.first().shelfIds.isNotEmpty(), Icons.Outlined.CollectionsBookmark, string(R.string.shelves), slot) {
             actions.shelves(series.books.first())
         }
-        Action(Icons.Filled.Share, "Seriyi paylaş", slot) { actions.shareSeries(series) }
-        Action(Icons.Filled.LayersClear, "Seriyi dağıt", slot) { actions.dissolveSeries(series) }
-        Action(Icons.Filled.Edit, "Seriyi düzenle", slot) { actions.editSeries(series) }
+        Action(Icons.Filled.Share, string(R.string.share_series), slot) { actions.shareSeries(series) }
+        Action(Icons.Filled.LayersClear, string(R.string.dissolve_series), slot) { actions.dissolveSeries(series) }
+        Action(Icons.Filled.Edit, string(R.string.edit_series), slot) { actions.editSeries(series) }
     }
 }
 
@@ -334,13 +337,11 @@ private fun Action(icon: ImageVector, label: String, modifier: Modifier, onClick
     }
 }
 
-private val Turkish = Locale.forLanguageTag("tr")
-
 /** "2,0 MB" */
 internal fun formatSize(bytes: Long): String? = when {
     bytes <= 0 -> null
-    bytes < 1024 * 1024 -> String.format(Turkish, "%.0f KB", bytes / 1024.0)
-    else -> String.format(Turkish, "%.1f MB", bytes / (1024.0 * 1024.0))
+    bytes < 1024 * 1024 -> String.format(AppLanguage.locale, "%.0f KB", bytes / 1024.0)
+    else -> String.format(AppLanguage.locale, "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
 /** Dosyayı başka bir uygulamayla paylaşır; alıcıya yalnızca bu dosya için okuma izni verilir. */
@@ -357,11 +358,11 @@ suspend fun shareSeries(context: Context, series: LibraryEntry.Series) {
     val missing = try {
         withContext(Dispatchers.IO) { books.count { !context.contentResolver.exists(Uri.parse(it.documentUri)) } }
     } catch (e: SecurityException) {
-        Toast.makeText(context, "Seri paylaşılamadı: klasör izni yok.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, string(R.string.share_series_no_permission), Toast.LENGTH_SHORT).show()
         return
     }
     if (missing > 0) {
-        val text = "$missing kitabın dosyası bulunamadı, seri paylaşılmadı. Kütüphaneyi yenileyin."
+        val text = plural(R.plurals.share_series_missing, missing, missing)
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         return
     }
@@ -376,9 +377,9 @@ private fun share(context: Context, send: Intent, title: String) {
     try {
         context.startActivity(Intent.createChooser(send, title))
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "Paylaşılacak uygulama bulunamadı.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, string(R.string.share_no_app), Toast.LENGTH_SHORT).show()
     } catch (e: SecurityException) {
-        Toast.makeText(context, "Dosya paylaşılamadı: klasör izni yok.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, string(R.string.share_no_permission), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -387,8 +388,8 @@ private fun share(context: Context, send: Intent, title: String) {
 fun RemoveBookDialog(item: LibraryBook, onConfirm: (deleteFile: Boolean) -> Unit, onDismiss: () -> Unit) {
     var deleteFile by rememberSaveable(item.id) { mutableStateOf(false) }
     ConfirmDialog(
-        title = if (deleteFile) "Dosya silinsin mi?" else "Kütüphaneden kaldırılsın mı?",
-        confirm = if (deleteFile) "Dosyayı sil" else "Kaldır",
+        title = if (deleteFile) string(R.string.delete_file_title) else string(R.string.remove_from_library_title),
+        confirm = if (deleteFile) string(R.string.delete_file) else string(R.string.remove),
         danger = deleteFile,
         onConfirm = { onConfirm(deleteFile) },
         onDismiss = onDismiss,
@@ -397,13 +398,13 @@ fun RemoveBookDialog(item: LibraryBook, onConfirm: (deleteFile: Boolean) -> Unit
             Text("\u201c${item.book.title}\u201d")
             Text(
                 if (deleteFile) {
-                    "${item.book.fileName} telefondan kalıcı olarak silinir. Bu işlem geri alınamaz."
+                    string(R.string.delete_file_text, item.book.fileName)
                 } else {
-                    "Dosya telefonda kalır. Kitabı \u201cKaldırılanlar\u201d filtresinden geri alabilirsiniz."
+                    string(R.string.remove_from_library_text)
                 },
                 color = if (deleteFile) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            CheckRow("Dosyayı da telefondan sil", deleteFile) { deleteFile = it }
+            CheckRow(string(R.string.delete_file_too), deleteFile) { deleteFile = it }
         }
     }
 }
@@ -438,8 +439,8 @@ fun EditBookDialog(
     var searching by rememberSaveable(item.id) { mutableStateOf(false) }
     val indexValid = index.isBlank() || parseIndex(index) != null
     ConfirmDialog(
-        title = "Kitap bilgisi",
-        confirm = "Kaydet",
+        title = string(R.string.book_info),
+        confirm = string(R.string.save),
         enabled = title.isNotBlank() && indexValid,
         onConfirm = {
             val cover = newCover?.let { CoverChange.Chosen(File(it)) } ?: if (coverFromFile) CoverChange.FromFile else CoverChange.Keep
@@ -451,7 +452,7 @@ fun EditBookDialog(
             OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { searching = true }) {
                 Icon(Icons.Filled.Search, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("İnternetten bul")
+                Text(string(R.string.find_online))
             }
             newCover?.let { path ->
                 NewCoverRow(path) {
@@ -459,22 +460,22 @@ fun EditBookDialog(
                     coverHidden = item.coverHidden
                 }
             }
-            if (coverFromFile) Text("Kapak dosyadakine döner.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, maxLines = 3)
+            if (coverFromFile) Text(string(R.string.cover_from_file), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(title, { title = it }, label = { Text(string(R.string.title)) }, maxLines = 3)
             KeepOld(titleBefore, title) { title = it }
-            OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true)
+            OutlinedTextField(author, { author = it }, label = { Text(string(R.string.author)) }, singleLine = true)
             KeepOld(authorBefore, author) { author = it }
             OutlinedTextField(
                 index, { index = it },
-                label = { Text("Raftaki ve serideki sırası") },
+                label = { Text(string(R.string.order_in_shelf)) },
                 singleLine = true,
                 isError = !indexValid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
-            CheckRow("Okunacak", toRead) { toRead = it }
-            CheckRow("Kapağı gizle", coverHidden) { coverHidden = it }
+            CheckRow(string(R.string.to_read), toRead) { toRead = it }
+            CheckRow(string(R.string.hide_cover), coverHidden) { coverHidden = it }
             Text(
-                "Yalnızca kütüphanedeki görünüm değişir, dosyaya dokunulmaz.",
+                string(R.string.edit_book_info_hint),
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = {
@@ -483,7 +484,7 @@ fun EditBookDialog(
                 index = formatIndex(item.originalSeriesIndex)
                 newCover = null
                 coverFromFile = item.coverChosen
-            }) { Text("Dosyadaki bilgiye dön") }
+            }) { Text(string(R.string.back_to_file_info)) }
         }
     }
     if (searching) {
@@ -516,13 +517,13 @@ private fun NewCoverRow(path: String, onUndo: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AsyncImage(
             model = File(path),
-            contentDescription = "Yeni kapak",
+            contentDescription = string(R.string.new_cover),
             contentScale = ContentScale.Crop,
             modifier = Modifier.width(72.dp).aspectRatio(2f / 3f),
         )
         Column {
-            Text("Yeni kapak")
-            TextButton(onClick = onUndo) { Text("Eskisi kalsın") }
+            Text(string(R.string.new_cover))
+            TextButton(onClick = onUndo) { Text(string(R.string.keep_old)) }
         }
     }
 }
@@ -533,7 +534,7 @@ private fun KeepOld(before: String?, now: String, onKeep: (String) -> Unit) {
     if (before == null || before == now) return
     TextButton(onClick = { onKeep(before) }) {
         Text(
-            if (before.isBlank()) "Eskisi kalsın (boş)" else "Eskisi kalsın: $before",
+            if (before.isBlank()) string(R.string.keep_old_empty) else string(R.string.keep_old_value, before),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -559,16 +560,16 @@ fun ShelvesDialog(
     AlertDialog(
         modifier = Modifier.dialogBorder(),
         onDismissRequest = onDismiss,
-        title = { Text("Raflar") },
+        title = { Text(string(R.string.shelves)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (shelves.isEmpty()) Text("Henüz raf yok. Aşağıdan bir raf oluşturun.")
+                if (shelves.isEmpty()) Text(string(R.string.no_shelves))
                 LazyColumn(Modifier.heightIn(max = 280.dp)) {
                     items(shelves, key = { it.id }) { shelf ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CheckRow(shelf.name, shelf.id in item.shelfIds, Modifier.weight(1f)) { onToggle(shelf, it) }
                             IconButton(onClick = { confirm = shelf }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "${shelf.name} rafını sil")
+                                Icon(Icons.Filled.Delete, contentDescription = string(R.string.delete_named_shelf, shelf.name))
                             }
                         }
                     }
@@ -576,7 +577,7 @@ fun ShelvesDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         name, { name = it },
-                        label = { Text("Yeni raf") },
+                        label = { Text(string(R.string.new_shelf)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -586,11 +587,11 @@ fun ShelvesDialog(
                             name = ""
                         },
                         enabled = name.isNotBlank(),
-                    ) { Icon(Icons.Filled.Add, contentDescription = "Rafı oluştur ve kitabı ekle") }
+                    ) { Icon(Icons.Filled.Add, contentDescription = string(R.string.create_shelf_and_add)) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(string(R.string.ok)) } },
     )
     confirm?.let { shelf ->
         DeleteShelfDialog(
@@ -606,8 +607,8 @@ fun ShelvesDialog(
 
 @Composable
 fun DeleteShelfDialog(shelf: ShelfEntity, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    ConfirmDialog(title = "Raf silinsin mi?", confirm = "Sil", onConfirm = onConfirm, onDismiss = onDismiss) {
-        Text("\u201c${shelf.name}\u201d rafı, eşitlediğiniz cihazlarda da silinir. İçindeki kitaplar kütüphanede kalır.")
+    ConfirmDialog(title = string(R.string.delete_shelf_title), confirm = string(R.string.delete), onConfirm = onConfirm, onDismiss = onDismiss) {
+        Text(string(R.string.delete_shelf_text, shelf.name))
     }
 }
 

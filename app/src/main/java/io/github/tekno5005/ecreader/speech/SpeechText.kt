@@ -5,6 +5,7 @@
  */
 package io.github.tekno5005.ecreader.speech
 
+import io.github.tekno5005.ecreader.language.AppLanguage
 import java.text.BreakIterator
 import java.util.Locale
 
@@ -22,7 +23,7 @@ internal object SpeechText {
     fun sentences(text: String, locale: Locale?): List<IntRange> {
         // Satır sonu cümle sonu sayılmasın; uzunluk değişmez ki yerler özgün metinle aynı kalsın.
         val flat = text.replace('\r', ' ').replace('\n', ' ')
-        val breaks = BreakIterator.getSentenceInstance(locale ?: Locale.getDefault())
+        val breaks = BreakIterator.getSentenceInstance(locale ?: AppLanguage.device)
         breaks.setText(flat)
         val out = mutableListOf<IntRange>()
         var start = breaks.first()

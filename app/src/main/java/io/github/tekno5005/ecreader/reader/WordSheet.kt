@@ -35,8 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
 import kotlinx.coroutines.launch
@@ -75,7 +78,7 @@ fun WordSheet(
             when {
                 loading -> CircularProgressIndicator(Modifier.size(24.dp))
                 e == null -> Text(
-                    "Çevrimdışı sözlükte bulunamadı.",
+                    string(R.string.word_not_found),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> {
@@ -86,7 +89,7 @@ fun WordSheet(
                         Text("${i + 1}. $sense", style = MaterialTheme.typography.bodyLarge)
                     }
                     if (e.senses.size > MAX_SENSES) {
-                        Text("… +${e.senses.size - MAX_SENSES} anlam", style = MaterialTheme.typography.bodySmall)
+                        Text(plural(R.plurals.more_senses, e.senses.size - MAX_SENSES, e.senses.size - MAX_SENSES), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -96,7 +99,7 @@ fun WordSheet(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "FreeDict İngilizce–Türkçe",
+                    string(R.string.dictionary_name),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -113,9 +116,9 @@ fun WordSheet(
                 ) {
                     if (added) {
                         Icon(Icons.Filled.Check, contentDescription = null)
-                        Text("Sözlükte")
+                        Text(string(R.string.in_vocabulary))
                     } else {
-                        Text("Sözlüğe ekle")
+                        Text(string(R.string.add_word))
                     }
                 }
             }

@@ -46,10 +46,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.highlight
+import io.github.tekno5005.ecreader.data.shownPlace
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.theme.LocalMenuTextSize
 
@@ -71,9 +74,9 @@ fun AnnotationsSheet(
     val highlights = items.filter { it.highlight != null }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         val tabs = @Composable {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Yer imleri (${bookmarks.size})") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Notlar (${notes.size})") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Vurgular (${highlights.size})") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(string(R.string.bookmarks_count, bookmarks.size)) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(string(R.string.notes_count, notes.size)) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(string(R.string.highlights_count, highlights.size)) })
         }
         // Büyütülen yazıda üç başlık dar ekrana sığmaz; sekmeler yana kayar.
         if (LocalMenuTextSize.current > 1f) {
@@ -85,9 +88,9 @@ fun AnnotationsSheet(
         if (list.isEmpty()) {
             Text(
                 when (tab) {
-                    0 -> "Yer imi yok. Üst çubuktaki yer imi düğmesiyle bu sayfayı işaretleyin."
-                    1 -> "Not yok. Metni seçip \"Not al\"ı veya üst çubuktaki not düğmesini kullanın."
-                    else -> "Vurgu yok. Metni seçip \"Vurgula\"ya dokunun ve bir renk seçin."
+                    0 -> string(R.string.no_bookmarks)
+                    1 -> string(R.string.no_notes)
+                    else -> string(R.string.no_highlights)
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(24.dp),
@@ -119,9 +122,9 @@ fun AnnotationsSheet(
                             }
                         }
                         if (item.kind == AnnotationKind.NOTE) {
-                            IconButton(onClick = { onEditNote(item) }) { Icon(Icons.Filled.Edit, contentDescription = "Düzenle") }
+                            IconButton(onClick = { onEditNote(item) }) { Icon(Icons.Filled.Edit, contentDescription = string(R.string.edit)) }
                         }
-                        IconButton(onClick = { onDelete(item) }) { Icon(Icons.Filled.Delete, contentDescription = "Sil") }
+                        IconButton(onClick = { onDelete(item) }) { Icon(Icons.Filled.Delete, contentDescription = string(R.string.delete)) }
                     }
                 }
             }
@@ -131,8 +134,8 @@ fun AnnotationsSheet(
 
 private fun placeText(item: AnnotationEntity, pageCount: Int): String {
     // Eski sürüm başlıksız yer imine yüzde yazardı.
-    val label = item.label?.takeIf { it.isNotBlank() && !it.startsWith("%") }
-    val page = "Sayfa ${PageProgress.pageAt(item.progress.toDouble(), pageCount)}".takeIf { pageCount > 0 && it != label }
+    val label = item.label?.takeIf { it.isNotBlank() && !it.startsWith("%") }?.let(::shownPlace)
+    val page = string(R.string.page, PageProgress.pageAt(item.progress.toDouble(), pageCount)).takeIf { pageCount > 0 && it != label }
     return listOfNotNull(label, page).joinToString("  ·  ")
 }
 
@@ -141,8 +144,8 @@ private fun placeText(item: AnnotationEntity, pageCount: Int): String {
 fun NoteDialog(quote: String?, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(initial) }
     ConfirmDialog(
-        title = if (initial.isEmpty()) "Not al" else "Notu düzenle",
-        confirm = "Kaydet",
+        title = if (initial.isEmpty()) string(R.string.take_note) else string(R.string.edit_note),
+        confirm = string(R.string.save),
         enabled = text.isNotBlank(),
         onConfirm = { onSave(text.trim()) },
         onDismiss = onDismiss,
@@ -154,7 +157,7 @@ fun NoteDialog(quote: String?, initial: String, onSave: (String) -> Unit, onDism
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("Not") },
+                label = { Text(string(R.string.note)) },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )

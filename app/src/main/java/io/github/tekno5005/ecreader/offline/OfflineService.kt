@@ -21,6 +21,9 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.tekno5005.ecreader.AppActivity
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,14 +48,14 @@ class OfflineService : Service() {
         super.onCreate()
         offline = AppContainer.of(this).offline
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Kitap indirme", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, string(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW),
         )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION, notification(Shown(null, "Kitap indiriliyor", 0, 0)), type)
+            ServiceCompat.startForeground(this, NOTIFICATION, notification(Shown(null, string(R.string.downloading_book), 0, 0)), type)
         } catch (e: IllegalStateException) {
             // Günlük süre dolmuş: indirme uygulama açıkken ve arka plan görevinde sürer.
             stopSelf()
@@ -103,9 +106,9 @@ class OfflineService : Service() {
             .setContentTitle(shown.title)
             .setContentText(
                 when {
-                    shown.total == 0 -> "Hazırlanıyor"
-                    shown.waiting -> "${OfflineBooks.WAITING_FOR_WIFI} · ${shown.done} / ${shown.total} bölüm"
-                    else -> "${shown.done} / ${shown.total} bölüm"
+                    shown.total == 0 -> string(R.string.preparing)
+                    shown.waiting -> plural(R.plurals.download_waiting_wifi, shown.total, shown.done, shown.total)
+                    else -> plural(R.plurals.download_progress, shown.total, shown.done, shown.total)
                 },
             )
             .setProgress(shown.total, shown.done, shown.total == 0)
@@ -119,7 +122,7 @@ class OfflineService : Service() {
                     this@OfflineService, 0, stop, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
                 val icon = Icon.createWithResource(this@OfflineService, android.R.drawable.ic_menu_close_clear_cancel)
-                addAction(Notification.Action.Builder(icon, "Durdur", pending).build())
+                addAction(Notification.Action.Builder(icon, string(R.string.stop), pending).build())
             }
             .build()
     }

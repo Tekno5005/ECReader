@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.sync
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -37,7 +39,7 @@ class PairingTalk(
 
     /** @return iki ekranda da aynı görünmesi gereken altı hane */
     fun agreeOnCode(): String {
-        if (ownId == peerId) throw PairingException("Cihaz kendisiyle eşleştirilemez.")
+        if (ownId == peerId) throw PairingException(string(R.string.pairing_self))
         val own = ByteArray(NONCE).also(SecureRandom()::nextBytes)
         val nonces = if (initiator) {
             send(commitment(own))
@@ -49,7 +51,7 @@ class PairingTalk(
             send(own)
             val other = receive()
             if (!MessageDigest.isEqual(promised, commitment(other))) {
-                throw PairingException("Diğer cihaz tutarsız yanıt verdi. Aynı ağda araya giren biri olabilir.")
+                throw PairingException(string(R.string.pairing_inconsistent))
             }
             other + own
         }
@@ -91,6 +93,6 @@ class PairingTalk(
 
         /** Ağdan gelen ad: satır sonu ve yazı yönünü çeviren gizli karakterler çıkarılır, kısaltılır. */
         fun displayName(raw: String): String =
-            raw.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }.trim().take(MAX_NAME).ifEmpty { "Adsız cihaz" }
+            raw.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }.trim().take(MAX_NAME).ifEmpty { string(R.string.unnamed_device) }
     }
 }

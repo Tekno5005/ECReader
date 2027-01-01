@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InvertColors
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Square
 import androidx.compose.material.icons.filled.Sync
@@ -70,8 +71,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.isOpenedFiles
+import io.github.tekno5005.ecreader.data.shownName
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.ReadingScreenSheet
 import io.github.tekno5005.ecreader.settings.AccentColor
 import io.github.tekno5005.ecreader.settings.SettingsRepository
@@ -124,6 +129,7 @@ fun SettingsScreen(
     var showMenuText by remember { mutableStateOf(false) }
     var themeMenu by remember { mutableStateOf(false) }
     var accentMenu by remember { mutableStateOf(false) }
+    var languageMenu by remember { mutableStateOf(false) }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.addFolder(uri)
@@ -146,16 +152,16 @@ fun SettingsScreen(
     }
 
     AppScaffold(
-        topBar = { TopAppBar(title = { FittingText("Ayarlar") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { FittingText(string(R.string.settings)) }, navigationIcon = { BackButton(onBack) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Group("Kütüphane") {
-                Item("Klasörler", Icons.Filled.Folder, value = if (state.isRefreshing) "Taranıyor…" else null) { showFolders = true }
-                Item("Yeni raf", Icons.Outlined.CollectionsBookmark) { newShelf = true }
+            Group(string(R.string.library)) {
+                Item(string(R.string.folders), Icons.Filled.Folder, value = if (state.isRefreshing) string(R.string.scanning) else null) { showFolders = true }
+                Item(string(R.string.new_shelf), Icons.Outlined.CollectionsBookmark) { newShelf = true }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .toggleable(state.showContinueReading, role = Role.Switch) { vm.toggleContinueReading() }
@@ -163,26 +169,26 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Son okunanları göster", modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+                    Text(string(R.string.show_recent), modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
                     Switch(checked = state.showContinueReading, onCheckedChange = null)
                 }
-                Item("Kalan notlar", Icons.Filled.DeleteSweep, onClick = onOpenLeftovers)
+                Item(string(R.string.leftover_notes), Icons.Filled.DeleteSweep, onClick = onOpenLeftovers)
             }
-            Group("Okuma") {
-                Item("Sözlüğüm", Icons.AutoMirrored.Filled.MenuBook, onClick = onOpenVocabulary)
-                Item("Okuma istatistikleri", Icons.Filled.BarChart, onClick = onOpenStats)
-                Item("Okuma ekranı", Icons.Filled.TouchApp) { showScreen = true }
+            Group(string(R.string.settings_reading)) {
+                Item(string(R.string.vocabulary), Icons.AutoMirrored.Filled.MenuBook, onClick = onOpenVocabulary)
+                Item(string(R.string.stats), Icons.Filled.BarChart, onClick = onOpenStats)
+                Item(string(R.string.reading_screen), Icons.Filled.TouchApp) { showScreen = true }
             }
-            Group("Görünüm") {
+            Group(string(R.string.settings_look)) {
                 Box {
-                    Item("Tema", Icons.Filled.Contrast, value = look.label) { themeMenu = true }
+                    Item(string(R.string.theme), Icons.Filled.Contrast, value = look.label) { themeMenu = true }
                     ChoiceMenu(themeMenu, { themeMenu = false }, looks, look, { it.label }, onSelect = vm::setLook)
                 }
                 // Kurulu tema vurgu rengini kendisi belirler.
                 if (look is BuiltInLook) {
                     val night = LocalUiTheme.current == ThemeMode.NIGHT
                     Box {
-                        Item("Arayüz rengi", Icons.Filled.Palette, value = accent.label) { accentMenu = true }
+                        Item(string(R.string.interface_color), Icons.Filled.Palette, value = accent.label) { accentMenu = true }
                         ChoiceMenu(
                             accentMenu, { accentMenu = false }, AccentColor.entries, accent, { it.label },
                             icon = Icons.Filled.Square,
@@ -191,15 +197,23 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Item("Sayfa rengi", Icons.Filled.InvertColors) { showPageColor = true }
-                Item("Tema kur", Icons.Filled.Brush, onClick = onOpenThemes)
-                Item("Menü yazısı", Icons.Filled.TextFields) { showMenuText = true }
-                Item("Uygulama simgesi", Icons.Filled.Apps, onClick = onOpenAppIcon)
+                Item(string(R.string.page_color), Icons.Filled.InvertColors) { showPageColor = true }
+                Item(string(R.string.install_theme), Icons.Filled.Brush, onClick = onOpenThemes)
+                Item(string(R.string.menu_text), Icons.Filled.TextFields) { showMenuText = true }
+                Item(string(R.string.app_icon), Icons.Filled.Apps, onClick = onOpenAppIcon)
+                Box {
+                    val name = { language: String? -> language?.let(AppLanguage::nameOf) ?: string(R.string.language_device) }
+                    Item(string(R.string.language), Icons.Filled.Language, value = name(AppLanguage.selected)) { languageMenu = true }
+                    ChoiceMenu(
+                        languageMenu, { languageMenu = false }, listOf(null) + AppLanguage.all, AppLanguage.selected, name,
+                        onSelect = AppLanguage::select,
+                    )
+                }
             }
-            Group("Diğer") {
-                Item("Eşitleme", Icons.Filled.Sync, onClick = onOpenSync)
-                Item("Eklentiler", Icons.Filled.Extension, onClick = onOpenPlugins)
-                Item("Lisanslar", Icons.Filled.Info, onClick = onOpenLicenses)
+            Group(string(R.string.settings_other)) {
+                Item(string(R.string.sync), Icons.Filled.Sync, onClick = onOpenSync)
+                Item(string(R.string.plugins), Icons.Filled.Extension, onClick = onOpenPlugins)
+                Item(string(R.string.licenses), Icons.Filled.Info, onClick = onOpenLicenses)
             }
         }
     }
@@ -258,10 +272,10 @@ private fun FoldersDialog(
     AlertDialog(
         modifier = Modifier.dialogBorder(),
         onDismissRequest = onDismiss,
-        title = { Text("Klasörler") },
+        title = { Text(string(R.string.folders)) },
         text = {
             if (folders.isEmpty()) {
-                Text("Henüz klasör yok.")
+                Text(string(R.string.no_folders))
             } else {
                 LazyColumn {
                     items(folders, key = { it.id }) { folder ->
@@ -269,7 +283,7 @@ private fun FoldersDialog(
                             Icon(Icons.Filled.Folder, contentDescription = null)
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                folder.displayName,
+                                folder.shownName,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -277,7 +291,7 @@ private fun FoldersDialog(
                             // Uygulamanın kendi klasörü kalır; içindeki kitaplar tek tek silinebilir.
                             if (!folder.isOpenedFiles) {
                                 IconButton(onClick = { confirm = folder }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Kaldır")
+                                    Icon(Icons.Filled.Delete, contentDescription = string(R.string.remove))
                                 }
                             }
                         }
@@ -286,14 +300,14 @@ private fun FoldersDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } },
-        dismissButton = { TextButton(onClick = onAdd) { Text("Klasör ekle") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(string(R.string.close)) } },
+        dismissButton = { TextButton(onClick = onAdd) { Text(string(R.string.add_folder)) } },
     )
 
     confirm?.let { folder ->
         ConfirmDialog(
-            title = "Klasör kaldırılsın mı?",
-            confirm = "Kaldır",
+            title = string(R.string.remove_folder_title),
+            confirm = string(R.string.remove),
             onConfirm = {
                 onRemove(folder)
                 confirm = null
@@ -301,8 +315,7 @@ private fun FoldersDialog(
             onDismiss = { confirm = null },
         ) {
             Text(
-                "\"${folder.displayName}\" kütüphaneden kaldırılacak. " +
-                    "Dosyalarınız silinmez, yalnızca listeden çıkar.",
+                string(R.string.remove_folder_text, folder.displayName),
             )
         }
     }

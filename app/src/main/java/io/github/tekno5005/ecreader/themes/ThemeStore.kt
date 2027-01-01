@@ -8,7 +8,9 @@ package io.github.tekno5005.ecreader.themes
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.openForReading
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,9 +70,9 @@ class ThemeStore(private val context: Context) {
         try {
             dir.mkdirs()
             copy.writeText(text)
-            if (!copy.renameTo(File(dir, id))) throw ThemeException("Tema kaydedilemedi.")
+            if (!copy.renameTo(File(dir, id))) throw ThemeException(string(R.string.theme_not_saved))
         } catch (e: IOException) {
-            throw ThemeException("Tema kaydedilemedi: ${e.message}")
+            throw ThemeException(string(R.string.theme_not_saved_reason, e.message))
         } finally {
             copy.delete()
         }
@@ -85,13 +87,13 @@ class ThemeStore(private val context: Context) {
                 if (n < 0) break
                 size += n
             }
-            if (size > MAX_BYTES) throw ThemeException("Dosya çok büyük; tema dosyası en çok ${MAX_BYTES / 1024} KB olabilir.")
+            if (size > MAX_BYTES) throw ThemeException(string(R.string.theme_too_large, MAX_BYTES / 1024))
             String(bytes, 0, size)
         }
     } catch (e: IOException) {
-        throw ThemeException("Dosya okunamadı: ${e.message}")
+        throw ThemeException(string(R.string.file_unreadable_reason, e.message))
     } catch (e: SecurityException) {
-        throw ThemeException("Dosyayı okuma izni alınamadı.")
+        throw ThemeException(string(R.string.file_permission_failed))
     }
 
     private fun List<InstalledTheme>.sorted() = sortedBy { it.theme?.name?.lowercase() }

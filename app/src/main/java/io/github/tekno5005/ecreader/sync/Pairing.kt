@@ -6,6 +6,8 @@
 package io.github.tekno5005.ecreader.sync
 
 import android.net.nsd.NsdServiceInfo
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,7 +155,7 @@ class Pairing(private val direct: DirectSync) {
         // Diğer cihazın yanıtı: onayladıysa null. Bizimkinden önce ret gelirse beklemeden bırakılır.
         val refusal = async {
             try {
-                if (talk.receiveAnswer()) null else PairingException("Diğer cihazda onaylanmadı.")
+                if (talk.receiveAnswer()) null else PairingException(string(R.string.pairing_not_confirmed))
             } catch (e: IOException) {
                 e
             }
@@ -171,14 +173,14 @@ class Pairing(private val direct: DirectSync) {
 
     private fun explain(e: IOException, compared: Boolean): String = when {
         e is PairingException -> e.message.orEmpty()
-        e is SocketTimeoutException && compared -> "Süre doldu, eşleştirme tamamlanmadı."
-        compared -> "Bağlantı kesildi, eşleştirme tamamlanmadı."
-        else -> "Cihaza bağlanılamadı (${e.message}). Bu ekran iki cihazda da açık olmalı ve yalnızca birinde diğerinin adına dokunulmalı."
+        e is SocketTimeoutException && compared -> string(R.string.pairing_timeout)
+        compared -> string(R.string.pairing_disconnected)
+        else -> string(R.string.pairing_connect_failed, e.message)
     }
 
     private companion object {
         const val STEP_MS = 10_000
         const val PAIRING_MS = 3 * 60_000L
-        const val REFUSED = "Eşleştirilmedi. Kodlar farklıysa ağda araya giren biri olabilir; güvendiğiniz bir Wi-Fi'da yeniden deneyin."
+        val REFUSED get() = string(R.string.pairing_refused)
     }
 }

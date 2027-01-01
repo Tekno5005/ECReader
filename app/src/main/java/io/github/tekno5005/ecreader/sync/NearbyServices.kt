@@ -9,6 +9,8 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -48,7 +50,7 @@ class NearbyServices(context: Context) {
 
             override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {
                 active = false
-                close(IOException("Cihaz ağda duyurulamadı (hata $error)"))
+                close(IOException(string(R.string.sync_announce_failed, error)))
             }
 
             override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
@@ -72,7 +74,7 @@ class NearbyServices(context: Context) {
 
             override fun onStartDiscoveryFailed(type: String, error: Int) {
                 active = false
-                close(IOException("Ağda cihaz aranamadı (hata $error)"))
+                close(IOException(string(R.string.sync_discover_failed, error)))
             }
 
             override fun onDiscoveryStarted(type: String) = Unit
@@ -97,14 +99,14 @@ class NearbyServices(context: Context) {
     suspend fun addressOf(service: NsdServiceInfo): InetSocketAddress = resolving.withLock {
         withTimeoutOrNull(RESOLVE_MS) {
             suspendCancellableCoroutine { result -> nsd.resolveService(service, Resolved(result)) }
-        } ?: throw IOException("Cihazın adresi alınamadı")
+        } ?: throw IOException(string(R.string.sync_no_address))
     }
 
     @Suppress("DEPRECATION") // Bkz. addressOf
     private class Resolved(private val result: CancellableContinuation<InetSocketAddress>) : NsdManager.ResolveListener {
         override fun onServiceResolved(info: NsdServiceInfo) = result.resume(InetSocketAddress(info.host, info.port))
         override fun onResolveFailed(info: NsdServiceInfo, error: Int) =
-            result.resumeWithException(IOException("Cihazın adresi alınamadı (hata $error)"))
+            result.resumeWithException(IOException(string(R.string.sync_no_address_error, error)))
     }
 
     /** Android, pil için Wi-Fi'daki çoklu yayını uygulamaya vermez; mDNS onunla çalışır. */

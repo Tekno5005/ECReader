@@ -5,15 +5,21 @@
  */
 package io.github.tekno5005.ecreader.offline
 
+import androidx.annotation.StringRes
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.ChapterItem
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class OfflineFormat(val label: String, val extension: String, val mimeType: String) {
-    APP("Uygulama içinde", "", ""),
-    EPUB("EPUB dosyası", "epub", "application/epub+zip"),
-    TXT("TXT dosyası", "txt", "text/plain"),
+enum class OfflineFormat(@param:StringRes private val labelId: Int, val extension: String, val mimeType: String) {
+    APP(R.string.offline_format_app, "", ""),
+    EPUB(R.string.offline_format_epub, "epub", "application/epub+zip"),
+    TXT(R.string.offline_format_txt, "txt", "text/plain"),
+    ;
+
+    val label: String get() = string(labelId)
 }
 
 /**
