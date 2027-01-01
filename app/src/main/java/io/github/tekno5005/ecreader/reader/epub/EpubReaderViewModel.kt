@@ -153,7 +153,9 @@ class EpubReaderViewModel(
         val title = customTitle ?: opened.publication.metadata.title?.takeIf { it.isNotBlank() } ?: current.title
         this.pages = pages
         _state.value = EpubUiState.Ready(
-            title, opened.publication, opened.toc, saved?.locator?.let(::parseLocator), pages,
+            title, opened.publication, opened.toc,
+            // Readium olmayan bölümden açılınca okunan yeri hiç bildirmez.
+            saved?.takeIf(pages::has)?.locator?.let(::parseLocator), pages,
             sheet = current.format == BookFormat.XLSX,
         )
     }
