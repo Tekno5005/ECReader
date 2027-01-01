@@ -53,6 +53,9 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - run: ./gradlew --no-daemon :app:lintDebug || true
-      - run: cat app/build/intermediates/lint_intermediate_text_report/debug/*/lint-results-debug.txt || find app/build -name "lint-results*"
-      - run: find app/build/intermediates -path "*debug*" -name "*locale*config*.xml" -exec sh -c 'echo "$1"; cat "$1"' _ {} \;
+      - run: ./gradlew --no-daemon :app:assembleRelease
+      - run: |
+          A=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1); K=$(ls app/build/outputs/apk/release/*.apk); ls -l $K
+          $A dump resources $K > d.txt; $A dump configurations $K
+          for k in string/settings string/language_device plurals/book_count raw/theme_guide string/sync_hint; do grep -A6 "resource .* $k\b" d.txt | head -8; done
+          echo "tr: $(grep -c '^ *(tr)' d.txt)"; $A dump xmltree --file AndroidManifest.xml $K | grep -i localeconfig
