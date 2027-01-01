@@ -406,7 +406,7 @@
     <string name="plugin_answer_unreadable">Couldn\'t read the plugin\'s answer.</string>
     <string name="plugin_error">Plugin error: %1$s</string>
     <string name="refresh">Refresh</string>
-    <string name="no_plugins">No plugins installed.\n\nPlugins are installed as separate apps (APK) and show up here by themselves. To try one, install the “sample source” APK that comes with ECReader.</string>
+    <string name="no_plugins">No plugins installed. Plugins are installed as separate apps (APK) and show up here by themselves.</string>
     <string name="downloads">Downloads</string>
     <string name="plugin_incompatible_short">Not compatible (plugin API %1$s, ECReader API 1)</string>
     <string name="tap_to_enable">Tap to turn on</string>
@@ -858,4 +858,35 @@
     <string name="no_translation">No translation</string>
     <string name="study_progress_too_long">The progress record is too long.</string>
     <string name="study_word_gone">This word is no longer in My words.</string>
+
+    <!-- Uygulamanın ve eklentilerinin güncellenmesi -->
+    <string name="app_update">App update</string>
+    <string name="installed_version">Installed version: %1$s</string>
+    <string name="latest_version">Latest release: %1$s</string>
+    <string name="app_update_hint">The release page on GitHub is checked only when you tap the button; GitHub sees your phone\'s IP address. Android asks for your approval before installing. The first time, it also asks you to allow ECReader to install apps; ECReader may close then; your place in the book is kept.</string>
+    <string name="check_for_update">Check for an update</string>
+    <string name="checking_github">Checking…</string>
+    <string name="up_to_date">Up to date.</string>
+    <string name="install">Install</string>
+    <string name="download_and_install">Download and install (%1$s)</string>
+    <string name="download_and_update">Download and update (%1$s)</string>
+    <string name="downloading_keep_open">Downloading. It stops if you leave this screen.</string>
+    <string name="update_other_signature">This copy is a test build signed with another key; the release can\'t be installed over it. You would have to uninstall it first, and that deletes its data.</string>
+    <string name="update_no_space">There isn\'t enough space on the phone; %1$s must be free.</string>
+    <string name="update_not_saved">Couldn\'t save the downloaded file.</string>
+    <string name="update_rejected">The downloaded file isn\'t the expected one (package name, version or signature), so it was deleted and not installed.</string>
+    <string name="update_no_installer">The phone has no installer for APK files.</string>
+    <string name="github_unreadable">Couldn\'t read the release information on GitHub. Try again in a while.</string>
+    <string name="github_busy">GitHub isn\'t accepting requests right now; it allows a limited number per hour from the same internet connection. Try again in an hour.</string>
+    <string name="github_failed">GitHub didn\'t answer as expected (HTTP %1$s). Try again in a while.</string>
+    <string name="github_unreachable">Couldn\'t reach GitHub or the connection was lost. Check your internet connection and try again.</string>
+    <string name="download_plugins">ECReader\'s plugins</string>
+    <string name="download_plugins_hint">They are downloaded from the latest release on GitHub; GitHub sees your phone\'s IP address. After installing, turn the plugin on in the list above.</string>
+    <string name="show_plugins">Show plugins</string>
+    <string name="part_study">Study</string>
+    <string name="part_study_about">Teaches the words in My words, asking them on the day you are about to forget them.</string>
+    <string name="part_manga">Manga</string>
+    <string name="part_manga_about">Reads manga, manhwa and webtoons with the Mihon site extensions you choose. No sites are included.</string>
+    <string name="part_lncrawl">lncrawl</string>
+    <string name="part_lncrawl_about">Reads web novels from your own lightnovel-crawler server.</string>
 </resources>

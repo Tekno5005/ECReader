@@ -21,9 +21,13 @@ Yöntemler, manifest ve sınırlar [plugin-api/README.md](../plugin-api/README.m
 4. Derleyip kurun: `.\gradlew.bat :yeni-plugin:assembleDebug`. ECReader'da **Ayarlar → Eklentiler** ekranından etkinleştirin.
 
 Unutulmaması gerekenler:
-- Kaynaklar için internete yalnızca eklenti çıkar. `app` modülünün ağ kodu iki pakettedir: `sync` yalnızca `LocalNetwork`
-  içindeki adreslerle, `online` yalnızca kullanıcı arayınca openlibrary.org ile konuşur. `app`'e eklenen her WebView'da
-  `blockNetworkLoads` açılır (bkz. `reader/epub/BookNetwork.kt`).
+- Kaynaklar için internete yalnızca eklenti çıkar. `app` modülünün ağ kodu üç pakettedir: `sync` yalnızca `LocalNetwork`
+  içindeki adreslerle, `online` yalnızca kullanıcı arayınca openlibrary.org ile, `updates` yalnızca kullanıcı güncellemeyi
+  denetleyince ya da indirince GitHub ile konuşur. `app`'e eklenen her WebView'da `blockNetworkLoads` açılır (bkz.
+  `reader/epub/BookNetwork.kt`).
+- Eklentinin manifestinde LAUNCHER girişi olmaz; Android 11'den beri ana ekranda görünmemesi için bu yeter. Android 10, izin
+  isteyen her uygulamayı gösterir ve dokununca uygulama bilgisi ekranını açar: internet izni gereken eklentide bu önlenemez,
+  gerekmeyende kitaplıkların eklediği izin manifestten çıkarılır (örneği `calis-plugin`).
 - `PluginContract.API_VERSION` artırılırsa eski eklentiler çalışmaz; sözleşmeye yeni alanı isteğe bağlı ekleyin.
 - Şifre, anahtar veya sunucu adresi koda yazılmaz (depo herkese açık); kullanıcı eklentinin ayar ekranına girer.
 - Çalışma eklentisi kaynak değildir: ağ ya da sağlayıcı istemez, ECReader'ın sağlayıcısını (`vocabulary/StudyWordsProvider.kt`)
@@ -94,6 +98,15 @@ GitHub'a giriş gerekir. Otomatik test yoktur; yeşil işaret yalnızca derlemen
 6. Sorun yoksa taslağı açıp **Edit → Publish release** ile yayımlayın; etiket bu adımda oluşur.
    Telefonda denenmeden yayımlanacak sürümde **Set as a pre-release** işaretlenir: GitHub onu "Latest" göstermez. Deneme
    sorunsuz geçince işaret kaldırılır.
+
+Uygulama, kendi güncellemesini ve eklentileri bu sayfadan indirir (`updates/Updates.kt`) ve şunlara dayanır:
+- Yalnızca ön sürüm olmayan en son sürüme bakar; "Set as a pre-release" işareti kalkana dek kimseye sunulmaz.
+- Dosyayı adından bulur (`ECReader-manga-eklentisi-<sürüm>.apk` gibi); adlar `surum.yml` ile `ReleasePart` içinde aynı kalmalı.
+- Yenilenip yenilenmediğini etiketteki `<modül>/build.gradle.kts` dosyasının `versionCode = N` satırından anlar; satırın biçimi
+  değişmemeli, değişen eklentide değer artmalı.
+- İndirilen APK'nın imzası `surum.yml` içindeki `SERTIFIKA` değeriyle karşılaştırılır. Deneme APK'sı kurulu uygulama ve eklenti
+  bu yüzden buradan güncellenemez.
+- Yeni bir eklenti sürüme katılınca `ReleasePart` listesine de eklenir.
 
 Aynı işi Windows'ta yapan betik: `tools\surum.ps1` (GitHub CLI ve `%USERPROFILE%\.ecreader\release.jks` ister).
 

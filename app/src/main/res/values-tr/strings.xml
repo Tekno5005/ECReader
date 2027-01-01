@@ -382,7 +382,7 @@
     <string name="plugin_answer_unreadable">Eklentinin yanıtı okunamadı.</string>
     <string name="plugin_error">Eklenti hatası: %1$s</string>
     <string name="refresh">Yenile</string>
-    <string name="no_plugins">Kurulu eklenti yok.\n\nEklentiler ayrı uygulama (APK) olarak kurulur ve burada kendiliğinden görünür. Denemek için ECReader ile gelen \"örnek kaynak\" APK\'sını kurun.</string>
+    <string name="no_plugins">Kurulu eklenti yok. Eklentiler ayrı uygulama (APK) olarak kurulur ve burada kendiliğinden görünür.</string>
     <string name="downloads">İndirilenler</string>
     <string name="plugin_incompatible_short">Uyumsuz (eklenti API %1$s, ECReader API 1)</string>
     <string name="tap_to_enable">Açmak için dokunun</string>
@@ -812,4 +812,35 @@
     <string name="no_translation">Çeviri yok</string>
     <string name="study_progress_too_long">İlerleme kaydı çok uzun.</string>
     <string name="study_word_gone">Bu kelime artık Sözlüğüm\'de yok.</string>
+
+    <!-- Uygulamanın ve eklentilerinin güncellenmesi -->
+    <string name="app_update">Uygulama güncellemesi</string>
+    <string name="installed_version">Kurulu sürüm: %1$s</string>
+    <string name="latest_version">Yayımlanan son sürüm: %1$s</string>
+    <string name="app_update_hint">GitHub\'daki sürüm sayfasına yalnızca düğmeye basınca bakılır; GitHub telefonunuzun IP adresini görür. Android kurmadan önce onayınızı ister. İlk seferde ECReader\'ın uygulama kurmasına izin vermenizi de ister; o sırada ECReader kapanabilir, kitapta kaldığınız yer durur.</string>
+    <string name="check_for_update">Güncellemeyi denetle</string>
+    <string name="checking_github">Denetleniyor…</string>
+    <string name="up_to_date">Güncel.</string>
+    <string name="install">Kur</string>
+    <string name="download_and_install">İndir ve kur (%1$s)</string>
+    <string name="download_and_update">İndir ve güncelle (%1$s)</string>
+    <string name="downloading_keep_open">İndiriliyor. Bu ekrandan çıkarsanız durur.</string>
+    <string name="update_other_signature">Kurulu olan, başka anahtarla imzalanmış bir deneme APK\'sı; yayımlanan sürüm üstüne kurulamaz. Önce kaldırılması gerekir, o zaman verileri silinir.</string>
+    <string name="update_no_space">Telefonda yeterli yer yok; %1$s boş olmalı.</string>
+    <string name="update_not_saved">İnen dosya kaydedilemedi.</string>
+    <string name="update_rejected">İnen dosya beklenen dosya değil (paket adı, sürümü ya da imzası); silindi, kurulmadı.</string>
+    <string name="update_no_installer">Telefonda APK kuran bir uygulama yok.</string>
+    <string name="github_unreadable">GitHub\'daki sürüm bilgisi okunamadı. Biraz sonra yeniden deneyin.</string>
+    <string name="github_busy">GitHub şu an istekleri kabul etmiyor; aynı internet bağlantısından saatte sınırlı sayıda isteğe izin verir. Bir saat sonra yeniden deneyin.</string>
+    <string name="github_failed">GitHub beklenen yanıtı vermedi (HTTP %1$s). Biraz sonra yeniden deneyin.</string>
+    <string name="github_unreachable">GitHub\'a ulaşılamadı ya da bağlantı kesildi. İnternet bağlantınızı denetleyip yeniden deneyin.</string>
+    <string name="download_plugins">ECReader\'ın eklentileri</string>
+    <string name="download_plugins_hint">GitHub\'daki son sürümden iner; GitHub telefonunuzun IP adresini görür. Kurduktan sonra eklentiyi yukarıdaki listeden açın.</string>
+    <string name="show_plugins">Eklentileri göster</string>
+    <string name="part_study">Çalış</string>
+    <string name="part_study_about">Sözlüğüm\'deki kelimeleri öğretir; her kelimeyi unutmaya yakın olduğunuz gün sorar.</string>
+    <string name="part_manga">Manga</string>
+    <string name="part_manga_about">Seçtiğiniz Mihon site eklentileriyle manga, manhwa ve webtoon okur. İçinde hazır site yoktur.</string>
+    <string name="part_lncrawl">lncrawl</string>
+    <string name="part_lncrawl_about">Kendi lightnovel-crawler sunucunuzdan web roman okur.</string>
 </resources>

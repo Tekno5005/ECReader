@@ -151,6 +151,9 @@ import io.github.tekno5005.ecreader.ui.theme.NightOnSurface
 import io.github.tekno5005.ecreader.ui.theme.OnPage
 import io.github.tekno5005.ecreader.ui.theme.SepiaBackground
 import io.github.tekno5005.ecreader.ui.theme.SepiaOnSurface
+import io.github.tekno5005.ecreader.updates.PluginDownloads
+import io.github.tekno5005.ecreader.updates.Updates
+import io.github.tekno5005.ecreader.updates.rememberUpdateState
 import io.github.tekno5005.ecreader.vocabulary.SavedWords
 import io.github.tekno5005.ecreader.vocabulary.WordContext
 import io.github.tekno5005.ecreader.vocabulary.WordService
@@ -166,6 +169,7 @@ import java.io.File
 fun PluginsScreen(
     repo: PluginRepository,
     offline: OfflineBooks,
+    updates: Updates,
     onOpenNovel: (pkg: String, url: String) -> Unit,
     onOpen: (String) -> Unit,
     onBack: () -> Unit,
@@ -179,6 +183,7 @@ fun PluginsScreen(
     var refreshKey by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf<InstalledPlugin?>(null) }
     val openStudy = studyLauncher(repo)
+    val updateState = rememberUpdateState(updates)
 
     // Eklenti kurulup geri dönülünce liste yenilensin.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshKey++ }
@@ -198,13 +203,6 @@ fun PluginsScreen(
         val list = plugins
         when {
             list == null -> Centered(padding) { CircularProgressIndicator() }
-            list.isEmpty() && downloads.isEmpty() -> Centered(padding) {
-                Text(
-                    string(R.string.no_plugins),
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             else -> LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -216,6 +214,9 @@ fun PluginsScreen(
                     item(key = "plugins") {
                         Text(string(R.string.plugins), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                     }
+                }
+                if (list.isEmpty()) {
+                    item(key = "empty") { Text(string(R.string.no_plugins), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 items(list, key = { it.trustKey }) { plugin ->
                     val enabled = plugin.trustKey in trusted
@@ -259,6 +260,7 @@ fun PluginsScreen(
                         }
                     }
                 }
+                item(key = "available") { PluginDownloads(updateState) }
             }
         }
     }

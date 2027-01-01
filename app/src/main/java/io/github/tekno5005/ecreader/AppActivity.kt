@@ -104,6 +104,7 @@ class AppActivity : FragmentActivity() {
                 container.sync.syncInBackground()
                 container.directSync.onForeground()
                 container.offline.onForeground()
+                container.appScope.launch { container.updates.deleteInstalled() }
             }
         }
         lifecycle.addObserver(

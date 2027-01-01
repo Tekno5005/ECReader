@@ -16,7 +16,8 @@ Hızlı, açık kaynaklı bir Android e-kitap okuyucu. PDF, EPUB, TXT, FB2, CBZ,
 
 ## İndirme
 APK'lar [Releases](https://github.com/Tekno5005/ECReader/releases) sayfasındadır; Android 8.0 ve üstü gerekir. Eklentiler
-isteğe bağlı ayrı APK'lardır.
+isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ayarlar → Uygulama güncellemesi**, eklentileri
+**Ayarlar → Eklentiler** ekranından da indirilip kurulabilir.
 
 ## Özellikler
 - **Kütüphane:** kullanıcının seçtiği klasörleri tarar (Storage Access Framework, ek izin gerekmez).
@@ -111,6 +112,11 @@ isteğe bağlı ayrı APK'lardır.
 - **Arayüz dili:** Türkçe ve İngilizce; **Ayarlar → Dil** ile seçilir, seçilmezse cihazın dili kullanılır (ikisi de değilse
   İngilizce). Eklentilerin yazıları Türkçedir, dahili sözlük İngilizce → Türkçedir. Yeni dil ekleme:
   [docs/gelistirme.md](docs/gelistirme.md#5-arayüz-dili).
+- **Güncelleme ve eklenti kurma:** **Ayarlar → Uygulama güncellemesi** yeni sürümü ve notlarını gösterir, **Ayarlar → Eklentiler**
+  son sürümle gelen eklentileri listeler; ikisi de dosyayı GitHub'dan indirip Android'in kurucusuna verir. GitHub'a yalnızca siz
+  düğmeye basınca bakılır, hesap gerekmez; GitHub telefonun IP adresini görür. Ön sürümler sunulmaz. İnen dosyanın paket adı,
+  sürümü ve imzası beklenenden farklıysa dosya silinir, kurulmaz. Kurulan eklentiyi yine siz etkinleştirirsiniz.
+  Eklentiler ana ekranda görünmez; yalnızca Android 10, internet izni olanları (lncrawl, manga) gösterir.
 - **Uygulama simgesi:** ana ekrandaki simge **Ayarlar → Uygulama simgesi** ekranından seçilir.
 - **Tema kurma:** menülerin, kütüphanenin ve pencerelerin görünümü tek bir JSON dosyasıyla değişir: renkler, yazı tipi,
   köşeler, çerçeve ve isteğe bağlı hareketli arka plan. **Ayarlar → Tema kur** ekranı bir tarif dosyası verir; onu kendi yapay
@@ -138,6 +144,7 @@ isteğe bağlı ayrı APK'lardır.
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
 | `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
 | `online` | İnternetten kapak ve kitap bilgisi (Open Library) |
+| `updates` | Uygulamanın ve eklentilerinin yeni sürümünü GitHub'dan indirme |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `stats` | Okuma süresi sayacı ve istatistik ekranı |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
@@ -158,8 +165,9 @@ isteğe bağlı ayrı APK'lardır.
 - `calis-plugin`: "Sözlüğüm"deki kelimeleri aralıklı tekrarla öğreten eklenti (ayrı APK, internet izni yok)
 
 İnternete kendiliğinden yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki
-cihazlarla eşitleme (Android yerel ağı da bu izne bağlar) ve siz "İnternetten bul" ekranında arayınca openlibrary.org içindir;
-uygulama yerel ağın dışında başka bir yere bağlanmaz. Kitapların içindeki uzak adresler açılmaz ve betikler çalıştırılmaz.
+cihazlarla eşitleme (Android yerel ağı da bu izne bağlar), siz "İnternetten bul" ekranında arayınca openlibrary.org ve siz
+güncellemeyi ya da eklentileri isteyince GitHub (github.com ve githubusercontent.com) içindir; uygulama yerel ağın dışında
+başka bir yere bağlanmaz. Kitapların içindeki uzak adresler açılmaz ve betikler çalıştırılmaz.
 
 ## Derleme
 Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).
