@@ -164,6 +164,9 @@ class ContinuousReader(
         )
     }
 
+    /** Seçimin değdiği vurguların kimlikleri. */
+    suspend fun selectedHighlights(): List<String> = query("ECR.selectedHighlights()")?.getJSONArray("uids")?.strings().orEmpty()
+
     /** Sayfa hazır olmadan gelen ayar, not ve vurgular init ile birlikte gider. */
     private fun run(script: String) {
         if (started) evaluateJavascript(script, null)
