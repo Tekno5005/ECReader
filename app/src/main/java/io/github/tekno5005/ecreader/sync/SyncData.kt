@@ -11,6 +11,8 @@ import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.BookMarksEntity
+import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.data.NovelTwin
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.ReadingDayEntity
 import io.github.tekno5005.ecreader.data.ReadingPositionEntity
@@ -24,6 +26,8 @@ import io.github.tekno5005.ecreader.data.alignSeriesShelves
 import io.github.tekno5005.ecreader.data.isNewer
 import io.github.tekno5005.ecreader.data.withNewerMarks
 import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.offline.OfflineBooks
+import io.github.tekno5005.ecreader.offline.SharedNovel
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONException
@@ -51,14 +55,18 @@ data class Received(val positions: Int = 0, val words: Int = 0, val marks: Int =
  * ve okuma süreleri. Kitaba bağlı kayıtlar, kitap bu cihazda olmasa da saklanır; dosyası gelince geçerli olur.
  * Dosyaları yalnızca doğrudan eşitleme taşır ([BookTransfer]).
  *
+ * Bir eklentiden iki cihazda da EPUB olarak indirilen kitabın dosyaları farklıdır. Her cihaz kendi dosyasını tutar, diğer
+ * dosyanın kayıtlarını kendininkine işler ([NovelTwin]).
+ *
  * 0.1.10 ve öncesi bilmediği bölümleri yok sayar, göndermediği bölümler burada değişiklik yapmaz; sürüm bu yüzden 1 kalır.
  */
-class SyncData(private val db: AppDatabase) {
+class SyncData(private val db: AppDatabase, private val library: LibraryRepository, private val offline: OfflineBooks) {
     // --- Dışa aktarma ---
 
     suspend fun export(deviceId: String): JSONObject {
         val dao = db.libraryDao()
         val vocab = db.vocabularyDao()
+        val older = dao.replacedBooks().groupBy({ it.newKey }, { it.oldKey })
         return JSONObject()
             .put("format", FORMAT)
             .put("version", VERSION)
@@ -107,6 +115,7 @@ class SyncData(private val db: AppDatabase) {
             .put("readingDays", JSONArray(db.readingDaysDao().allForSync(deviceId).map {
                 JSONObject().put("device", it.device).put("day", it.day).put("millis", it.millis)
             }))
+            .put("novels", JSONArray(offline.sharedNovels().map { it.toJson(replaces = older[it.key].orEmpty()) }))
     }
 
     // --- Birleştirme ---
@@ -117,11 +126,13 @@ class SyncData(private val db: AppDatabase) {
         var positions = 0
         var words = 0
         var marks = 0
+        val twins = json.optJSONArray("novels")?.let { joinNovels(it) }.orEmpty()
         db.withTransaction {
-            val keys = CurrentKeys(dao.replacedBooks())
+            val keys = CurrentKeys(dao.replacedBooks(), twins)
             json.optJSONArray("positions")?.forEachObject { o ->
                 val key = keys.of(o.getString("key"))
-                val locator = o.getString("locator")
+                // Bölüm bu cihazda yoksa konum diğer cihazda kalır; bölüm inince sonraki eşitlemede gelir.
+                val locator = keys.place(o.getString("key"), o.getString("locator")) ?: return@forEachObject
                 val progress = o.progress()
                 // Eski sürümlü cihaz sayfa göndermez.
                 val pages = o.optInt("pageCount", 0).takeIf { it > 0 }
@@ -177,20 +188,23 @@ class SyncData(private val db: AppDatabase) {
                 val updatedAt = o.getLong("updatedAt")
                 val local = db.annotationDao().byUid(uid)
                 if (local != null && local.updatedAt >= updatedAt) return@forEachObject
+                val deleted = o.optBoolean("deleted", false)
+                val locator = keys.place(o.getString("bookKey"), o.getString("locator"))
+                    ?: if (deleted) o.getString("locator") else return@forEachObject
                 db.annotationDao().insert(
                     AnnotationEntity(
                         id = local?.id ?: 0,
                         uid = uid,
-                        bookKey = o.getString("bookKey"),
+                        bookKey = keys.twinOf(o.getString("bookKey")),
                         kind = o.optInt("kind", 0),
-                        locator = o.getString("locator"),
+                        locator = locator,
                         progress = o.progress(),
                         label = o.optStr("label"),
                         quote = o.optStr("quote"),
                         note = o.optStr("note"),
                         createdAt = o.optLong("createdAt", updatedAt),
                         updatedAt = updatedAt,
-                        deleted = o.optBoolean("deleted", false),
+                        deleted = deleted,
                         // Eski sürümlü cihaz göndermez.
                         bookTitle = o.optStr("bookTitle") ?: local?.bookTitle,
                     ),
@@ -198,7 +212,7 @@ class SyncData(private val db: AppDatabase) {
                 words++
             }
             json.optJSONArray("books")?.forEachObject { o ->
-                dao.raiseLastOpened(o.getString("fingerprint"), o.getLong("lastOpenedAt"))
+                dao.raiseLastOpened(keys.twinOf(o.getString("fingerprint")), o.getLong("lastOpenedAt"))
             }
             json.optJSONArray("marks")?.let { marks += mergeMarks(it, keys) }
             json.optJSONArray("shelves")?.let { marks += mergeShelves(it) }
@@ -209,6 +223,16 @@ class SyncData(private val db: AppDatabase) {
             dao.refreshProgressFromPositions()
         }
         return Received(positions, words, marks)
+    }
+
+    /** @return bu cihazda da inmiş ve artık tek kitap olan kitaplar */
+    private suspend fun joinNovels(records: JSONArray): List<NovelTwin> {
+        val remote = LinkedHashMap<SharedNovel, List<String>>()
+        records.forEachObject { o ->
+            val replaces = o.getJSONArray("replaces")
+            remote[SharedNovel.fromJson(o)] = List(replaces.length()) { replaces.getString(it) }
+        }
+        return library.joinTwins(offline.twins(remote)).also { offline.refuseCopies(it) }
     }
 
     private suspend fun mergeMarks(records: JSONArray, keys: CurrentKeys): Int {
@@ -312,15 +336,23 @@ class SyncData(private val db: AppDatabase) {
 
     /**
      * Gelen kitap anahtarlarının buradaki karşılığı. Dosya bu cihazda yenilendiyse diğer cihaz hâlâ eski anahtarı
-     * gönderir; kaydı yeni anahtara işlenir, eski anahtar geri gelip aynı kitabı ikinci kez saydırmaz.
+     * gönderir; kaydı yeni anahtara işlenir, eski anahtar geri gelip aynı kitabı ikinci kez saydırmaz. İki cihazda ayrı
+     * ayrı inmiş kitabın diğer cihazdaki anahtarı da bu cihazınkine çevrilir.
      */
-    private class CurrentKeys(replaced: List<ReplacedBookEntity>) {
+    private class CurrentKeys(replaced: List<ReplacedBookEntity>, twins: List<NovelTwin>) {
         private val newKeys = replaced.associate { it.oldKey to it.newKey }
+        private val twins = twins.flatMap { twin -> twin.others.map { it to twin } }.toMap()
+
+        /** Kitap burada da indiyse buradaki dosyanın anahtarı, değilse [key]. */
+        fun twinOf(key: String): String = twins[key]?.let { newKeys[it.own] ?: it.own } ?: key
+
+        /** Kaydın yeri, buradaki dosyaya göre; bölüm burada yoksa null. */
+        fun place(key: String, locator: String): String? = twins[key].let { if (it == null) locator else it.place(locator) }
 
         /** @throws JSONException cihaza özgü "uri:" anahtarı; başka cihazda bir şey göstermez */
         fun of(key: String): String {
             if (key.isEmpty() || key.startsWith("uri:")) throw JSONException(string(R.string.sync_key_invalid))
-            return newKeys[key] ?: key
+            return twinOf(key).let { newKeys[it] ?: it }
         }
     }
 

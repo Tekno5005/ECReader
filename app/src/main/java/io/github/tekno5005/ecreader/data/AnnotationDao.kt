@@ -43,6 +43,10 @@ interface AnnotationDao {
     @Query("UPDATE annotations SET bookKey = :to, updatedAt = MAX(updatedAt, :at) WHERE bookKey = :from")
     suspend fun moveTo(from: String, to: String, at: Long)
 
+    /** Silinenler dahil. */
+    @Query("SELECT * FROM annotations WHERE bookKey = :bookKey")
+    suspend fun allOf(bookKey: String): List<AnnotationEntity>
+
     /** Kalıcı olarak silinenler ([forget]) gönderilmez. */
     @Query("SELECT * FROM annotations WHERE locator != ''")
     suspend fun allForSync(): List<AnnotationEntity>

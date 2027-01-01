@@ -116,6 +116,14 @@ interface LibraryDao {
     @Query("DELETE FROM removed_books")
     suspend fun forgetRemoved()
 
+    /** Kitabı ya da kitaba bağlı bir kaydı olan anahtarlar. */
+    @Query(
+        "SELECT fingerprint FROM books WHERE fingerprint IS NOT NULL UNION SELECT `key` FROM reading_positions " +
+            "UNION SELECT bookKey FROM annotations UNION SELECT bookKey FROM book_marks " +
+            "UNION SELECT bookKey FROM shelf_books UNION SELECT bookKey FROM series_books",
+    )
+    suspend fun recordedKeys(): List<String>
+
     @Query("SELECT * FROM replaced_books")
     suspend fun replacedBooks(): List<ReplacedBookEntity>
 

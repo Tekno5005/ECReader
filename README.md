@@ -102,6 +102,8 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
     ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez. Bir cihazda eksik olan kitap dosyaları da
     kopyalanır (kapatılabilir). Aktarım yarıda kalırsa yarım kitap kütüphaneye girmez, kalanlar sonraki eşitlemede gelir. Bir
     cihazda silinen kitap diğerinden silinmez ve silindiği cihaza kendiliğinden geri gelmez.
+    Bir eklentiden iki cihazda da EPUB olarak indirilen roman tek kitaptır: her cihaz kendi dosyasını tutar; konum, notlar ve
+    raflar ortaktır. Bölümü bu cihazda henüz inmemiş bir konum ya da not, bölüm inince gelir.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
     Kitap dosyaları bu yolla taşınmaz.
   - *Yedek olarak:* klasördeki dosya cihazın ayarlarını da tutar. Uygulama silinip yeniden kurulunca aynı klasör seçilir:

@@ -8,6 +8,7 @@ package io.github.tekno5005.ecreader.offline
 import android.content.Context
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.LibraryRepository
+import io.github.tekno5005.ecreader.data.NovelTwin
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.ChapterContent
 import io.github.tekno5005.ecreader.plugin.api.ChapterItem
@@ -125,6 +126,49 @@ class OfflineBooks(
                 book
             }
         }
+
+    // ------------------------------------------------------------ Eşitleme
+
+    /** Diğer cihazların tanıyabileceği kitaplar. */
+    suspend fun sharedNovels(): List<SharedNovel> = withContext(Dispatchers.IO) {
+        load()
+        _books.value.values.mapNotNull { it.book.shared(it.sizes.keys) }
+    }
+
+    /**
+     * Bu cihazda da inmiş olan kitaplar.
+     *
+     * @param remote diğer cihazın kitapları ve dosyalarının önceki anahtarları
+     */
+    suspend fun twins(remote: Map<SharedNovel, List<String>>): List<NovelTwin> = withContext(Dispatchers.IO) {
+        load()
+        val states = _books.value.values.associateBy { it.book.pkg to it.book.url }
+        remote.mapNotNull { (other, replaces) ->
+            val state = states[other.pkg to other.url] ?: return@mapNotNull null
+            val own = state.book.shared(state.sizes.keys) ?: return@mapNotNull null
+            NovelTwin(
+                own = own.key,
+                others = replaces.toSet() + other.key - own.key,
+                // Dosya yazılmayı bekliyorsa bölümlerin bir kısmı henüz içinde değildir.
+                complete = !state.book.filePending && own.chapters.keys.containsAll(other.chapters.keys),
+                chapters = other.chapters.mapNotNull { (id, number) -> own.chapters[id]?.let { number to it } }.toMap(),
+            )
+        }
+    }
+
+    /** Diğer cihazdaki dosyalar bundan sonra istenmez. */
+    suspend fun refuseCopies(twins: List<NovelTwin>) {
+        for (twin in twins) {
+            val id = _books.value.values.firstOrNull { it.book.fileKey == twin.own }?.book?.id ?: continue
+            change(id) { it.copy(copies = it.copies + twin.others) }
+        }
+    }
+
+    /** İstenmeyen dosyaların anahtarı -> bu cihazdaki dosyanınki. */
+    suspend fun refusedCopies(): Map<String, String> {
+        load()
+        return _books.value.values.flatMap { state -> state.book.copies.mapNotNull { copy -> state.book.fileKey?.let { copy to it } } }.toMap()
+    }
 
     // ------------------------------------------------------------ Kullanıcının seçimleri
 

@@ -46,6 +46,8 @@ data class OfflineBook(
     val file: String? = null,
     /** Son yazılan dosyanın parmak izi: yeniden yazılınca konum ve notlar buradan taşınır. */
     val fileKey: String? = null,
+    /** Aynı kitabın diğer cihazlarda inen dosyalarının anahtarları; eşitleme o dosyaları bu cihaza almaz. */
+    val copies: Set<String> = emptySet(),
     /** Dosya, indirilen bölümlerin gerisinde. */
     val filePending: Boolean = false,
     val autoUpdate: Boolean = false,
@@ -120,11 +122,17 @@ data class OfflineBook(
         return after.copy(news = news.filterTo(HashSet()) { it in known } + added)
     }
 
+    /** @param have metni inmiş bölümler; kitap EPUB olarak yazılmadıysa null */
+    fun shared(have: Set<Int>): SharedNovel? {
+        if (format != OfflineFormat.EPUB || fileKey == null) return null
+        return SharedNovel(pkg, url, fileKey, chapters.filter { it.id in have }.associate { SharedNovel.chapterId(it) to it.id })
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("pkg", pkg).put("url", url).put("aliases", JSONArray(aliases.toList()))
         .put("title", title).put("author", author).put("description", description).put("coverUrl", coverUrl)
         .put("nextId", nextId).put("format", format.name).put("folder", folder).put("file", file)
-        .put("fileKey", fileKey).put("filePending", filePending).put("autoUpdate", autoUpdate)
+        .put("fileKey", fileKey).put("copies", JSONArray(copies.toList())).put("filePending", filePending).put("autoUpdate", autoUpdate)
         .put("checkedAt", checkedAt).put("active", active).put("message", message)
         .put("news", JSONArray(news.toList()))
         .put("failed", JSONObject().also { o -> failed.forEach { (id, reason) -> o.put(id.toString(), reason) } })
@@ -156,6 +164,7 @@ data class OfflineBook(
             val chapters = o.getJSONArray("chapters")
             val failed = o.getJSONObject("failed")
             val news = o.optJSONArray("news") ?: JSONArray()
+            val copies = o.optJSONArray("copies") ?: JSONArray()
             return OfflineBook(
                 id = o.getString("id"),
                 pkg = o.getString("pkg"),
@@ -174,6 +183,7 @@ data class OfflineBook(
                 folder = text("folder"),
                 file = text("file"),
                 fileKey = text("fileKey"),
+                copies = List(copies.length()) { copies.getString(it) }.toSet(),
                 filePending = o.optBoolean("filePending"),
                 autoUpdate = o.optBoolean("autoUpdate"),
                 checkedAt = o.optLong("checkedAt"),

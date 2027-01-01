@@ -341,12 +341,25 @@ class LibraryRepository(
      * dosyanın eski kopyası duruyor olabilir.
      */
     private suspend fun moveKey(from: String, to: String, notesChangedAt: Long = 0) {
-        dao.position(from)?.let { old ->
-            val current = dao.position(to)
-            if (current == null || current.updatedAt < old.updatedAt) dao.upsertPosition(old.copy(key = to))
-            dao.deletePosition(from)
-        }
+        dao.position(from)?.let { movePosition(it, to) }
         db.annotationDao().moveTo(from, to, notesChangedAt)
+        moveMarks(from, to)
+        if (!from.startsWith("uri:")) {
+            dao.forwardReplaced(from, to)
+            dao.upsertReplaced(ReplacedBookEntity(from, to))
+            // İçerik eski hâline döndü.
+            dao.deleteReplaced(to)
+        }
+    }
+
+    private suspend fun movePosition(old: ReadingPositionEntity, to: String, locator: String = old.locator) {
+        val current = dao.position(to)
+        if (current == null || current.updatedAt < old.updatedAt) dao.upsertPosition(old.copy(key = to, locator = locator))
+        dao.deletePosition(old.key)
+    }
+
+    /** İşaretler, seçilen kapak, raflar ve seri. */
+    private suspend fun moveMarks(from: String, to: String) {
         marksDao.marks(from)?.let { old ->
             val current = marksDao.marks(to)
             marksDao.upsertMarks(
@@ -373,12 +386,6 @@ class LibraryRepository(
             val current = seriesDao.find(to)
             if (current == null || current.updatedAt < old.updatedAt) seriesDao.upsert(old.copy(bookKey = to))
             seriesDao.delete(from)
-        }
-        if (!from.startsWith("uri:")) {
-            dao.forwardReplaced(from, to)
-            dao.upsertReplaced(ReplacedBookEntity(from, to))
-            // İçerik eski hâline döndü.
-            dao.deleteReplaced(to)
         }
     }
 
@@ -453,8 +460,10 @@ class LibraryRepository(
     /**
      * Diğer cihazın dosyalarından bu cihazda eksik olanlar. Burada silinmiş kitap, burada yenilenmiş dosyanın eski hâli ve
      * şu an okuyucuda açık olan kitabın yeni hâli istenmez.
+     *
+     * @param copies burada da inmiş kitapların diğer cihazdaki dosyaları -> buradaki; bkz. [joinTwins]
      */
-    suspend fun missingFiles(offered: List<SharedFile>): List<SharedFile> = withContext(Dispatchers.IO) {
+    suspend fun missingFiles(offered: List<SharedFile>, copies: Map<String, String>): List<SharedFile> = withContext(Dispatchers.IO) {
         val books = dao.allBooks()
         val here = books.mapNotNull { it.fingerprint }.toSet()
         val reading = books.filter { it.id in opened }.mapNotNull { it.fingerprint }.toSet()
@@ -462,8 +471,58 @@ class LibraryRepository(
         val outdated = dao.replacedBooks().map { it.oldKey }.toSet()
         offered.filter { file ->
             file.key !in here && file.key !in removed && file.key !in outdated && file.replaces.none { it in reading } &&
-                (file.replaces.any { it in here } || file.replaces.none { it in removed })
+                (file.replaces.any { it in here } || file.replaces.none { it in removed }) &&
+                copies[file.key].let { it !in here && it !in removed }
         }
+    }
+
+    /**
+     * İki cihazda ayrı ayrı inmiş kitapları bu cihazda tek kitap yapar: diğer dosyanın konumu, notları, işaretleri, rafları
+     * ve serisi bu cihazın dosyasına geçer, dosyanın eşitlemeyle gelmiş kopyası silinir. Kullanıcının klasöründeki dosyaya
+     * dokunulmaz.
+     *
+     * Kopya şu durumlarda kalır ve kitap sonraki eşitlemeye kadar eskisi gibi iki ayrı kitaptır: bu cihazın dosyasında
+     * olmayan bir bölümü var, okuyucuda açık, kullanıcının klasöründe duruyor ya da bu cihazın dosyası açılamıyor.
+     *
+     * @return tek kitap olanlar
+     */
+    suspend fun joinTwins(twins: List<NovelTwin>): List<NovelTwin> = withContext(Dispatchers.IO) {
+        if (twins.isEmpty()) return@withContext emptyList()
+        scanMutex.withLock {
+            val removed = dao.removedKeys().toSet()
+            val recorded = dao.recordedKeys().toSet()
+            twins.filter { twin ->
+                val rows = dao.booksWithFingerprint(twin.own)
+                if (rows.isEmpty() && twin.own !in removed) return@filter false
+                val known = twin.others.filter { it in recorded }
+                val copies = known.flatMap { dao.booksWithFingerprint(it) }
+                val replaceable = copies.isEmpty() || (twin.complete && rows.any(::canOpen) &&
+                    copies.all { it.id !in opened && dao.folder(it.folderId)?.isOpenedFiles == true })
+                if (!replaceable) return@filter false
+                db.withTransaction { join(twin, known, copies) }
+                copies.forEach { copy ->
+                    copy.coverPath?.let { File(it).delete() }
+                    File(openedDir, DocumentsContract.getDocumentId(Uri.parse(copy.documentUri))).delete()
+                }
+                true
+            }
+        }
+    }
+
+    private suspend fun join(twin: NovelTwin, known: List<String>, copies: List<BookEntity>) {
+        // Kullanıcı iki kitaptan birini kütüphaneden kaldırdıysa kalan görünmeye devam eder.
+        val hidden = marksDao.marks(twin.own)?.hidden == true && copies.all { marksDao.marks(it.knownKey())?.hidden == true }
+        for (key in known) {
+            // Bölümü burada olmayan konum ve not yerinde kalır; o bölüm inince taşınır.
+            dao.position(key)?.let { old -> twin.place(old.locator)?.let { movePosition(old, twin.own, it) } }
+            db.annotationDao().allOf(key).forEach { note ->
+                twin.place(note.locator)?.let { db.annotationDao().insert(note.copy(bookKey = twin.own, locator = it)) }
+            }
+            moveMarks(key, twin.own)
+        }
+        marksDao.marks(twin.own)?.let { if (it.hidden != hidden) marksDao.upsertMarks(it.copy(hidden = hidden)) }
+        copies.mapNotNull { it.lastOpenedAt }.maxOrNull()?.let { dao.raiseLastOpened(twin.own, it) }
+        dao.deleteBooks(copies.map { it.id })
     }
 
     /** Diğer cihaza gönderilecek kopya; hiçbiri açılamıyorsa null. */

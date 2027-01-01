@@ -116,6 +116,12 @@ internal object EpubWriter {
 
     fun fileName(index: Int) = "c%05d.xhtml".format(java.util.Locale.ROOT, index + 1)
 
+    /** Bölümün kitaptaki adresi. */
+    fun chapterAddress(index: Int) = "OEBPS/${fileName(index)}"
+
+    /** [chapterAddress]'in tersi; adres bölümün değilse null. */
+    fun chapterNumber(address: String): Int? = CHAPTER_ADDRESS.matchEntire(address)?.groupValues?.get(1)?.toIntOrNull()?.minus(1)
+
     private fun ZipOutputStream.text(name: String, content: String) {
         putNextEntry(ZipEntry(name))
         write(content.toByteArray())
@@ -173,6 +179,7 @@ internal object EpubWriter {
         append("</nav></body></html>")
     }
 
+    private val CHAPTER_ADDRESS = Regex("OEBPS/c(\\d{5,})\\.xhtml")
     private const val XML = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
     private const val CONTAINER = XML +
         "<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles>" +

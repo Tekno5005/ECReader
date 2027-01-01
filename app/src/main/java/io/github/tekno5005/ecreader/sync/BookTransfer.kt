@@ -12,6 +12,7 @@ import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.SharedFile
 import io.github.tekno5005.ecreader.data.openForReading
 import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.offline.OfflineBooks
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -45,7 +46,7 @@ data class CopiedBook(val name: String, val incoming: Boolean, val percent: Int,
  * Dosya önce geçici klasöre iner, tamamı gelip parmak izi tutunca kütüphaneye girer: bağlantı kopsa da kütüphanede yarım
  * kitap olmaz. Kalanlar sonraki eşitlemede istenir. Silme hiçbir zaman taşınmaz.
  */
-class BookTransfer(context: Context, private val library: LibraryRepository, private val settings: SettingsRepository) {
+class BookTransfer(context: Context, private val library: LibraryRepository, private val offline: OfflineBooks, private val settings: SettingsRepository) {
     private val resolver = context.contentResolver
     private val temporary = context.cacheDir
 
@@ -157,9 +158,10 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
 
     /** Kullanıcının klasörüne yeni kopyaladığı kitap ikinci kez inmesin diye istemeden önce klasörlere bakılır. */
     private suspend fun missing(offered: List<SharedFile>): List<SharedFile> {
-        if (library.missingFiles(offered).isEmpty()) return emptyList()
+        val copies = offline.refusedCopies()
+        if (library.missingFiles(offered, copies).isEmpty()) return emptyList()
         library.rescanWithKeys()
-        return library.missingFiles(offered)
+        return library.missingFiles(offered, copies)
     }
 
     /** @return dosyanın tamamı geldiyse true, diğer cihaz okuyamadıysa false */

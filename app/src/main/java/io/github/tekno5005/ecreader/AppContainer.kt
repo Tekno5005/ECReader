@@ -101,11 +101,11 @@ class AppContainer private constructor(val appContext: Context) {
 
     val readingTimer: ReadingTimer by lazy { ReadingTimer(database.readingDaysDao(), appScope) }
 
-    private val syncData: SyncData by lazy { SyncData(database) }
+    private val syncData: SyncData by lazy { SyncData(database, library, offline) }
 
     val sync: SyncManager by lazy { SyncManager(appContext, syncData, settings, appScope, ::releaseFolder) }
 
-    val directSync: DirectSync by lazy { DirectSync(appContext, syncData, BookTransfer(appContext, library, settings), settings, PairedDevices(appContext), appScope) }
+    val directSync: DirectSync by lazy { DirectSync(appContext, syncData, BookTransfer(appContext, library, offline, settings), settings, PairedDevices(appContext), appScope) }
 
     /** Klasörün kalıcı iznini bırakır. Kütüphane, eşitleme ve indirilen kitaplar aynı klasörü paylaşabilir: kullanan varsa izin kalır. */
     private suspend fun releaseFolder(treeUri: String) {
