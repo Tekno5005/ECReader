@@ -102,7 +102,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `shelf_books` ADD COLUMN `removed` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `reading_days` RENAME TO `reading_days_old`")
                 db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `reading_days` (`device` TEXT NOT NULL DEFAULT '', `day` INTEGER NOT NULL, " +
+                    "CREATE TABLE IF NOT EXISTS `reading_days` (`device` TEXT NOT NULL, `day` INTEGER NOT NULL, " +
                         "`millis` INTEGER NOT NULL, PRIMARY KEY(`device`, `day`))",
                 )
                 db.execSQL("INSERT INTO `reading_days` (`device`, `day`, `millis`) SELECT '', `day`, `millis` FROM `reading_days_old`")

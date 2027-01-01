@@ -91,7 +91,8 @@ class BookMetadataExtractor(
         null
     }
 
-    private companion object {
+    companion object {
+        /** Kütüphanedeki kapakların en büyük genişliği. */
         const val COVER_WIDTH = 360
     }
 }

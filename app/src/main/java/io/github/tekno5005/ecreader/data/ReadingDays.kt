@@ -5,7 +5,6 @@
  */
 package io.github.tekno5005.ecreader.data
 
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
@@ -16,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "reading_days", primaryKeys = ["device", "day"])
 data class ReadingDayEntity(
     /** Sürenin okunduğu cihaz; iki cihazın süresi birbirini ezmeden toplansın diye ayrı durur. "" = bu cihaz, henüz eşitlenmedi. */
-    @ColumnInfo(defaultValue = "") val device: String = "",
+    val device: String = "",
     val day: Long,
     val millis: Long,
 )

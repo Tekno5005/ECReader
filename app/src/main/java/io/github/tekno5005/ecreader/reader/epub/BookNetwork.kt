@@ -32,8 +32,8 @@ import java.io.IOException
 import kotlin.coroutines.resume
 
 /*
- * Kitap internete çıkamaz. Uygulamanın internet izni yalnızca aynı ağdaki cihazlarla eşitleme içindir; kitabın içine
- * yazılmış uzak bir resim, yazı tipi veya betik onu kullanabilseydi kitabı açanın adresi dışarı sızardı.
+ * Kitap internete çıkamaz. Uygulamanın internet izni aynı ağdaki cihazlarla eşitleme ve kullanıcının istediği kapak
+ * araması (online/OnlineBooks.kt) içindir; kitabın içine yazılmış uzak bir resim, yazı tipi veya betik onu kullanabilseydi kitabı açanın adresi dışarı sızardı.
  *
  * WebView'un blockNetworkLoads ayarı yalnızca sayfa yüklemelerini durdurur. Önceden bağlanma (preconnect) ölü bir vekil
  * sunucuyla kapatılır. Betiklerin açabildiği WebRTC ikisine de uymaz; onu durdurmanın tek yolu kitabın betiklerini

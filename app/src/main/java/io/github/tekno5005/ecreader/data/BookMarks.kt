@@ -124,6 +124,8 @@ data class LibraryBook(
     /** Sırayı kullanıcı verdi; dosyadakiyle aynı olabilir. */
     val seriesIndexGiven: Boolean,
     val coverHidden: Boolean,
+    /** Kapağı kullanıcı seçti (bkz. [ChosenCovers]). */
+    val coverChosen: Boolean,
     val favorite: Boolean,
     val toRead: Boolean,
     val finished: Boolean,

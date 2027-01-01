@@ -396,8 +396,9 @@ fun LibraryScreen(
     editFor?.let { item ->
         EditBookDialog(
             item = item,
-            onSave = { title, author, seriesIndex, toRead, coverHidden ->
-                vm.editInfo(item, title, author, seriesIndex, toRead, coverHidden)
+            online = container.onlineBooks,
+            onSave = { title, author, seriesIndex, toRead, coverHidden, cover ->
+                vm.editInfo(item, title, author, seriesIndex, toRead, coverHidden, cover)
                 editFor = null
             },
             onDismiss = { editFor = null },

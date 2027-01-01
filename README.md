@@ -35,6 +35,10 @@ isteğe bağlı ayrı APK'lardır.
 - **Kitap kartları:** tür, boyut, ilerleme çizgisi ve okunan sayfa ("Sayfa 120 / 450"); favori, seri, okundu, raflar, paylaşma, başlık/yazar/sıra düzenleme, okunacak, kapağı gizleme,
   kütüphaneden kaldırma ve (ayrıca onaylanırsa) dosyayı silme. Kapak ızgarasında karta uzun basarak ulaşılır.
   Favoriler, Okunacaklar, Okundu ve Kaldırılanlar kütüphanede filtredir.
+- **Kapağı ve bilgiyi internetten alma:** kitap kartındaki kalem → **İnternetten bul**, kitabı başlık, yazar ya da ISBN ile
+  [Open Library](https://openlibrary.org)'de arar; hesap gerekmez. Seçilen sonucun kapağı, başlığı ve yazarı önce gösterilir,
+  **Kaydet**'e basılınca kütüphaneye yazılır; dosya değişmez, **Dosyadaki bilgiye dön** ile geri alınır. Arama yalnızca siz
+  isteyince yapılır: siteye aradığınız yazı gider, telefonun IP adresini görür. Seçilen kapak bu cihazda kalır, eşitlenmez.
 - **Okurken paylaşma:** açık kitabın dosyası, okuma ekranının alt çubuğundaki paylaşma düğmesiyle gönderilir.
 - **PDF okuyucu:** dikey kaydırma veya yatay sayfa çevirme (yatay ekranda iki sayfa), iki parmakla ve çift dokunmayla yakınlaştırma,
   sayfa kaydırıcısı, tam ekran.
@@ -63,8 +67,8 @@ isteğe bağlı ayrı APK'lardır.
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
   **Ayarlar → Okuma ekranı**ndan açılır.
 - **Okuma istatistikleri** (ayarlarda): okunan kitap, toplam süre, günlük ortalama, okuma serisi, son 7 günün dakikaları ve
-  son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Yalnızca bu
-  cihazda tutulur, eşitlenmez.
+  son 90 günün tablosu. Kitap ekranda açıkken geçen süre sayılır; ekrana 5 dakika dokunulmazsa sayaç durur. Eşitlenen
+  cihazların süreleri toplanır.
 - **Yer imleri ve notlar:** kütüphanedeki her biçimde; metin seçilerek alınan not metinde renkli görünür.
 - **Kalan notlar** (ayarlarda): kütüphanede olmayan kitaplardan kalan yer imi, not ve vurgular kitap kitap listelenir;
   seçilenler onaylanınca bu cihazdan kalıcı olarak silinir.
@@ -90,11 +94,14 @@ isteğe bağlı ayrı APK'lardır.
 - **Manga eklentisi:** telefondan seçtiğiniz [Mihon](https://github.com/mihonapp/mihon) site eklentileriyle (sürüm 1.4 ve 1.6)
   manga, manhwa ve webtoon arama ve okuma; sunucu gerekmez, siteler telefonun IP adresini görür. Etkinken kütüphanede
   "Manga" düğmesi görünür. İçinde hazır site yoktur; ayrıntılar [manga-plugin/README.md](manga-plugin/README.md).
-- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve kelime çalışma ilerlemesi, yer imleri, notlar, vurgular, seriler ve son açılanlar;
-  sunucu veya hesap gerekmez. Kitap dosyaları, raflar, favoriler ve okundu işaretleri eşitlenmez.
+- **Cihazlar arası eşitleme:** okuma konumları, Sözlüğüm ve kelime çalışma ilerlemesi, yer imleri, notlar, vurgular, seriler, raflar,
+  favori, okunacak ve okundu işaretleri, okuma istatistikleri ve son açılanlar; sunucu veya hesap gerekmez.
   - *Aynı Wi-Fi'da, doğrudan:* cihazlar iki ekrandaki altı haneli kod karşılaştırılarak bir kez eşleştirilir. Sonra ECReader
-    ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez.
+    ikisinde de açıkken birbirini bulup şifreli eşitlenir; başka uygulama gerekmez. Bir cihazda eksik olan kitap dosyaları da
+    kopyalanır (kapatılabilir). Aktarım yarıda kalırsa yarım kitap kütüphaneye girmez, kalanlar sonraki eşitlemede gelir. Bir
+    cihazda silinen kitap diğerinden silinmez ve silindiği cihaza kendiliğinden geri gelmez.
   - *Klasörle:* seçilen klasöre yazılan dosyayı Syncthing, Nextcloud vb. taşır; cihazların aynı anda açık olması gerekmez.
+    Kitap dosyaları bu yolla taşınmaz.
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür. **Ayarlar → Sayfa rengi** her dosya türüne ayrı renk verir: ör. PDF kendi
@@ -115,7 +122,7 @@ isteğe bağlı ayrı APK'lardır.
 
 | Paket | İçerik |
 |---|---|
-| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `series_books`, `reading_days`, `study_progress`), `LibraryRepository` |
+| `data` | Room veritabanı (`folders`, `books`, `reading_positions`, `vocabulary`, `annotations`, `book_marks`, `shelves`, `shelf_books`, `series_books`, `reading_days`, `study_progress`, `removed_books`, `replaced_books`), `LibraryRepository` |
 | `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
 | `scanner` | SAF klasör tarayıcı, kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
@@ -126,6 +133,7 @@ isteğe bağlı ayrı APK'lardır.
 | `reader/epub` | Readium entegrasyonu (`EpubNavigatorFragment`, Compose içinde `AndroidFragment`) ve dikey (devamlı) görünümün kendi WebView okuyucusu |
 | `dictionary` | Çevrimdışı sözlük (assets/dict) ve cümle çıkarma |
 | `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
+| `online` | İnternetten kapak ve kitap bilgisi (Open Library) |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `stats` | Okuma süresi sayacı ve istatistik ekranı |
 | `plugins` | Eklenti bulma, onay, ContentProvider çağrıları ve kaynak ekranları |
@@ -145,9 +153,9 @@ isteğe bağlı ayrı APK'lardır.
 - `manga-plugin`: Mihon site eklentileriyle manga eklentisi (ayrı APK; bkz. [manga-plugin/README.md](manga-plugin/README.md))
 - `calis-plugin`: "Sözlüğüm"deki kelimeleri aralıklı tekrarla öğreten eklenti (ayrı APK, internet izni yok)
 
-İnternete yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki cihazlarla eşitleme
-içindir (Android yerel ağı da bu izne bağlar): uygulama yerel ağın dışına bağlanmaz. Kitapların içindeki uzak adresler açılmaz
-ve betikler çalıştırılmaz.
+İnternete kendiliğinden yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki
+cihazlarla eşitleme (Android yerel ağı da bu izne bağlar) ve siz "İnternetten bul" ekranında arayınca openlibrary.org içindir;
+uygulama yerel ağın dışında başka bir yere bağlanmaz. Kitapların içindeki uzak adresler açılmaz ve betikler çalıştırılmaz.
 
 ## Derleme
 Gereksinimler: JDK 17+, Android SDK (compileSdk 37.2).
