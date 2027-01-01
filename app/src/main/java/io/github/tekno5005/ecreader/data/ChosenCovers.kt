@@ -6,6 +6,8 @@
 package io.github.tekno5005.ecreader.data
 
 import android.content.Context
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +42,7 @@ class ChosenCovers(context: Context) {
             dir.mkdirs()
             val part = image.copyTo(File(dir, "$key.part"), overwrite = true)
             // Ad her seferinde değişir: resim önbelleği eski kapağı göstermesin.
-            if (!part.renameTo(File(dir, "$key@${System.currentTimeMillis()}.jpg"))) throw IOException("dosya yazılamadı")
+            if (!part.renameTo(File(dir, "$key@${System.currentTimeMillis()}.jpg"))) throw IOException(string(R.string.file_not_written))
         }
         old.forEach { it.delete() }
         changes.update { it + 1 }

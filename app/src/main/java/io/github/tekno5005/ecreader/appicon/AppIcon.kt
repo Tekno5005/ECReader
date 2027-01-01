@@ -9,17 +9,21 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 
 /**
  * Ana ekrandaki simge. Girişler AndroidManifest.xml'de birer activity-alias'tır; seçimi Android saklar, güncellemede kalır.
  *
  * @param aliases manifestteki adlar, ilki seçilince açılan; yayımlandıktan sonra değişmez ve silinmez
  */
-enum class AppIcon(val label: String, @param:DrawableRes val icon: Int, private vararg val aliases: String) {
-    PAGES("Akan sayfalar", R.mipmap.ic_icon_pages, DEFAULT_ALIAS, "IconPages"),
-    BOOK("Kitap", R.mipmap.ic_launcher, "IconBook"),
+enum class AppIcon(@param:StringRes private val labelId: Int, @param:DrawableRes val icon: Int, private vararg val aliases: String) {
+    PAGES(R.string.icon_pages, R.mipmap.ic_icon_pages, DEFAULT_ALIAS, "IconPages"),
+    BOOK(R.string.icon_book, R.mipmap.ic_launcher, "IconBook"),
     ;
+
+    val label: String get() = string(labelId)
 
     companion object {
         fun current(context: Context): AppIcon = entries.first { icon -> icon.aliases.any { isEnabled(context, it) } }

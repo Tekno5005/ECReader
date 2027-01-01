@@ -5,6 +5,9 @@
  */
 package io.github.tekno5005.ecreader.settings
 
+import androidx.annotation.StringRes
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.json.JSONObject
 
 /** Kayıtlı adın karşılığı; tanınmıyorsa (eski ya da yeni sürüm) [default]. */
@@ -41,50 +44,57 @@ data class UserFont(val name: String) : ReadingFont {
 
 /** [regular]/[italic] assets içindeki dosyalar (null = sistem ya da Readium'un gömülü yazı tipi). */
 enum class BuiltInFont(
-    override val label: String,
+    @param:StringRes private val labelId: Int,
     override val css: String?,
     val regular: String? = null,
     val italic: String? = null,
 ) : ReadingFont {
-    PUBLISHER("Kitabın kendi", null),
-    LITERATA("Literata", "Literata", "fonts/Literata-Variable.ttf", "fonts/Literata-Italic-Variable.ttf"),
-    LORA("Lora", "Lora", "fonts/Lora-Variable.ttf", "fonts/Lora-Italic-Variable.ttf"),
-    SOURCE_SERIF("Source Serif 4", "Source Serif 4", "fonts/SourceSerif4-Variable.ttf", "fonts/SourceSerif4-Italic-Variable.ttf"),
+    PUBLISHER(R.string.font_publisher, null),
+    LITERATA(R.string.font_literata, "Literata", "fonts/Literata-Variable.ttf", "fonts/Literata-Italic-Variable.ttf"),
+    LORA(R.string.font_lora, "Lora", "fonts/Lora-Variable.ttf", "fonts/Lora-Italic-Variable.ttf"),
+    SOURCE_SERIF(R.string.font_source_serif, "Source Serif 4", "fonts/SourceSerif4-Variable.ttf", "fonts/SourceSerif4-Italic-Variable.ttf"),
     ATKINSON(
-        "Atkinson Hyperlegible",
+        R.string.font_atkinson,
         "Atkinson Hyperlegible Next",
         "fonts/AtkinsonHyperlegibleNext-Variable.ttf",
         "fonts/AtkinsonHyperlegibleNext-Italic-Variable.ttf",
     ),
     // İtalik dosyası yoktur; italik metin eğilerek çizilir.
-    COMFORTAA("Comfortaa", "Comfortaa", "fonts/Comfortaa-Variable.ttf"),
-    SERIF("Serif (sistem)", "serif"),
-    SANS("Sans (sistem)", "sans-serif"),
-    MONO("Daktilo (sistem)", "monospace"),
+    COMFORTAA(R.string.font_comfortaa, "Comfortaa", "fonts/Comfortaa-Variable.ttf"),
+    SERIF(R.string.font_serif, "serif"),
+    SANS(R.string.font_sans, "sans-serif"),
+    MONO(R.string.font_mono, "monospace"),
     // Readium ile gömülü gelen erişilebilirlik yazı tipleri.
-    OPEN_DYSLEXIC("OpenDyslexic", "OpenDyslexic"),
-    ACCESSIBLE_DFA("AccessibleDfA", "AccessibleDfA"),
-    DUOSPACE("iA Writer Duospace", "IA Writer Duospace");
+    OPEN_DYSLEXIC(R.string.font_open_dyslexic, "OpenDyslexic"),
+    ACCESSIBLE_DFA(R.string.font_accessible_dfa, "AccessibleDfA"),
+    DUOSPACE(R.string.font_duospace, "IA Writer Duospace");
 
     override val id get() = name
+    override val label: String get() = string(labelId)
 }
 
-enum class TextAlignment(val label: String) {
-    ORIGINAL("Özgün"),
-    JUSTIFY("İki yana yasla"),
-    LEFT("Sol"),
-    CENTER("Ortala"),
-    RIGHT("Sağ"),
+enum class TextAlignment(@param:StringRes private val labelId: Int) {
+    ORIGINAL(R.string.alignment_original),
+    JUSTIFY(R.string.alignment_justify),
+    LEFT(R.string.alignment_left),
+    CENTER(R.string.alignment_center),
+    RIGHT(R.string.alignment_right),
+    ;
+
+    val label: String get() = string(labelId)
 }
 
 /**
  * Sayfa çevirme: yatay = sayfa sayfa, dikey = bölüm içinde kaydırma, devamlı = bölümler de
  * arka arkaya. PDF'te dikey zaten kesintisizdir, devamlı seçeneği gösterilmez.
  */
-enum class PageTurn(val label: String) {
-    HORIZONTAL("Yatay"),
-    VERTICAL("Dikey"),
-    CONTINUOUS("Dikey (devamlı)"),
+enum class PageTurn(@param:StringRes private val labelId: Int) {
+    HORIZONTAL(R.string.page_turn_horizontal),
+    VERTICAL(R.string.page_turn_vertical),
+    CONTINUOUS(R.string.page_turn_continuous),
+    ;
+
+    val label: String get() = string(labelId)
 }
 
 /** Yeniden akan metnin (EPUB, eklenti bölümleri) görünümü. */

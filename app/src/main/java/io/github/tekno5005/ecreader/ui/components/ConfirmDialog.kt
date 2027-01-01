@@ -12,6 +12,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 
 /** Onay ya da kısa form penceresi; [onConfirm] pencereyi kendisi kapatır. */
 @Composable
@@ -20,7 +22,7 @@ fun ConfirmDialog(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismiss: String = "Vazgeç",
+    dismiss: String = string(R.string.cancel),
     enabled: Boolean = true,
     /** Geri alınamayan işlem: onay düğmesi kırmızıdır. */
     danger: Boolean = false,

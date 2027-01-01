@@ -6,10 +6,12 @@
 package io.github.tekno5005.ecreader.sync
 
 import android.content.Context
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.SharedFile
 import io.github.tekno5005.ecreader.data.openForReading
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -168,12 +170,12 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
                 val count = input.readInt()
                 if (count == FAILED) return false
                 if (count == END) break
-                if (count !in 1..CHUNK_BYTES || meter.done + count > meter.size) throw SyncException("Diğer cihazın gönderdiği kitap geçersiz.")
+                if (count !in 1..CHUNK_BYTES || meter.done + count > meter.size) throw SyncException(string(R.string.sync_book_invalid))
                 input.readFully(buffer, 0, count)
                 try {
                     file.write(buffer, 0, count)
                 } catch (e: IOException) {
-                    throw SyncException("Gelen kitap bu cihaza yazılamadı: ${e.message}")
+                    throw SyncException(string(R.string.sync_book_not_written, e.message))
                 }
                 meter.add(count)
             }
@@ -193,7 +195,7 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
         var number = 0
         while (true) {
             val key = input.readUTF().ifEmpty { return }
-            val file = offered[key] ?: throw SyncException("Diğer cihaz listede olmayan bir kitap istedi.")
+            val file = offered[key] ?: throw SyncException(string(R.string.sync_book_not_offered))
             number++
             val sent = number
             val meter = Meter(file.size, progress) { CopiedBook(file.name, incoming = false, percent = it, number = sent, count = 0) }

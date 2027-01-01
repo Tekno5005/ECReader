@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 
 /**
@@ -32,13 +34,13 @@ internal class PptxParser(private val office: OfficeFile, private val title: Str
         val relations = office.relations(office.main)
         val slides = mutableListOf<String>()
         office.read(office.main) { xml ->
-            if (xml.name != "presentation") throw ConvertException("Dosya PowerPoint sunusu değil.")
+            if (xml.name != "presentation") throw ConvertException(string(R.string.not_powerpoint))
             xml.children { tag ->
                 if (tag == "sldIdLst") xml.children { relations[xml.relation("id")]?.let { slides += it.target } }
             }
         }
         val chapters = slides.mapIndexedNotNull { i, part -> chapter(part, i + 1) }
-        if (chapters.isEmpty()) throw ConvertException("Sunuda slayt yok.")
+        if (chapters.isEmpty()) throw ConvertException(string(R.string.presentation_empty))
         val sample = chapters.joinToString(" ") { TAG.replace(it.body, "") }
         return DraftBook(title, null, TxtParser.guessLanguage(sample), chapters, drawing.images, css = OFFICE_CSS)
     }
@@ -54,7 +56,7 @@ internal class PptxParser(private val office: OfficeFile, private val title: Str
             show == "0" || show == "false"
         }
         if (hidden) return null
-        val name = slide.title ?: "Slayt $number"
+        val name = slide.title ?: string(R.string.book_slide, number)
         val chapter = DraftChapter(title = if (slide.title == null) name else "$number. $name")
         chapter.body.append("<h2 class=\"doc\">").append(escapeXml(name)).append("</h2>\n").append(slide.body)
         return chapter
@@ -83,8 +85,8 @@ internal class PptxParser(private val office: OfficeFile, private val title: Str
                 "graphicData", "AlternateContent", "Choice" -> graphic(xml, slide)
                 "tbl" -> table(xml, slide)
                 "relIds" -> slide.body.append(drawing.smartArt(xml, slide.relations))
-                "chart" -> slide.body.append("<p>").append(missing("Grafik")).append("</p>\n")
-                "oleObj" -> slide.body.append("<p>").append(missing("Eklenmiş nesne")).append("</p>\n")
+                "chart" -> slide.body.append("<p>").append(missing(string(R.string.book_chart))).append("</p>\n")
+                "oleObj" -> slide.body.append("<p>").append(missing(string(R.string.book_embedded_object))).append("</p>\n")
             }
         }
     }

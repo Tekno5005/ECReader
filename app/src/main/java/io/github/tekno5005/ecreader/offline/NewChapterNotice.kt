@@ -17,6 +17,9 @@ import android.os.Build
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import io.github.tekno5005.ecreader.AppActivity
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 
 /** Otomatik güncellemenin indirdiği yeni bölümlerin bildirimi; kitap başına bir tane. */
 object NewChapterNotice {
@@ -27,7 +30,7 @@ object NewChapterNotice {
 
     fun show(context: Context, book: OfflineBook, count: Int) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Yeni bölümler", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, string(R.string.new_chapters), NotificationManager.IMPORTANCE_DEFAULT))
         // Önceki bildirime bakılmadıysa sayılar toplanır.
         val total = count + (manager.activeNotifications.firstOrNull { it.id == ID && it.tag == book.id }
             ?.notification?.extras?.getInt(EXTRA_COUNT) ?: 0)
@@ -40,7 +43,7 @@ object NewChapterNotice {
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle(book.title)
-                .setContentText("$total yeni bölüm indirildi")
+                .setContentText(plural(R.plurals.new_chapters_downloaded, total, total))
                 .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
                 .addExtras(Bundle().apply { putInt(EXTRA_COUNT, total) })
                 .setAutoCancel(true)

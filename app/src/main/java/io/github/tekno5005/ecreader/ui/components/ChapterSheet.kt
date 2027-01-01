@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 
 /**
  * Yazılana uyan bölümler, listedeki sıralarıyla. Sayı yazılırsa adında tam o sayı geçenler; yoksa listede o
@@ -89,20 +91,20 @@ fun ChapterSheet(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         if (titles.isEmpty()) {
-            Text("Bu kitapta içindekiler tablosu yok.", modifier = Modifier.padding(16.dp).navigationBarsPadding())
+            Text(string(R.string.no_contents), modifier = Modifier.padding(16.dp).navigationBarsPadding())
             return@ModalBottomSheet
         }
         OutlinedTextField(
             value = filter,
             onValueChange = { filter = it },
-            label = { Text("Bölüm bul (numara veya ad)") },
+            label = { Text(string(R.string.find_chapter)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
         HorizontalDivider()
         // Yükseklik sabit kalır; yoksa arama sonuçları azaldıkça panel küçülüp kutu aşağı kayardı.
         LazyColumn(state = list, modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-            if (shown.isEmpty()) item { Text("Bölüm bulunamadı.", modifier = Modifier.padding(16.dp)) }
+            if (shown.isEmpty()) item { Text(string(R.string.chapter_not_found), modifier = Modifier.padding(16.dp)) }
             items(shown, key = { it.index }) { (index, title) ->
                 ChapterRow(title, index == current, depth(index)) {
                     onDismiss()

@@ -33,6 +33,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 import kotlinx.coroutines.launch
@@ -51,10 +55,9 @@ fun DirectSyncSection(direct: DirectSync, onPair: () -> Unit) {
     val problem by direct.problem.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<PairedDevice?>(null) }
 
-    Text("Aynı Wi-Fi'da, doğrudan", style = MaterialTheme.typography.titleMedium)
+    Text(string(R.string.direct_sync), style = MaterialTheme.typography.titleMedium)
     Text(
-        "Hesap, sunucu veya başka uygulama gerekmez. Cihazları bir kez eşleştirin; aynı Wi-Fi'dayken ve ECReader ikisinde " +
-            "de açıkken kendiliğinden, şifreli olarak eşitlenirler.",
+        string(R.string.direct_sync_hint),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -64,16 +67,15 @@ fun DirectSyncSection(direct: DirectSync, onPair: () -> Unit) {
     }
     if (devices.any { it.id !in visible }) {
         Text(
-            "Cihaz görünmüyorsa: ECReader'ı diğer cihazda da açın ve ikisinin aynı Wi-Fi'da olduğuna bakın. Yurt, okul ve misafir ağları " +
-                "cihazların birbirini görmesini engelleyebilir; o zaman birinin mobil erişim noktasına (hotspot) diğerini bağlayın.",
+            string(R.string.direct_sync_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onPair) { Text("Cihaz eşleştir") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onPair) { Text(string(R.string.pair_device)) }
         if (devices.isNotEmpty()) {
-            Button(shape = MaterialTheme.shapes.small, onClick = direct::syncNow) { Text("Şimdi eşitle") }
+            Button(shape = MaterialTheme.shapes.small, onClick = direct::syncNow) { Text(string(R.string.sync_now)) }
         }
     }
 
@@ -84,10 +86,9 @@ fun DirectSyncSection(direct: DirectSync, onPair: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Kitap dosyalarını da aktar")
+                Text(string(R.string.sync_books))
                 Text(
-                    "Bir cihazda olup diğerinde olmayan kitaplar kopyalanır. Gelenler uygulamanın içinde, \"Açılan dosyalar\" klasöründe " +
-                        "durur. Bir cihazda silinen kitap diğerinden silinmez. İki cihazda da açık olmalıdır.",
+                    string(R.string.sync_books_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -96,18 +97,18 @@ fun DirectSyncSection(direct: DirectSync, onPair: () -> Unit) {
         }
         if (copyBooks && removedBooks > 0) {
             Text(
-                "Bu cihazdan silinen $removedBooks kitap eşitlemeyle geri gelmez.",
+                plural(R.plurals.sync_removed_books, removedBooks, removedBooks),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { scope.launch { direct.books.takeRemovedAgain() } }) { Text("Silinenler de gelsin") }
+            TextButton(onClick = { scope.launch { direct.books.takeRemovedAgain() } }) { Text(string(R.string.sync_removed_again)) }
         }
     }
 
     removing?.let { device ->
         ConfirmDialog(
-            title = "Eşleştirme kaldırılsın mı?",
-            confirm = "Kaldır",
+            title = string(R.string.unpair_title),
+            confirm = string(R.string.remove),
             onConfirm = {
                 direct.unpair(device.id)
                 removing = null
@@ -115,7 +116,7 @@ fun DirectSyncSection(direct: DirectSync, onPair: () -> Unit) {
             onDismiss = { removing = null },
             danger = true,
         ) {
-            Text("${device.name} artık bu cihazla eşitlenemez. Şimdiye kadar eşitlenen kayıtlar iki cihazda da kalır. Diğer cihazdaki listeden de kaldırın.")
+            Text(string(R.string.unpair_text, device.name))
         }
     }
 }
@@ -128,40 +129,40 @@ private fun DeviceCard(device: PairedDevice, visible: Boolean, status: DirectSta
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(device.name, style = MaterialTheme.typography.titleSmall)
-                Text(if (visible) "Ağda görünüyor" else "Şu an ağda görünmüyor", style = MaterialTheme.typography.bodySmall)
+                Text(if (visible) string(R.string.device_visible) else string(R.string.device_not_visible), style = MaterialTheme.typography.bodySmall)
                 Text(lastSync(device.lastSyncAt), style = MaterialTheme.typography.bodySmall)
                 when (status) {
-                    DirectStatus.Running -> Waiting("Eşitleniyor…")
+                    DirectStatus.Running -> Waiting(string(R.string.syncing))
                     is DirectStatus.Copying -> Copying(status.book)
                     is DirectStatus.Done -> Done(status)
                     is DirectStatus.Failed -> Text(status.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     null -> Unit
                 }
             }
-            TextButton(onClick = onRemove) { Text("Kaldır") }
+            TextButton(onClick = onRemove) { Text(string(R.string.remove)) }
         }
     }
 }
 
 @Composable
 private fun Copying(book: CopiedBook) {
-    val what = if (book.incoming) "Kitap alınıyor (${book.number}/${book.count})" else "Kitap gönderiliyor (${book.number}.)"
+    val what = if (book.incoming) string(R.string.sync_receiving_book, book.number, book.count) else string(R.string.sync_sending_book, book.number)
     Text("$what: ${book.name}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     LinearProgressIndicator(progress = { book.percent / 100f }, modifier = Modifier.fillMaxWidth())
-    Text("Bitene kadar ECReader iki cihazda da açık kalsın.", style = MaterialTheme.typography.bodySmall)
+    Text(string(R.string.sync_keep_open), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
 private fun Done(status: DirectStatus.Done) {
     Text(status.received.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     if (status.books > 0) {
-        Text("${status.books} kitap dosyası alındı.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        Text(plural(R.plurals.sync_books_received, status.books, status.books), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     }
     if (status.noSpace > 0) {
-        Text("Bu cihazda yer olmadığı için ${status.noSpace} kitap alınmadı.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        Text(plural(R.plurals.sync_books_no_space, status.noSpace, status.noSpace), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 
 private fun lastSync(at: Long): String =
-    if (at == 0L) "Henüz eşitlenmedi"
-    else "Son eşitleme: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))
+    if (at == 0L) string(R.string.not_synced_yet)
+    else string(R.string.last_sync, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, AppLanguage.locale).format(Date(at)))

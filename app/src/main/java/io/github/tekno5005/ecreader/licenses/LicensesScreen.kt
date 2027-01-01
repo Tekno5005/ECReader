@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.FittingText
@@ -38,15 +40,15 @@ import kotlinx.coroutines.withContext
 /** Uygulamanın içindeki bir bileşen; [file] lisans metninin `assets` içindeki yoludur. */
 internal class Component(val name: String, val note: String, val file: String)
 
-internal val COMPONENTS = listOf(
+internal val COMPONENTS: List<Component> get() = listOf(
     Component(
         "ECReader",
-        "© 2026 ECReader katkıcıları. GPL-3.0-or-later. Kaynak kod: github.com/Tekno5005/ECReader",
+        string(R.string.license_ecreader),
         "licenses/gpl-3.0.txt",
     ),
-    Component("Readium Kotlin Toolkit, Readium CSS", "EPUB okuyucu. © Readium Foundation. BSD-3-Clause", "licenses/readium.txt"),
+    Component("Readium Kotlin Toolkit, Readium CSS", string(R.string.license_readium), "licenses/readium.txt"),
     Component(
-        "Readium içindeki JavaScript kitaplıkları",
+        string(R.string.license_readium_js),
         "Hammer.js, PixiJS, approx-string-match, css-selector-generator, matchAll, hash.js, object-assign, punycode. MIT",
         "licenses/readium-js.txt",
     ),
@@ -55,31 +57,30 @@ internal val COMPONENTS = listOf(
         "© The Android Open Source Project. Apache-2.0",
         "licenses/apache-2.0.txt",
     ),
-    Component("Kotlin, kotlinx", "© JetBrains s.r.o. ve Kotlin katkıcıları. Apache-2.0", "licenses/apache-2.0.txt"),
+    Component("Kotlin, kotlinx", string(R.string.license_kotlin), "licenses/apache-2.0.txt"),
     Component("Coil, Okio, PhotoView, Timber, Koi", "Apache-2.0", "licenses/apache-2.0.txt"),
-    Component("ECReader eklenti arayüzü (plugin-api)", "Apache-2.0", "licenses/apache-2.0.txt"),
+    Component(string(R.string.license_plugin_api), "Apache-2.0", "licenses/apache-2.0.txt"),
     Component("Protocol Buffers", "© Google Inc. BSD-3-Clause", "licenses/protobuf.txt"),
     Component("jsoup", "© Jonathan Hedley. MIT", "licenses/jsoup.txt"),
-    Component("desugar_jdk_libs", "Java kitaplıkları. GPL-2.0, Classpath Exception ile", "licenses/gpl-2.0-classpath.txt"),
+    Component("desugar_jdk_libs", string(R.string.license_desugar), "licenses/gpl-2.0-classpath.txt"),
     Component(
         "FreeDict English-Turkish 0.3",
-        "Sözlük verisi; Mehmet Ali Vardar, Michael Bunk. © 1999-2017. GPL-2.0-or-later. Burada GPL 3 ile dağıtılır. " +
-            "Kaynak: freedict.org",
+        string(R.string.license_freedict),
         "licenses/gpl-3.0.txt",
     ),
-    Component("Literata", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Literata.txt"),
-    Component("Lora", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Lora.txt"),
-    Component("Atkinson Hyperlegible Next", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-AtkinsonHyperlegibleNext.txt"),
-    Component("Comfortaa", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-Comfortaa.txt"),
-    Component("Pixelify Sans", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-PixelifySans.txt"),
-    Component("Source Serif 4", "Yazı tipi. SIL Open Font License 1.1", "fonts/OFL-SourceSerif4.txt"),
+    Component("Literata", string(R.string.license_font_ofl), "fonts/OFL-Literata.txt"),
+    Component("Lora", string(R.string.license_font_ofl), "fonts/OFL-Lora.txt"),
+    Component("Atkinson Hyperlegible Next", string(R.string.license_font_ofl), "fonts/OFL-AtkinsonHyperlegibleNext.txt"),
+    Component("Comfortaa", string(R.string.license_font_ofl), "fonts/OFL-Comfortaa.txt"),
+    Component("Pixelify Sans", string(R.string.license_font_ofl), "fonts/OFL-PixelifySans.txt"),
+    Component("Source Serif 4", string(R.string.license_font_ofl), "fonts/OFL-SourceSerif4.txt"),
     Component(
         "OpenDyslexic",
-        "Yazı tipi; Abelardo Gonzalez, Bitstream Vera üzerine. CC BY 3.0 ve Bitstream Vera lisansı",
+        string(R.string.license_open_dyslexic),
         "licenses/opendyslexic.txt",
     ),
-    Component("AccessibleDfA", "Yazı tipi. © Orange. SIL Open Font License 1.1", "licenses/accessible-dfa.txt"),
-    Component("iA Writer Duospace", "Yazı tipi; IBM Plex üzerine. SIL Open Font License 1.1", "licenses/ia-writer-duospace.txt"),
+    Component("AccessibleDfA", string(R.string.license_accessible_dfa), "licenses/accessible-dfa.txt"),
+    Component("iA Writer Duospace", string(R.string.license_duospace), "licenses/ia-writer-duospace.txt"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +93,7 @@ fun LicensesScreen(onBack: () -> Unit) {
     AppScaffold(
         topBar = {
             TopAppBar(
-                title = { FittingText(component?.name ?: "Lisanslar") },
+                title = { FittingText(component?.name ?: string(R.string.licenses)) },
                 navigationIcon = { BackButton { if (component != null) opened = null else onBack() } },
             )
         },

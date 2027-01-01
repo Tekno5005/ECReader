@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import java.io.OutputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
@@ -124,7 +126,7 @@ internal object EpubWriter {
         append(XML)
         append("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\">")
         append("<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">$IDENTIFIER</dc:identifier>")
-        append("<dc:title>${escapeXml(book.title.ifBlank { "Kitap" })}</dc:title>")
+        append("<dc:title>${escapeXml(book.title.ifBlank { string(R.string.untitled_book) })}</dc:title>")
         book.author?.let { append("<dc:creator>${escapeXml(it)}</dc:creator>") }
         append("<dc:language>${escapeXml(book.language ?: "und")}</dc:language></metadata><manifest>")
         append("<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>")
@@ -144,9 +146,9 @@ internal object EpubWriter {
     private fun nav(book: DraftBook) = buildString {
         append(XML)
         append("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\">")
-        append("<head><meta charset=\"utf-8\"/><title>İçindekiler</title>")
+        append("<head><meta charset=\"utf-8\"/><title>${escapeXml(string(R.string.contents))}</title>")
         append("<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head>")
-        append("<body><nav epub:type=\"toc\"><h2>İçindekiler</h2>")
+        append("<body><nav epub:type=\"toc\"><h2>${escapeXml(string(R.string.contents))}</h2>")
         var open = 0 // açık <ol> sayısı; her birinin son <li>'si de açıktır
         fun entry(title: String, depth: Int, href: String) {
             // Düzey atlanamaz: üst başlığı olmayan alt bölüm bir düzey yukarı alınır.

@@ -34,8 +34,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import java.io.File
 
 private val PlaceholderColors = listOf(
@@ -173,15 +176,15 @@ private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 /** Dokununca açar, uzun basınca kartı (işlemleri) gösterir. */
 @Composable
 fun BookGridItem(item: LibraryBook, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) =
-    ReadableGridItem(item.book.title, item.progress, "Kitap işlemleri", onClick, onLongClick, modifier) {
+    ReadableGridItem(item.book.title, item.progress, string(R.string.book_actions), onClick, onLongClick, modifier) {
         BookCover(item.book, Modifier.fillMaxWidth(), item.book.format.name)
     }
 
 /** Kapak ızgarasında seri: kitap gibi durur, kapakları üst üstedir ve köşesinde kitap sayısı yazar. */
 @Composable
 fun SeriesGridItem(series: LibraryEntry.Series, onClick: () -> Unit, onLongClick: () -> Unit) =
-    ReadableGridItem(series.title, series.progress, "Seri işlemleri", onClick, onLongClick) {
-        SeriesCover(series, Modifier.fillMaxWidth(), "${series.books.size} kitap")
+    ReadableGridItem(series.title, series.progress, string(R.string.series_actions), onClick, onLongClick) {
+        SeriesCover(series, Modifier.fillMaxWidth(), plural(R.plurals.book_count, series.books.size, series.books.size))
     }
 
 @Composable
@@ -210,7 +213,7 @@ private fun ReadableGridItem(
 /** Kapak ızgarasında raf. */
 @Composable
 fun ShelfGridItem(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClickLabel = "Rafı aç", onClick = onClick)) {
+    Column(Modifier.clickable(onClickLabel = string(R.string.open_shelf), onClick = onClick)) {
         ShelfCover(shelf)
         Text(
             shelf.title,
@@ -226,7 +229,7 @@ fun ShelfGridItem(shelf: LibraryEntry.Shelf, onClick: () -> Unit) {
 @Composable
 fun BookCount(shelf: LibraryEntry.Shelf) {
     Text(
-        "${shelf.items.sumOf { it.books.size }} kitap",
+        plural(R.plurals.book_count, shelf.items.sumOf { it.books.size }, shelf.items.sumOf { it.books.size }),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

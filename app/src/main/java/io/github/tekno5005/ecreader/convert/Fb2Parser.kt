@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.util.Base64
@@ -67,13 +69,13 @@ internal class Fb2Parser(private val xml: XmlPullParser, private val fallbackTit
             }
         } catch (e: XmlPullParserException) {
             // Sonu bozuk dosyada o ana kadar okunan bölümler gösterilir.
-            if (!found || chapters.all { it.body.isBlank() }) throw ConvertException("FB2 dosyası bozuk.")
+            if (!found || chapters.all { it.body.isBlank() }) throw ConvertException(string(R.string.fb2_damaged))
         }
-        if (!found) throw ConvertException("Dosya FB2 biçiminde değil.")
+        if (!found) throw ConvertException(string(R.string.not_fb2))
         flushIds()
         val present = images.mapTo(HashSet()) { it.name }
         val filled = chapters.filter { it.body.isNotBlank() }
-        if (filled.isEmpty()) throw ConvertException("Dosyada metin yok.")
+        if (filled.isEmpty()) throw ConvertException(string(R.string.file_no_text))
         val index = filled.withIndex().associate { (i, c) -> c to i }
         for (chapter in filled) {
             val linked = LINK.replace(chapter.body) { m ->
@@ -141,7 +143,7 @@ internal class Fb2Parser(private val xml: XmlPullParser, private val fallbackTit
         var inline = 0
         var sections = 0
         var heading: StringBuilder? = null
-        if (notes) newChapter("Notlar", 0)
+        if (notes) newChapter(string(R.string.book_notes), 0)
 
         fun emit(tag: String, attributes: String = "") {
             flushIds()

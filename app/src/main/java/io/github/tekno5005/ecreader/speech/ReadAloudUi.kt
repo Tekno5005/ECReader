@@ -36,8 +36,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.Stepper
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Okunan cümlenin rengi; notların sarısından ayrı. */
@@ -68,7 +70,7 @@ fun ReadAloudControls(readAloud: ReadAloud, state: SpeechState?, speed: Double, 
     if (state == null) {
         TextButton(onClick = onStart, shape = MaterialTheme.shapes.small) {
             Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-            Text("Sesli oku")
+            Text(string(R.string.read_aloud_start))
         }
         return
     }
@@ -79,29 +81,29 @@ fun ReadAloudControls(readAloud: ReadAloud, state: SpeechState?, speed: Double, 
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             IconButton(onClick = readAloud::previous) {
-                Icon(Icons.Filled.SkipPrevious, contentDescription = "Önceki cümle")
+                Icon(Icons.Filled.SkipPrevious, contentDescription = string(R.string.previous_sentence))
             }
             IconButton(onClick = readAloud::toggle) {
                 if (state.playing) {
-                    Icon(Icons.Filled.Pause, contentDescription = "Duraklat")
+                    Icon(Icons.Filled.Pause, contentDescription = string(R.string.pause))
                 } else {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Oku")
+                    Icon(Icons.Filled.PlayArrow, contentDescription = string(R.string.play))
                 }
             }
             IconButton(onClick = readAloud::next) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "Sonraki cümle")
+                Icon(Icons.Filled.SkipNext, contentDescription = string(R.string.next_sentence))
             }
             IconButton(onClick = readAloud::stop) {
-                Icon(Icons.Filled.Close, contentDescription = "Sesli okumayı kapat")
+                Icon(Icons.Filled.Close, contentDescription = string(R.string.read_aloud_close))
             }
         }
         fun step(by: Int) = readAloud.setSpeed(((speed * 10).roundToInt() + by) / 10.0)
         Stepper(
-            "Okuma hızı",
+            string(R.string.speech_speed),
             onPrevious = if (speed > MIN_SPEED + 0.01) ({ step(-1) }) else null,
             onNext = if (speed < MAX_SPEED - 0.01) ({ step(1) }) else null,
         ) {
-            Text("Hız: ${String.format(Locale.forLanguageTag("tr"), "%.1f", speed)}", style = MaterialTheme.typography.bodyLarge)
+            Text(string(R.string.speech_speed_value, String.format(AppLanguage.locale, "%.1f", speed)), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -124,7 +126,7 @@ private fun InstallVoice() {
                 }
             }
         },
-    ) { Text("Ses yükle") }
+    ) { Text(string(R.string.install_voice)) }
 }
 
 private const val MIN_SPEED = 0.5

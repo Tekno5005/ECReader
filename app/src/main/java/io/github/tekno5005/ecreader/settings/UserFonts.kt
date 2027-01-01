@@ -16,8 +16,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.fileName
 import io.github.tekno5005.ecreader.data.openForReading
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,7 +63,7 @@ class UserFonts(private val context: Context) {
             val missing = missingLetters(copy) ?: throw FontException(NOT_A_FONT)
             withContext(Dispatchers.IO) {
                 dir.mkdirs()
-                if (!copy.renameTo(file(font))) throw FontException("Yazı tipi kaydedilemedi.")
+                if (!copy.renameTo(file(font))) throw FontException(string(R.string.font_not_saved))
             }
             _all.value = (_all.value + font).sortedBy { it.name }
             return font to missing
@@ -78,7 +80,7 @@ class UserFonts(private val context: Context) {
     private fun copyTo(target: File, document: Uri): UserFont {
         try {
             val font = UserFont(fontName(document))
-            if (font in _all.value) throw FontException("“${font.name}” zaten ekli.")
+            if (font in _all.value) throw FontException(string(R.string.font_already_added, font.name))
             ParcelFileDescriptor.AutoCloseInputStream(context.contentResolver.openForReading(document)).use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -87,16 +89,16 @@ class UserFonts(private val context: Context) {
                         val n = input.read(buffer)
                         if (n < 0) break
                         size += n
-                        if (size > MAX_BYTES) throw FontException("Dosya çok büyük; en çok 20 MB olabilir.")
+                        if (size > MAX_BYTES) throw FontException(string(R.string.font_too_large))
                         output.write(buffer, 0, n)
                     }
                 }
             }
             return font
         } catch (e: IOException) {
-            throw FontException("Dosya okunamadı: ${e.message}")
+            throw FontException(string(R.string.file_unreadable_reason, e.message))
         } catch (e: SecurityException) {
-            throw FontException("Dosyayı okuma izni alınamadı.")
+            throw FontException(string(R.string.file_permission_failed))
         }
     }
 
@@ -137,7 +139,7 @@ class UserFonts(private val context: Context) {
         val name = context.contentResolver.fileName(document).substringBeforeLast('.')
             .map { if (it.isLetterOrDigit() || it in "-_") it else ' ' }.joinToString("")
             .replace(Regex(" +"), " ").trim().take(MAX_NAME).trim()
-        return name.ifEmpty { throw FontException("Dosyanın adında harf yok. Yeniden adlandırıp tekrar seçin.") }
+        return name.ifEmpty { throw FontException(string(R.string.font_no_letters)) }
     }
 
     /**
@@ -185,7 +187,7 @@ class UserFonts(private val context: Context) {
     private companion object {
         const val MAX_BYTES = 20 * 1024 * 1024
         const val MAX_NAME = 60
-        const val NOT_A_FONT = "Bu dosya kullanılabilir bir yazı tipi değil. TTF veya OTF dosyası seçin."
+        val NOT_A_FONT get() = string(R.string.not_a_font)
         const val ORIGIN = "https://ecreader.invalid/"
 
         /** Yazı tipinde olmayan harfin genişliği yedek yazı tipinden gelir, yedek değişince değişir. */

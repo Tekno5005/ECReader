@@ -45,11 +45,15 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.AnnotationRepository
 import io.github.tekno5005.ecreader.data.LeftoverBook
 import io.github.tekno5005.ecreader.data.Leftovers
+import io.github.tekno5005.ecreader.data.shownPlace
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
@@ -73,7 +77,7 @@ fun LeftoverNotesScreen(annotations: AnnotationRepository, onBack: () -> Unit) {
 
     AppScaffold(
         topBar = {
-            TopAppBar(title = { FittingText("Kalan notlar") }, navigationIcon = { BackButton(onBack) })
+            TopAppBar(title = { FittingText(string(R.string.leftover_notes)) }, navigationIcon = { BackButton(onBack) })
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -86,17 +90,15 @@ fun LeftoverNotesScreen(annotations: AnnotationRepository, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        "Şu klasörlerin tamamı okunamadı: ${found.folders.joinToString()}.\n\nKitaplar orada duruyor olabilir; notları " +
-                            "yanlışlıkla silinmesin diye liste gösterilmiyor. Kart takılı değilse takıp yeniden deneyin; klasör artık " +
-                            "yoksa Ayarlar → Klasörler'den kaldırın.",
+                        string(R.string.leftovers_unreadable_folders, found.folders.joinToString()),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { loads++ }) { Text("Yeniden dene") }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { loads++ }) { Text(string(R.string.try_again)) }
                 }
                 is Leftovers.Found -> if (found.books.isEmpty()) {
                     Text(
-                        "Kalan not yok.\n\nKütüphanede olmayan bir kitabın yer imi, notu ya da vurgusu kalırsa burada görünür.",
+                        string(R.string.no_leftovers),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center).padding(32.dp),
@@ -106,7 +108,7 @@ fun LeftoverNotesScreen(annotations: AnnotationRepository, onBack: () -> Unit) {
                         scope.launch {
                             val count = annotations.forget(items)
                             loads++
-                            snackbar.showSnackbar("$count kayıt silindi.")
+                            snackbar.showSnackbar(plural(R.plurals.records_deleted, count, count))
                         }
                     }
                 }
@@ -125,16 +127,14 @@ private fun LeftoverList(books: List<LeftoverBook>, onDelete: (List<AnnotationEn
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 16.dp)) {
             item {
                 Text(
-                    "Bu kitaplar kütüphanede yok ama kayıtları duruyor. Dosyası silinen, başka yere taşınan, klasörü kaldırılan ya da " +
-                        "yalnızca başka cihazınızda olan kitaplar burada görünür. Kitabı yeniden ekleyecekseniz silmeyin; dosya geri " +
-                        "gelince notları kendiliğinden bağlanır.",
+                    string(R.string.leftovers_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             item {
-                CheckRow("Tümünü seç", chosen.size == books.size, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { on ->
+                CheckRow(string(R.string.select_all), chosen.size == books.size, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { on ->
                     chosen = if (on) books.map { it.key }.toSet() else emptySet()
                 }
             }
@@ -148,14 +148,14 @@ private fun LeftoverList(books: List<LeftoverBook>, onDelete: (List<AnnotationEn
             onClick = { confirm = true },
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
-            Text(if (chosenBooks.isEmpty()) "Silinecek kitabı seçin" else "Seçilenleri sil (${chosenBooks.sumOf { it.items.size }} kayıt)")
+            Text(if (chosenBooks.isEmpty()) string(R.string.choose_leftovers) else plural(R.plurals.delete_chosen_records, chosenBooks.sumOf { it.items.size }, chosenBooks.sumOf { it.items.size }))
         }
     }
 
     if (confirm) {
         ConfirmDialog(
-            title = "Kayıtlar silinsin mi?",
-            confirm = "Sil",
+            title = string(R.string.delete_records_title),
+            confirm = string(R.string.delete),
             danger = true,
             onConfirm = {
                 confirm = false
@@ -165,8 +165,7 @@ private fun LeftoverList(books: List<LeftoverBook>, onDelete: (List<AnnotationEn
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Bu işlem geri alınamaz; kitap sonradan eklense de kayıtları geri gelmez. Eşitlediğiniz diğer cihazlardaki " +
-                        "kayıtlara dokunulmaz.",
+                    string(R.string.delete_records_text),
                     color = MaterialTheme.colorScheme.error,
                 )
                 chosenBooks.forEach { Text("${it.name()}: ${it.counts()}") }
@@ -188,7 +187,7 @@ private fun LeftoverRow(book: LeftoverBook, checked: Boolean, onChange: (Boolean
             Text(book.name(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(book.counts(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             // Adı bilinmeyen kitap içeriğinden tanınsın.
-            book.items.mapNotNull { it.note ?: it.quote ?: it.label }.filter { it.isNotBlank() }.take(3).forEach {
+            book.items.mapNotNull { it.note ?: it.quote ?: it.label?.let(::shownPlace) }.filter { it.isNotBlank() }.take(3).forEach {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,
@@ -204,12 +203,12 @@ private fun LeftoverRow(book: LeftoverBook, checked: Boolean, onChange: (Boolean
 
 /** Kitabın adı; kayda yazılmamışsa parmak izinin başındaki dosya boyutu. */
 private fun LeftoverBook.name(): String =
-    title ?: listOfNotNull("Adı bilinmeyen kitap", key.substringBefore('-').toLongOrNull()?.let(::formatSize)).joinToString(", ")
+    title ?: listOfNotNull(string(R.string.unnamed_book), key.substringBefore('-').toLongOrNull()?.let(::formatSize)).joinToString(", ")
 
 private fun LeftoverBook.counts(): String {
     val bookmarks = items.count { it.kind == AnnotationKind.BOOKMARK }
     val notes = items.count { it.kind == AnnotationKind.NOTE }
     val highlights = items.size - bookmarks - notes
-    return listOf(bookmarks to "yer imi", notes to "not", highlights to "vurgu")
-        .filter { (count, _) -> count > 0 }.joinToString(", ") { (count, name) -> "$count $name" }
+    return listOf(bookmarks to R.plurals.bookmark_count, notes to R.plurals.note_count, highlights to R.plurals.highlight_count)
+        .filter { (count, _) -> count > 0 }.joinToString(", ") { (count, name) -> plural(name, count, count) }
 }

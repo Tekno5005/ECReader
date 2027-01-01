@@ -24,6 +24,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.tekno5005.ecreader.AppActivity
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,7 +49,7 @@ class ReadAloudService : Service() {
         super.onCreate()
         readAloud = AppContainer.of(this).readAloud
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Sesli okuma", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, string(R.string.read_aloud), NotificationManager.IMPORTANCE_LOW),
         )
         session = MediaSession(this, "ECReader").apply {
             setCallback(object : MediaSession.Callback() {
@@ -99,7 +101,7 @@ class ReadAloudService : Service() {
         session.setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Sesli okuma")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, string(R.string.read_aloud))
                 .build(),
         )
         session.setPlaybackState(
@@ -108,7 +110,7 @@ class ReadAloudService : Service() {
                     PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
                         PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP,
                 )
-                .addCustomAction(ACTION_CLOSE, "Kapat", android.R.drawable.ic_menu_close_clear_cancel)
+                .addCustomAction(ACTION_CLOSE, string(R.string.close), android.R.drawable.ic_menu_close_clear_cancel)
                 .setState(
                     if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                     PlaybackState.PLAYBACK_POSITION_UNKNOWN,
@@ -123,20 +125,20 @@ class ReadAloudService : Service() {
         Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
             .setContentTitle(title)
-            .setContentText("Sesli okuma")
+            .setContentText(string(R.string.read_aloud))
             .setContentIntent(openApp())
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(playing)
-            .addAction(action(android.R.drawable.ic_media_previous, "Önceki cümle", ACTION_PREVIOUS))
+            .addAction(action(android.R.drawable.ic_media_previous, string(R.string.previous_sentence), ACTION_PREVIOUS))
             .addAction(
                 if (playing) {
-                    action(android.R.drawable.ic_media_pause, "Duraklat", ACTION_TOGGLE)
+                    action(android.R.drawable.ic_media_pause, string(R.string.pause), ACTION_TOGGLE)
                 } else {
-                    action(android.R.drawable.ic_media_play, "Oku", ACTION_TOGGLE)
+                    action(android.R.drawable.ic_media_play, string(R.string.play), ACTION_TOGGLE)
                 },
             )
-            .addAction(action(android.R.drawable.ic_media_next, "Sonraki cümle", ACTION_NEXT))
-            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, "Kapat", ACTION_CLOSE))
+            .addAction(action(android.R.drawable.ic_media_next, string(R.string.next_sentence), ACTION_NEXT))
+            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, string(R.string.close), ACTION_CLOSE))
             .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()
 

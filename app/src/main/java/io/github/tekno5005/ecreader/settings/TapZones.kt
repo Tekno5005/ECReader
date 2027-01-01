@@ -5,12 +5,19 @@
  */
 package io.github.tekno5005.ecreader.settings
 
+import androidx.annotation.StringRes
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
+
 /** Sayfaya dokununca olan. */
-enum class TapAction(val label: String) {
-    PREVIOUS("Önceki sayfa"),
-    MENU("Menü"),
-    NEXT("Sonraki sayfa"),
-    NONE("Boş"),
+enum class TapAction(@param:StringRes private val labelId: Int) {
+    PREVIOUS(R.string.tap_previous),
+    MENU(R.string.tap_menu),
+    NEXT(R.string.tap_next),
+    NONE(R.string.tap_none),
+    ;
+
+    val label: String get() = string(labelId)
 }
 
 /**

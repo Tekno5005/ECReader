@@ -87,10 +87,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.FolderEntity
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
 import io.github.tekno5005.ecreader.data.treeRoot
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugins.PluginKind
 import io.github.tekno5005.ecreader.plugins.PluginRepository
 import io.github.tekno5005.ecreader.plugins.studyLauncher
@@ -259,7 +261,7 @@ fun LibraryScreen(
                 ExtendedFloatingActionButton(
                     onClick = { pickFolder.launch(null) },
                     icon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
-                    text = { Text("Klasör ekle") },
+                    text = { Text(string(R.string.add_folder)) },
                 )
             }
         },
@@ -273,10 +275,10 @@ fun LibraryScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (novelsEnabled) PluginButton("Web romanlar", Icons.Filled.TravelExplore.takeIf { icons }, onOpenNovels)
-                    if (mangaEnabled) PluginButton("Manga", Icons.Filled.AutoStories.takeIf { icons }, onOpenManga)
+                    if (novelsEnabled) PluginButton(string(R.string.web_novels), Icons.Filled.TravelExplore.takeIf { icons }, onOpenNovels)
+                    if (mangaEnabled) PluginButton(string(R.string.manga), Icons.Filled.AutoStories.takeIf { icons }, onOpenManga)
                     if (studyEnabled) {
-                        PluginButton("Çalış", Icons.Filled.School.takeIf { icons }) {
+                        PluginButton(string(R.string.study), Icons.Filled.School.takeIf { icons }) {
                             scope.launch { container.plugins.studyPlugin()?.let(openStudy) }
                         }
                     }
@@ -291,14 +293,14 @@ fun LibraryScreen(
                 when {
                     !state.loaded -> Unit
                     state.folders.isEmpty() -> EmptyMessage(
-                        "Henüz klasör eklenmedi.\nKitaplarınızın (PDF, EPUB, TXT, FB2, CBZ, DOCX, XLSX, PPTX) olduğu bir klasör seçin.",
-                        action = "Klasör seç",
+                        string(R.string.library_no_folders),
+                        action = string(R.string.choose_folder),
                         onAction = { pickFolder.launch(null) },
                     )
-                    state.entries.isEmpty() && state.query.isNotBlank() -> EmptyMessage("\"${state.query}\" için sonuç yok.")
+                    state.entries.isEmpty() && state.query.isNotBlank() -> EmptyMessage(string(R.string.no_results_for, state.query))
                     state.entries.isEmpty() && state.filter != LibraryFilter.All -> EmptyMessage(state.filter.emptyText())
                     state.entries.isEmpty() -> EmptyMessage(
-                        "Eklenen klasörlerde kitap bulunamadı.\nYenilemek için aşağı çekin.",
+                        string(R.string.library_no_books),
                     )
                     else -> Books(
                         state = state,
@@ -416,14 +418,13 @@ fun LibraryScreen(
     }
     writeRequest?.let { request ->
         ConfirmDialog(
-            title = "Silme izni gerekiyor",
-            confirm = "Klasörü seç",
+            title = string(R.string.delete_permission_title),
+            confirm = string(R.string.choose_the_folder),
             onConfirm = { pickWriteFolder.launch(folderStartUri(request.folder)) },
             onDismiss = vm::cancelWriteRequest,
         ) {
             Text(
-                "ECReader bu klasörü yalnızca okuyabiliyor. Açılacak ekranda aynı klasörü " +
-                    "(\u201c${request.folder.displayName}\u201d) seçip izin verince dosya silinir.",
+                string(R.string.delete_permission_text, request.folder.displayName),
             )
         }
     }
@@ -436,7 +437,7 @@ fun LibraryMessages(vm: LibraryViewModel, snackbar: SnackbarHostState) {
         vm.messages.collect { message ->
             val result = snackbar.showSnackbar(
                 message.text,
-                actionLabel = message.undo?.let { "Geri al" },
+                actionLabel = message.undo?.let { string(R.string.undo) },
                 duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) message.undo?.invoke()
@@ -465,11 +466,11 @@ private fun LibraryTopBar(
         navigationIcon = {
             if (searching) {
                 IconButton(onClick = { onSearchChange(false) }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Aramayı kapat")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = string(R.string.close_search))
                 }
             } else if (shelf != null) {
                 IconButton(onClick = { vm.setFilter(LibraryFilter.All) }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kütüphaneye dön")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = string(R.string.back_to_library))
                 }
             }
         },
@@ -484,12 +485,12 @@ private fun LibraryTopBar(
                 TextField(
                     value = text,
                     onValueChange = ::search,
-                    placeholder = { FittingText("Başlık veya dosya adı") },
+                    placeholder = { FittingText(string(R.string.search_hint)) },
                     singleLine = true,
                     trailingIcon = {
                         if (text.isNotEmpty()) {
                             IconButton(onClick = { search("") }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Temizle")
+                                Icon(Icons.Filled.Close, contentDescription = string(R.string.clear))
                             }
                         }
                     },
@@ -500,38 +501,38 @@ private fun LibraryTopBar(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                FittingText(shelf?.name ?: "Kütüphane")
+                FittingText(shelf?.name ?: string(R.string.library))
             }
         },
         actions = {
             if (!searching) {
                 IconButton(onClick = { onSearchChange(true) }) {
-                    Icon(Icons.Filled.Search, contentDescription = "Ara")
+                    Icon(Icons.Filled.Search, contentDescription = string(R.string.search))
                 }
                 IconButton(onClick = vm::toggleViewMode) {
                     if (state.viewMode == LibraryViewMode.GRID) {
-                        Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "Liste görünümü")
+                        Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = string(R.string.list_view))
                     } else {
-                        Icon(Icons.Filled.GridView, contentDescription = "Izgara görünümü")
+                        Icon(Icons.Filled.GridView, contentDescription = string(R.string.grid_view))
                     }
                 }
                 if (shelf != null) {
                     IconButton(onClick = { onEditShelf(shelf) }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Rafı düzenle")
+                        Icon(Icons.Filled.Edit, contentDescription = string(R.string.edit_shelf))
                     }
                     IconButton(onClick = { onDeleteShelf(shelf) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Rafı sil")
+                        Icon(Icons.Filled.Delete, contentDescription = string(R.string.delete_shelf))
                     }
                     return@TopAppBar
                 }
                 Box {
                     IconButton(onClick = { sortMenu = true }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sırala")
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = string(R.string.sort))
                     }
                     ChoiceMenu(sortMenu, { sortMenu = false }, LibrarySort.entries, state.sort, { it.label }, onSelect = vm::setSort)
                 }
                 IconButton(onClick = onSettings) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Ayarlar")
+                    Icon(Icons.Filled.Settings, contentDescription = string(R.string.settings))
                 }
             }
         },
@@ -561,12 +562,12 @@ private fun RowScope.PluginButton(label: String, icon: ImageVector?, onClick: ()
 @Composable
 private fun FilterRow(state: LibraryUiState, onFilter: (LibraryFilter) -> Unit) {
     val filters = buildList {
-        add(LibraryFilter.All to "Tümü")
-        add(LibraryFilter.Favorites to "Favoriler")
-        add(LibraryFilter.ToRead to "Okunacaklar")
-        add(LibraryFilter.Finished to "Okundu")
+        add(LibraryFilter.All to string(R.string.filter_all))
+        add(LibraryFilter.Favorites to string(R.string.filter_favorites))
+        add(LibraryFilter.ToRead to string(R.string.filter_to_read))
+        add(LibraryFilter.Finished to string(R.string.finished))
         if (state.hiddenCount > 0 || state.filter == LibraryFilter.Hidden) {
-            add(LibraryFilter.Hidden to "Kaldırılanlar (${state.hiddenCount})")
+            add(LibraryFilter.Hidden to string(R.string.filter_removed, state.hiddenCount))
         }
     }
     LazyRow(
@@ -586,11 +587,11 @@ private fun FilterRow(state: LibraryUiState, onFilter: (LibraryFilter) -> Unit) 
 
 private fun LibraryFilter.emptyText() = when (this) {
     LibraryFilter.All -> ""
-    LibraryFilter.Favorites -> "Favori kitap yok.\nEklemek için kitap kartındaki yıldıza dokunun."
-    LibraryFilter.ToRead -> "Okunacaklar listesi boş.\nEklemek için kitap kartındaki kaleme dokunup \u201cOkunacak\u201d kutusunu işaretleyin."
-    LibraryFilter.Finished -> "Okundu işaretli kitap yok."
-    is LibraryFilter.Shelf -> "Bu raf boş."
-    LibraryFilter.Hidden -> "Kaldırılan kitap yok."
+    LibraryFilter.Favorites -> string(R.string.no_favorites)
+    LibraryFilter.ToRead -> string(R.string.no_to_read)
+    LibraryFilter.Finished -> string(R.string.no_finished)
+    is LibraryFilter.Shelf -> string(R.string.shelf_empty)
+    LibraryFilter.Hidden -> string(R.string.no_removed)
 }
 
 /** Kapaklar (ızgara) ya da kartlar (liste); kartlar geniş ekranda (açık katlanabilir, tablet) iki sütundur. */
@@ -620,7 +621,7 @@ private fun Books(
                 ContinueReadingRow(state.continueReading, actions, onLongPress, horizontalPadding = inset)
             }
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                SectionTitle("Tüm kitaplar (${state.allBooks.size})", Modifier.padding(start = inset, end = inset, top = 8.dp))
+                SectionTitle(string(R.string.all_books, state.allBooks.size), Modifier.padding(start = inset, end = inset, top = 8.dp))
             }
         }
         items(state.entries, key = { it.key }, contentType = { it::class }) { entry ->
@@ -662,7 +663,7 @@ private fun ContinueReadingRow(
     horizontalPadding: Dp,
 ) {
     Column {
-        SectionTitle("Okumaya devam et", Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp))
+        SectionTitle(string(R.string.continue_reading), Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

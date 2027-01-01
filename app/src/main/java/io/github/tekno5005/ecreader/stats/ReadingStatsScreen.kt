@@ -47,11 +47,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AppDatabase
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
+import java.time.format.FormatStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.DayOfWeek
@@ -60,16 +65,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 private const val CHART_DAYS = 7
 private const val GRID_DAYS = 90
 private val WideScreen = 600.dp
 private val CardGap = 12.dp
 private val CellGap = 3.dp
-
-private val Turkish = Locale.forLanguageTag("tr")
-private val FullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Turkish)
 
 /** Etkinlik tablosunda rengin koyulaştığı dakikalar. */
 private val LevelMinutes = listOf(1L, 15L, 30L, 60L)
@@ -80,8 +81,8 @@ private fun observeStats(database: AppDatabase): Flow<ReadingStats> =
     }
 
 private fun formatMinutes(minutes: Long): String = listOfNotNull(
-    "${minutes / 60} sa".takeIf { minutes >= 60 },
-    "${minutes % 60} dk".takeIf { minutes < 60 || minutes % 60 > 0 },
+    string(R.string.duration_hours, minutes / 60).takeIf { minutes >= 60 },
+    string(R.string.duration_minutes, minutes % 60).takeIf { minutes < 60 || minutes % 60 > 0 },
 ).joinToString(" ")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +92,7 @@ fun ReadingStatsScreen(database: AppDatabase, onBack: () -> Unit) {
     val stats by remember(database) { observeStats(database) }.collectAsStateWithLifecycle(initialValue = null)
     AppScaffold(
         topBar = {
-            TopAppBar(title = { FittingText("Okuma istatistikleri") }, navigationIcon = { BackButton(onBack) })
+            TopAppBar(title = { FittingText(string(R.string.stats)) }, navigationIcon = { BackButton(onBack) })
         },
     ) { padding ->
         val loaded = stats ?: return@AppScaffold
@@ -105,8 +106,7 @@ fun ReadingStatsScreen(database: AppDatabase, onBack: () -> Unit) {
                     Numbers(loaded, wide)
                     if (loaded.firstDay == null) NoRecordYet() else Charts(loaded, wide)
                     Text(
-                        "Kitap ekranda açıkken geçen süre sayılır; ekrana ${ReadingTimer.IDLE_MS / 60_000} dakika dokunulmazsa " +
-                            "sayaç durur. Ekran kapalıyken dinlemek sayılmaz.",
+                        string(R.string.stats_hint, ReadingTimer.IDLE_MS / 60_000),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -131,20 +131,19 @@ private fun StatsCard(modifier: Modifier, content: @Composable ColumnScope.() ->
 private fun NoRecordYet() {
     StatsCard(Modifier.fillMaxWidth()) {
         Text(
-            "Henüz kayıtlı okuma süresi yok. Süre bu sayfa eklendikten sonra sayılmaya başladı; daha önce okuduklarınız " +
-                "burada görünmez. Kitap okudukça son 7 ve 90 günün dökümü burada çıkar.",
+            string(R.string.stats_no_record),
         )
     }
 }
 
 @Composable
 private fun Numbers(stats: ReadingStats, wide: Boolean) {
-    val since = stats.firstDay?.format(FullDate)
+    val since = stats.firstDay?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(AppLanguage.locale))
     val cards: List<@Composable RowScope.() -> Unit> = listOf(
-        { NumberCard("${stats.finishedBooks}", "Okunan kitap", "“Okundu” işaretli kitaplar") },
-        { NumberCard(since?.let { formatMinutes(stats.totalMinutes) }, "Toplam süre", since?.let { "$it tarihinden beri" }) },
-        { NumberCard(since?.let { formatMinutes(stats.averageMinutes) }, "Günlük ortalama", since?.let { "Okunmayan günler dahil" }) },
-        { NumberCard(since?.let { "${stats.streak} gün" }, "Okuma serisi", since?.let { "Art arda okunan günler" }) },
+        { NumberCard("${stats.finishedBooks}", string(R.string.stats_books), string(R.string.stats_books_detail)) },
+        { NumberCard(since?.let { formatMinutes(stats.totalMinutes) }, string(R.string.stats_total), since?.let { string(R.string.stats_since, it) }) },
+        { NumberCard(since?.let { formatMinutes(stats.averageMinutes) }, string(R.string.stats_average), since?.let { string(R.string.stats_average_detail) }) },
+        { NumberCard(since?.let { plural(R.plurals.days, stats.streak, stats.streak) }, string(R.string.stats_streak), since?.let { string(R.string.stats_streak_detail) }) },
     )
     for (row in cards.chunked(if (wide) 4 else 2)) {
         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(CardGap)) { row.forEach { it() } }
@@ -188,7 +187,7 @@ private fun WeekChart(stats: ReadingStats, modifier: Modifier) {
     val days = List(CHART_DAYS) { stats.today.minusDays((CHART_DAYS - 1 - it).toLong()) }
     val longest = days.maxOf { stats.minutes(it) ?: 0 }.coerceAtLeast(1)
     StatsCard(modifier) {
-        ChartTitle("Son $CHART_DAYS gün", "dakika")
+        ChartTitle(plural(R.plurals.last_days, CHART_DAYS, CHART_DAYS), string(R.string.minutes_unit))
         Row(Modifier.weight(1f)) {
             for (day in days) DayBar(day, stats.minutes(day), longest, today = day == stats.today)
         }
@@ -198,7 +197,8 @@ private fun WeekChart(stats: ReadingStats, modifier: Modifier) {
 /** @param minutes null = o gün kayıt yoktu */
 @Composable
 private fun RowScope.DayBar(day: LocalDate, minutes: Long?, longest: Long, today: Boolean) {
-    val spoken = "${day.dayOfWeek.getDisplayName(TextStyle.FULL, Turkish)}, ${minutes?.let { "$it dakika" } ?: "kayıt yok"}"
+    val spoken = day.dayOfWeek.getDisplayName(TextStyle.FULL, AppLanguage.locale) + ", " +
+        (minutes?.let { plural(R.plurals.minutes_spoken, it.toInt(), it) } ?: string(R.string.no_record))
     val height = (minutes ?: 0).toFloat() / longest
     Column(
         Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken },
@@ -214,7 +214,7 @@ private fun RowScope.DayBar(day: LocalDate, minutes: Long?, longest: Long, today
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         FittingText(
-            if (today) "Bugün" else day.dayOfWeek.shortName(),
+            if (today) string(R.string.today) else day.dayOfWeek.shortName(),
             style = MaterialTheme.typography.labelMedium,
             color = if (today) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
@@ -230,16 +230,16 @@ private fun ActivityGrid(stats: ReadingStats, modifier: Modifier) {
     val mondays = List((ChronoUnit.DAYS.between(firstMonday, stats.today) / 7).toInt() + 1) { firstMonday.plusWeeks(it.toLong()) }
     val readDays = (0L until GRID_DAYS).count { (stats.minutes(stats.today.minusDays(it)) ?: 0) > 0 }
     StatsCard(modifier) {
-        ChartTitle("Son $GRID_DAYS gün", "$readDays gün okundu")
+        ChartTitle(plural(R.plurals.last_days, GRID_DAYS, GRID_DAYS), plural(R.plurals.days_read, readDays, readDays))
         Column(
-            Modifier.clearAndSetSemantics { contentDescription = "Son $GRID_DAYS günün $readDays gününde okundu" },
+            Modifier.clearAndSetSemantics { contentDescription = plural(R.plurals.stats_grid_spoken, readDays, GRID_DAYS, readDays) },
             verticalArrangement = Arrangement.spacedBy(CellGap),
         ) {
             GridRow("") {
                 // Ayın adı, birinci gününün bulunduğu haftanın üstündedir.
                 for (monday in mondays) {
                     val month = monday.plusDays(6).takeIf { it.dayOfMonth <= 7 && it <= stats.today.plusDays(6) }
-                    MonthName(month?.month?.getDisplayName(TextStyle.SHORT, Turkish).orEmpty())
+                    MonthName(month?.month?.getDisplayName(TextStyle.SHORT, AppLanguage.locale).orEmpty())
                 }
             }
             for (weekday in DayOfWeek.entries) {
@@ -302,10 +302,10 @@ private fun DayCell(minutes: Long?, modifier: Modifier) {
 @Composable
 private fun Legend(stats: ReadingStats, first: LocalDate) {
     FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (stats.minutes(first) == null) LegendItem(null, "kayıt yok")
+        if (stats.minutes(first) == null) LegendItem(null, string(R.string.no_record))
         LegendItem(0, "0")
         LevelMinutes.forEachIndexed { i, minutes ->
-            LegendItem(minutes, LevelMinutes.getOrNull(i + 1)?.let { "$minutes–${it - 1}" } ?: "$minutes+ dk")
+            LegendItem(minutes, LevelMinutes.getOrNull(i + 1)?.let { "$minutes–${it - 1}" } ?: string(R.string.minutes_and_more, minutes))
         }
     }
 }
@@ -318,4 +318,4 @@ private fun LegendItem(minutes: Long?, text: String) {
     }
 }
 
-private fun DayOfWeek.shortName(): String = getDisplayName(TextStyle.SHORT, Turkish)
+private fun DayOfWeek.shortName(): String = getDisplayName(TextStyle.SHORT, AppLanguage.locale)

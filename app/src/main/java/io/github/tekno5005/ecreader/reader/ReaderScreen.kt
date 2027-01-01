@@ -20,8 +20,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.library.shareBook
 import io.github.tekno5005.ecreader.reader.epub.EpubReaderScreen
 import io.github.tekno5005.ecreader.reader.epub.EpubReaderViewModel
@@ -55,7 +57,7 @@ fun ReaderScreen(bookId: Long, container: AppContainer, onBack: () -> Unit) {
         Lookup.Loading -> Box(Modifier.fillMaxSize()) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
-        Lookup.Missing -> ReaderMessage("Kitap bulunamadı.", onBack)
+        Lookup.Missing -> ReaderMessage(string(R.string.book_not_found), onBack)
         is Lookup.Found -> {
             // Renk ayarı okunmadan kitap açılmaz; yoksa bir an başka renkte görünür.
             val pageColor = pageColors?.getValue(l.book.format) ?: return

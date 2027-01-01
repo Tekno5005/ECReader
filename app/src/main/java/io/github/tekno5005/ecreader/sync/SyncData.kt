@@ -7,6 +7,7 @@ package io.github.tekno5005.ecreader.sync
 
 import android.os.Build
 import androidx.room.withTransaction
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationEntity
 import io.github.tekno5005.ecreader.data.AppDatabase
 import io.github.tekno5005.ecreader.data.BookMarksEntity
@@ -22,6 +23,7 @@ import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.data.alignSeriesShelves
 import io.github.tekno5005.ecreader.data.isNewer
 import io.github.tekno5005.ecreader.data.withNewerMarks
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONException
@@ -37,7 +39,7 @@ data class Received(val positions: Int = 0, val words: Int = 0, val marks: Int =
     operator fun plus(other: Received) = Received(positions + other.positions, words + other.words, marks + other.marks)
 
     /** Ekranda gösterilir. */
-    val summary: String get() = "$positions konum, $words kelime/yer imi/not, $marks raf/işaret değişikliği alındı."
+    val summary: String get() = string(R.string.sync_summary, positions, words, marks)
 }
 
 /**
@@ -235,7 +237,7 @@ class SyncData(private val db: AppDatabase) {
         val dao = db.bookMarksDao()
         var changed = 0
         records.forEachObject { o ->
-            val name = o.getString("name").ifBlank { throw JSONException("Adsız raf") }
+            val name = o.getString("name").ifBlank { throw JSONException(string(R.string.sync_shelf_unnamed)) }
             val deleted = o.getBoolean("deleted")
             val updatedAt = o.getLong("updatedAt")
             val local = dao.shelfByName(name)
@@ -274,7 +276,7 @@ class SyncData(private val db: AppDatabase) {
     private suspend fun mergeReadingDays(records: JSONArray) {
         records.forEachObject { o ->
             val item = ReadingDayEntity(o.getString("device"), o.getLong("day"), o.getLong("millis"))
-            if (item.device.isBlank() || item.day !in 0..MAX_DAY || item.millis !in 0..MAX_DAY_MS) throw JSONException("Geçersiz okuma süresi")
+            if (item.device.isBlank() || item.day !in 0..MAX_DAY || item.millis !in 0..MAX_DAY_MS) throw JSONException(string(R.string.sync_reading_time_invalid))
             db.readingDaysDao().merge(item)
         }
     }
@@ -317,7 +319,7 @@ class SyncData(private val db: AppDatabase) {
 
         /** @throws JSONException cihaza özgü "uri:" anahtarı; başka cihazda bir şey göstermez */
         fun of(key: String): String {
-            if (key.isEmpty() || key.startsWith("uri:")) throw JSONException("Geçersiz kitap anahtarı")
+            if (key.isEmpty() || key.startsWith("uri:")) throw JSONException(string(R.string.sync_key_invalid))
             return newKeys[key] ?: key
         }
     }
@@ -327,13 +329,13 @@ class SyncData(private val db: AppDatabase) {
     /** SQLite çok uzun bir satırı bir daha okuyamaz; böyle bir kayıt veritabanına girmez. */
     private fun JSONObject.requireShortTexts() {
         for (name in keys()) {
-            if ((opt(name) as? String)?.let { it.length > MAX_TEXT } == true) throw JSONException("Çok uzun: $name")
+            if ((opt(name) as? String)?.let { it.length > MAX_TEXT } == true) throw JSONException(string(R.string.sync_text_too_long, name))
         }
     }
 
     private fun JSONObject.progress(): Float {
         val value = optDouble("progress", 0.0).toFloat()
-        if (value.isNaN()) throw JSONException("Geçersiz ilerleme")
+        if (value.isNaN()) throw JSONException(string(R.string.sync_progress_invalid))
         return value.coerceIn(0f, 1f)
     }
 

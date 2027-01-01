@@ -10,7 +10,9 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.openForReading
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.readium.r2.shared.util.AbsoluteUrl
@@ -56,7 +58,7 @@ class SafFileResource private constructor(
         var done = 0
         while (done < count) {
             val n = Os.pread(pfd.fileDescriptor, out, done, count - done, from + done)
-            if (n <= 0) throw IOException("Dosya beklenenden kısa")
+            if (n <= 0) throw IOException(string(R.string.file_shorter))
             done += n
         }
         return out

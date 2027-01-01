@@ -5,13 +5,20 @@
  */
 package io.github.tekno5005.ecreader.settings
 
+import androidx.annotation.StringRes
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
+
 /** Seçilen metinle yapılabilecekler; menüdeki varsayılan sırasıyla. */
-enum class TextAction(val label: String) {
-    TRANSLATE("Çevir"),
-    ADD_WORD("Sözlüğe ekle"),
-    HIGHLIGHT("Vurgula"),
-    NOTE("Not al"),
-    LISTEN("Dinle"),
+enum class TextAction(@param:StringRes private val labelId: Int) {
+    TRANSLATE(R.string.action_translate),
+    ADD_WORD(R.string.add_word),
+    HIGHLIGHT(R.string.action_highlight),
+    NOTE(R.string.take_note),
+    LISTEN(R.string.action_listen),
+    ;
+
+    val label: String get() = string(labelId)
 }
 
 /** Metin seçilince çıkan menünün düğmeleri. [order] gizlenenleri de içerir; en az biri görünür. */

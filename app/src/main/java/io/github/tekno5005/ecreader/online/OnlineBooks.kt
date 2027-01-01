@@ -7,6 +7,8 @@ package io.github.tekno5005.ecreader.online
 
 import android.content.Context
 import android.graphics.Bitmap
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.pdf.CbzDocument
 import io.github.tekno5005.ecreader.scanner.BookMetadataExtractor
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +57,7 @@ class OnlineBooks(context: Context) {
         try {
             parse(JSONObject(get(searchAddress(title.trim(), author.trim())).decodeToString()))
         } catch (e: JSONException) {
-            throw OnlineException("Open Library'nin yanıtı okunamadı. Biraz sonra yeniden deneyin.", e)
+            throw OnlineException(string(R.string.open_library_unreadable), e)
         }
     }
 
@@ -68,11 +70,11 @@ class OnlineBooks(context: Context) {
         val file = File(dir, "$id-${size.code}.jpg")
         if (file.exists()) return@withContext file
         val bytes = slots.withPermit { get("https://covers.openlibrary.org/b/id/$id-${size.code}.jpg?default=false") }
-        val image = CbzDocument.decode(bytes, BookMetadataExtractor.COVER_WIDTH) ?: throw OnlineException("Kapak resmi açılamadı.")
+        val image = CbzDocument.decode(bytes, BookMetadataExtractor.COVER_WIDTH) ?: throw OnlineException(string(R.string.cover_not_opened))
         try {
             save(image, file)
         } catch (e: IOException) {
-            throw OnlineException("Kapak telefona kaydedilemedi.", e)
+            throw OnlineException(string(R.string.cover_not_saved_to_phone), e)
         }
         file
     }
@@ -81,7 +83,7 @@ class OnlineBooks(context: Context) {
         dir.mkdirs()
         val part = File.createTempFile("cover", null, dir)
         part.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-        if (!part.renameTo(file)) throw IOException("Kapak kaydedilemedi")
+        if (!part.renameTo(file)) throw IOException(string(R.string.cover_not_saved))
     }
 
     private fun deleteOldCovers() {
@@ -139,14 +141,14 @@ class OnlineBooks(context: Context) {
             c.disconnect()
             throw OnlineException(
                 if (code == 403 || code == 429) {
-                    "Open Library şu an istekleri kabul etmiyor. Birkaç dakika sonra yeniden deneyin."
+                    string(R.string.open_library_busy)
                 } else {
-                    "Open Library yanıt vermedi (HTTP $code). Biraz sonra yeniden deneyin."
+                    string(R.string.open_library_failed, code)
                 },
             )
         } catch (e: IOException) {
             c.disconnect()
-            throw OnlineException("openlibrary.org'a ulaşılamadı. İnternet bağlantınızı denetleyin.", e)
+            throw OnlineException(string(R.string.open_library_unreachable), e)
         }
     }
 
@@ -158,7 +160,7 @@ class OnlineBooks(context: Context) {
                 val n = input.read(buffer)
                 if (n < 0) break
                 out.write(buffer, 0, n)
-                if (out.size() > MAX_BYTES) throw IOException("Yanıt çok büyük")
+                if (out.size() > MAX_BYTES) throw IOException(string(R.string.answer_too_large))
             }
         }
         return out.toByteArray()

@@ -43,8 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.LibraryBook
 import io.github.tekno5005.ecreader.data.ShelfEntity
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.FittingText
 import java.text.Collator
@@ -65,11 +68,11 @@ fun ShelfEditor(
 ) {
     val before = remember { books.filter { shelf != null && shelf.id in it.shelfIds }.map { it.id }.toSet() }
     BookPicker(
-        title = if (shelf == null) "Yeni raf" else "Rafı düzenle",
-        nameLabel = "Raf adı",
+        title = if (shelf == null) string(R.string.new_shelf) else string(R.string.edit_shelf),
+        nameLabel = string(R.string.shelf_name),
         startName = shelf?.name.orEmpty(),
         nameProblem = { name ->
-            "Bu adda bir raf var.".takeIf { shelves.any { it.id != shelf?.id && it.name.equals(name, ignoreCase = true) } }
+            string(R.string.shelf_name_taken).takeIf { shelves.any { it.id != shelf?.id && it.name.equals(name, ignoreCase = true) } }
         },
         choices = remember(books) { books.withSeries(books) },
         start = before,
@@ -100,11 +103,11 @@ fun SeriesEditor(
         before + same.map { it.id } + listOfNotNull(first?.id)
     }
     BookPicker(
-        title = if (series == null) "Yeni seri" else "Seriyi düzenle",
-        nameLabel = "Seri adı",
+        title = if (series == null) string(R.string.new_series) else string(R.string.edit_series),
+        nameLabel = string(R.string.series_name),
         startName = series ?: first?.book?.series.orEmpty(),
         nameProblem = { name ->
-            "Bu adda bir seri var.".takeIf { names.any { it != series && it.equals(name, ignoreCase = true) } }
+            string(R.string.series_name_taken).takeIf { names.any { it != series && it.equals(name, ignoreCase = true) } }
         },
         choices = remember(books) { books.map(LibraryEntry::Book) },
         start = start,
@@ -142,14 +145,14 @@ private fun BookPicker(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Vazgeç") }
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = string(R.string.cancel)) }
                 },
                 title = { FittingText(title) },
                 actions = {
                     TextButton(
                         enabled = name.isNotBlank() && problem == null && chosen.isNotEmpty(),
                         onClick = { onSave(name.trim(), chosen) },
-                    ) { Text("Kaydet") }
+                    ) { Text(string(R.string.save)) }
                 },
             )
         },
@@ -160,12 +163,12 @@ private fun BookPicker(
                 label = { Text(nameLabel) },
                 singleLine = true,
                 isError = problem != null,
-                supportingText = { Text(problem ?: "${chosen.size} kitap seçildi") },
+                supportingText = { Text(problem ?: plural(R.plurals.books_selected, chosen.size, chosen.size)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
             OutlinedTextField(
                 query, { query = it },
-                placeholder = { Text("Kitap ara") },
+                placeholder = { Text(string(R.string.search_books)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -197,8 +200,8 @@ private fun BookChoice(entry: LibraryEntry.Readable, checked: Boolean, onChange:
         Column {
             Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val detail = when (entry) {
-                is LibraryEntry.Book -> listOfNotNull(entry.item.book.author, entry.item.series?.let { "$it serisinde" }).joinToString(", ")
-                is LibraryEntry.Series -> "Seri, ${entry.books.size} kitap"
+                is LibraryEntry.Book -> listOfNotNull(entry.item.book.author, entry.item.series?.let { string(R.string.in_series, it) }).joinToString(", ")
+                is LibraryEntry.Series -> plural(R.plurals.series_book_count, entry.books.size, entry.books.size)
             }
             if (detail.isNotEmpty()) {
                 Text(

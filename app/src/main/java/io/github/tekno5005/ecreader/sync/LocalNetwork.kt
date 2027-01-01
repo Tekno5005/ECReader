@@ -9,6 +9,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -37,7 +39,7 @@ class LocalNetwork(context: Context) {
 
     /** @throws IOException adres yerel ağda değil ya da bağlanılamadı */
     fun connect(address: InetSocketAddress): Socket {
-        if (address.address !in this) throw IOException("Adres bu ağda değil")
+        if (address.address !in this) throw IOException(string(R.string.sync_address_outside))
         val socket = Socket()
         try {
             // Wi-Fi'da internet yoksa Android bağlantıyı mobil ağdan kurmaya çalışır; Wi-Fi'ya bağlanır.
@@ -45,7 +47,7 @@ class LocalNetwork(context: Context) {
             socket.connect(address, CONNECT_MS)
         } catch (e: IOException) {
             socket.drop()
-            throw IOException("Cihaz yanıt vermedi", e)
+            throw IOException(string(R.string.sync_device_silent), e)
         }
         return socket
     }
@@ -135,7 +137,7 @@ private suspend fun <T> Socket.guarded(expire: suspend () -> Unit, work: suspend
         work()
     } catch (e: IOException) {
         ensureActive()
-        throw if (expired.get()) SocketTimeoutException("Süre doldu") else e
+        throw if (expired.get()) SocketTimeoutException(string(R.string.sync_time_up)) else e
     } finally {
         finished.set(true)
         guard.cancel()

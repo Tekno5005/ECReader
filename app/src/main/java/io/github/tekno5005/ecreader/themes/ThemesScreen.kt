@@ -49,6 +49,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
@@ -60,8 +63,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
-
-private const val GUIDE = "themes/tema-tarifi.txt"
 
 /** Tarif dosyasını verir, yapay zekânın hazırladığı temayı kurar, kurulu temayı seçtirir ve kaldırır. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +85,7 @@ fun ThemesScreen(settings: SettingsRepository, onBack: () -> Unit) {
             try {
                 val installed = settings.themes.install(uri)
                 settings.setInstalledTheme(installed.id)
-                snackbar.showSnackbar("“${installed.theme?.name}” kuruldu.")
+                snackbar.showSnackbar(string(R.string.theme_installed, installed.theme?.name))
             } catch (e: ThemeException) {
                 problems = e.problems
             }
@@ -92,7 +93,7 @@ fun ThemesScreen(settings: SettingsRepository, onBack: () -> Unit) {
     }
 
     AppScaffold(
-        topBar = { TopAppBar(title = { FittingText("Tema kur") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { FittingText(string(R.string.install_theme)) }, navigationIcon = { BackButton(onBack) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
@@ -101,28 +102,28 @@ fun ThemesScreen(settings: SettingsRepository, onBack: () -> Unit) {
         ) {
             Card(border = cardBorder()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Menülerin görünümünü kendi yapay zekânıza tasarlatın:", style = MaterialTheme.typography.titleSmall)
-                    Text("1. Tarif dosyasını kaydedip ChatGPT, Claude veya Gemini gibi bir yapay zekâya verin.")
-                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { saveGuide.launch("ecreader-tema-tarifi.txt") }) {
-                        Text("Tarif dosyasını kaydet")
+                    Text(string(R.string.theme_guide_title), style = MaterialTheme.typography.titleSmall)
+                    Text(string(R.string.theme_guide_1))
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { saveGuide.launch(string(R.string.theme_guide_file)) }) {
+                        Text(string(R.string.theme_guide_save))
                     }
-                    Text("2. İstediğiniz görünümü anlatın, örneğin “piksel art, arkada dalgalı deniz”. Verdiği dosyayı indirin.")
-                    Text("3. İndirdiğiniz tema dosyasını seçin.")
+                    Text(string(R.string.theme_guide_2))
+                    Text(string(R.string.theme_guide_3))
                     // Android .json dosyasının türünü her zaman bilmez; süzülürse seçilemez. İçeriği ThemeParser denetler.
                     OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { pickTheme.launch(arrayOf("*/*")) }) {
-                        Text("Dosyadan tema kur")
+                        Text(string(R.string.install_theme_from_file))
                     }
                 }
             }
             Card(border = cardBorder()) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    ThemeRow("ECReader'ın kendi görünümü", selected == null, onSelect = {
+                    ThemeRow(string(R.string.own_look), selected == null, onSelect = {
                         scope.launch { settings.setBuiltInLook(settings.themeMode.first()) }
                     })
                     themes.forEach { installed ->
                         HorizontalDivider()
                         ThemeRow(
-                            installed.theme?.name ?: "Okunamayan tema dosyası",
+                            installed.theme?.name ?: string(R.string.theme_unreadable),
                             selected == installed,
                             onSelect = if (installed.theme == null) null else ({ scope.launch { settings.setInstalledTheme(installed.id) } }),
                             onRemove = { removing = installed },
@@ -132,8 +133,7 @@ fun ThemesScreen(settings: SettingsRepository, onBack: () -> Unit) {
             }
             Card(border = cardBorder()) {
                 Text(
-                    "Temalar menüleri, kütüphaneyi, panelleri ve pencereleri değiştirir. Kitap sayfaları okuma ayarlarındaki " +
-                        "renk düzeninde kalır. “Menü yazısı” ayarında bir yazı tipi seçtiyseniz temanınki yerine o kullanılır.",
+                    string(R.string.themes_hint),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(16.dp),
                 )
@@ -144,15 +144,15 @@ fun ThemesScreen(settings: SettingsRepository, onBack: () -> Unit) {
     if (problems.isNotEmpty()) ProblemsDialog(problems, onDismiss = { problems = emptyList() })
     removing?.let { installed ->
         ConfirmDialog(
-            title = "Tema kaldırılsın mı?",
-            confirm = "Kaldır",
+            title = string(R.string.remove_theme_title),
+            confirm = string(R.string.remove),
             onConfirm = {
                 removing = null
                 scope.launch { settings.themes.remove(installed) }
             },
             onDismiss = { removing = null },
             danger = true,
-        ) { Text("Uygulamadaki kopyası silinir; indirdiğiniz özgün dosyaya dokunulmaz.") }
+        ) { Text(string(R.string.remove_theme_text)) }
     }
 }
 
@@ -166,7 +166,7 @@ private fun ThemeRow(name: String, selected: Boolean, onSelect: (() -> Unit)?, o
     ) {
         RadioButton(selected = selected, onClick = null, enabled = onSelect != null)
         Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-        if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = "$name temasını kaldır") }
+        if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = string(R.string.remove_named_theme, name)) }
     }
 }
 
@@ -177,20 +177,20 @@ private fun ProblemsDialog(problems: List<String>, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val list = problems.joinToString("\n") { "- $it" }
     ConfirmDialog(
-        title = "Tema kurulamadı",
-        confirm = "Kopyala",
+        title = string(R.string.theme_failed),
+        confirm = string(R.string.copy),
         onConfirm = {
-            val message = "ECReader bu tema dosyasını kurmadı. Şunları düzelt ve dosyanın tamamını yeniden ver:\n$list"
+            val message = string(R.string.theme_problems_message, list)
             scope.launch {
-                clipboard.setClipEntry(ClipData.newPlainText("Tema hatası", message).toClipEntry())
+                clipboard.setClipEntry(ClipData.newPlainText(string(R.string.theme_problems_label), message).toClipEntry())
                 onDismiss()
             }
         },
         onDismiss = onDismiss,
-        dismiss = "Kapat",
+        dismiss = string(R.string.close),
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Hataları kopyalayıp temayı yapan yapay zekâya gönderin, düzeltilmiş dosyayı yeniden seçin.")
+            Text(string(R.string.theme_problems_hint))
             Text(list, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -199,10 +199,10 @@ private fun ProblemsDialog(problems: List<String>, onDismiss: () -> Unit) {
 /** @return kullanıcıya gösterilecek sonuç */
 private suspend fun saveGuide(context: Context, target: Uri): String = withContext(Dispatchers.IO) {
     try {
-        val output = context.contentResolver.openOutputStream(target, "wt") ?: throw IOException("dosya açılamadı")
-        output.use { context.assets.open(GUIDE).use { guide -> guide.copyTo(it) } }
-        "Tarif dosyası kaydedildi."
+        val output = context.contentResolver.openOutputStream(target, "wt") ?: throw IOException(string(R.string.file_open_failed_lower))
+        output.use { AppLanguage.context.resources.openRawResource(R.raw.theme_guide).use { guide -> guide.copyTo(it) } }
+        string(R.string.theme_guide_saved)
     } catch (e: IOException) {
-        "Tarif dosyası kaydedilemedi: ${e.message}"
+        string(R.string.theme_guide_not_saved, e.message)
     }
 }

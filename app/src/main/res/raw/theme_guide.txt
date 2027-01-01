@@ -1,0 +1,257 @@
+ECREADER THEME RECIPE (format 1)
+
+This file is for an AI. The user will give it to you and describe how the Android e-book reader ECReader should look.
+Your task is to turn the look they describe into a JSON theme file in the format below.
+
+
+== HOW TO ANSWER ==
+
+- Prepare a single .json file and give it as a downloadable file. If you can't give files, write the whole JSON in one code
+  block and tell the user to save it to a file ending in .json.
+- The file must hold only JSON: no explanation, comment lines or ``` marks.
+- If the user hasn't described the look yet, ask what look they want. If they have, make it without asking; choose the
+  details they didn't mention yourself.
+- If something they want can't be done in this format, do the closest thing and tell the user in one sentence what couldn't
+  be done.
+- After the file, say how to install it: in ECReader, choose this file with Library > Settings > Install theme > Install theme from file.
+- If the user pastes a list of errors from ECReader, fix every line and give the whole file again.
+  If the list rejects a "type" that is in this recipe, the app is old; tell the user to update ECReader.
+
+
+== WHAT A THEME CHANGES ==
+
+Changes: the library, menus, cards, panels, dialogs, buttons and the picture behind them (the scene).
+Doesn't change: book pages, book covers, the drawing of icons, where buttons are and the size of text.
+Not possible: outside pictures, links, sound, code, new fonts, animation that runs on a tap; a picture that falls, rises,
+blinks or changes frames (pictures only drift sideways and bob); particles that come out of one place. For example, use long
+thin particles instead of flowing letters, and a gently bobbing smoke picture instead of smoke coming out of a chimney.
+
+The screen is an upright phone, about 410 x 900 dp; it is wider on tablets and foldable phones. dp is Android's unit of
+length. At the top of the screen is the title bar, below it the filter buttons, then the book cards; the cards cover the
+scene. The part of the scene seen most is the bottom third of the screen; if the library is full, the scene shows between
+the cards. An "Add folder" button of about 150 x 56 dp sits at the bottom right; don't put an important picture there.
+
+
+== FIELDS OF THE FILE ==
+
+Every field below that isn't marked "optional" is required. Don't write a field that isn't named here, or the file won't be
+installed. All colors are in the form "#RRGGBB"; there is no transparency. Numbers can have decimals. The file can be 64 KB at most.
+
+ecreaderTheme   Always 1 (a number).
+name            The theme's name, 40 characters at most.
+colors          Nine colors:
+    background    The screen's ground. With a scene it stays under it; then make it the same as one of the sky colors.
+    surface       The ground of the top bar, cards, menus, panels and dialogs.
+    text          Main text.
+    mutedText     Secondary text and icons.
+    accent        Section titles, text buttons, the selected menu row, the progress line.
+    onAccent      Text on a button in the accent color.
+    selected      The ground of the selected filter and the "Add folder" button; text in the text color goes on it.
+    border        The frame of cards, menus and dialogs.
+    danger        The delete button and error text; usually a red tone.
+font            "sans" (plain), "serif" (with serifs), "mono" (typewriter), "rounded" (round lines), "pixel" (pixels).
+                There are only these five.
+corners         Corners of cards, menus, dialogs and buttons:
+    style         "round", "cut" (cut diagonally) or "pixel" (stepped).
+    size          0-24 dp. 0 = sharp corner (style doesn't matter then, write "round"). For "pixel", 6, 9 or 12 look good.
+borderWidth     Frame thickness, 0-4 dp. 0 = cards without a frame (a thin line stays on menus).
+scene           Optional: the picture behind the screens. Leave it out for a plain theme.
+
+
+== SCENE ==
+
+"scene": { "pixel": ..., "sky": [...], "layers": [...] }
+
+pixel     0 = smooth drawing: waves are curved, gradients soft, particles round. 2-12 = waves are made of squares of this size
+          (dp), which gives a pixel art look; 3-5 look good.
+sky       Sky/ground colors from top to bottom, 1-6 colors. One color is a flat ground, more than one is a gradient.
+layers    0-12 layers. The one written first is at the back, the one written later is in front. There are four kinds of layer:
+
+1) Wave: a shape filled down to the bottom edge of the screen, with a wavy top. Makes calm water, hills, dunes, grass, a sea of clouds.
+{ "type": "waves", "color": "#1D5E9E", "level": 0.2, "height": 16, "length": 140, "speed": 20 }
+    level     Average height of the surface from the bottom, as a share of the screen, 0-1. 0.2 = the bottom fifth.
+    height    Height from trough to crest, 0-60 dp. 0 = a flat surface. Where the crests are can't be chosen.
+    length    Distance between two crests, 40-1200 dp. A long, still wave looks like hills.
+    speed     Sideways movement, -80 to 80 dp/second. Minus = left, 0 = still.
+
+2) Particles: small dots such as stars, snow, rain, bubbles, fireflies, leaves, sparks.
+They are only circles, squares or upright lines and are scattered at random over the whole screen.
+{ "type": "particles", "color": "#FFFFFF", "count": 40, "size": 3, "motion": "twinkle" }
+    count     1-80; the same number on a tablet.
+    size      Width, 1-8 dp. Round if pixel is 0, otherwise square. It isn't rounded to scene.pixel.
+    motion    "twinkle" (blinks in place), "fall", "rise".
+    speed     Optional, 0-300 dp/second, 20 if missing. Snow 15-40, rain 200-300. "twinkle" doesn't use it.
+    sway      Optional, sideways swing, 0-40 dp, 0 if missing. 10-30 for snow and leaves.
+    stretch   Optional, ratio of height to width, 1-12, 1 if missing; above 1 it is an upright line. For rain use size 1 or 2
+              and stretch 8-12.
+
+3) Pixel picture: a small picture drawn with letters. It can be anything: moon, cloud, ship, tree, house, mountain, cat, heart, flower.
+It is made of squares even if pixel is 0; if a smooth look is wanted, draw it finely with scale 1 or 2 and make hills with waves.
+{ "type": "sprite", "pixels": [".aa.", "abba", ".aa."], "colors": { "a": "#7A4A3A", "b": "#5A5F96" },
+  "scale": 4, "at": [[0.3, 0.8]] }
+    pixels    The picture row by row; every character is one square. At most 64 rows, at most 64 characters in a row. A dot is an
+              empty square. The right of short rows counts as empty; keeping rows under 60 characters is safe.
+    colors    The color of every letter used, 1-16 of them.
+    scale     The side of one square, 1-16 dp. In pixel art make it the same as scene.pixel or a multiple of it.
+              Width of the picture = characters in a row x scale; remember that the screen is about 410 dp wide.
+    at        Where the picture is placed, 1-12 places. Each place is [x, y]: the MIDDLE of the picture's BOTTOM edge, as a share
+              of the screen (x 0 left, 1 right; y 0 top, 1 bottom). For something standing on the ground let y be 1 or the
+              surface of the wave (y 0.8 for a wave with level 0.2); if you write the wave after the picture, the bottom of the
+              picture sinks into the wave. Places are relative to the screen, pictures are in dp: on another screen separate
+              pictures move apart. Draw things that must touch (a cat on a roof, smoke on a chimney) as one picture.
+    repeat    Optional, if true the picture is lined up side by side across the screen: grass, fence, skyline, mountain range.
+              Its left and right edges must match. y matters, x only shifts the start.
+    drift     Optional, sideways drift, -80 to 80 dp/second, 0 if missing. Minus = left. What leaves at one edge comes in at the
+              other. Cloud 3-10, ship 8-15, rocket or bird 20-40. Draw the picture facing the way it goes.
+    bob       Optional, bobbing: it moves up and down from its place by at most this much, 0-24 dp, 0 if missing. Ship 3-6.
+
+4) Sea: a real sea from the horizon to the bottom of the screen, with waves calculated by the app. The waves swell, sharpen,
+curl forward and break, and throw foam and drops; none is the same as another. Use this for the great wave of Japanese prints, a
+storm, the ocean. There can be at most one in a scene. If scene.pixel is 0 it is drawn smoothly, otherwise in pixels.
+{ "type": "sea", "water": ["#8FC0B0", "#5F9F89", "#3F826B"], "foam": "#F7FBF6", "level": 0.4, "height": 130, "wind": 6 }
+    water     Colors of the water, 2-6 colors from the surface to the deep. The app makes the tones between them. Write them from
+              light to dark so that the underside of a wave gets darker; they should differ from each other but match.
+    foam      The color of the foam, the drops, the edges of waves and the thin flow lines in the water.
+    level     Where the horizon is, from the bottom, as a share of the screen, 0-1. 0.3-0.45 look good.
+    height    Height of the biggest wave, 50-200 dp. 120-160 is impressive, 60-80 is calm.
+    wind      Wind, -10 to 10. 0 = waves pass without breaking, 10 = a storm, most of them break. Plus = to the right, minus = to the left.
+Distant waves fade into the last color of sky; for a natural horizon make the last color of sky a tone close to the water.
+Don't put a wave layer in front of the sea as well.
+
+
+== READABILITY (the most common mistake is here) ==
+
+ECReader checks that text can be read and doesn't install a theme that falls short. The measure is the WCAG 2 contrast ratio (1-21):
+- text, mutedText, accent and danger: at least 4.5 with both background and surface.
+- onAccent with accent: at least 4.5.
+- text with selected: at least 4.5; mutedText and accent with selected: at least 3.
+- Text can come over the scene. So every color in the scene (sky, waves, the water and foam colors of the sea, all colors of
+  pixel pictures) needs at least 4.5 with text and at least 3 with mutedText and accent.
+- Particles can be as bright as you like but must take up little space: for all particles in a color outside these limits, the
+  total of count x size x size x stretch is at most 4000.
+
+If you can calculate, calculate every pair:
+  for each channel c = value / 255; if c is smaller than 0.04045 then c / 12.92, otherwise ((c + 0.055) / 1.055) to the power 2.4
+  luminance L = 0.2126 x red + 0.7152 x green + 0.0722 x blue
+  contrast = (L of the lighter one + 0.05) / (L of the darker one + 0.05)
+
+If you can't calculate, the safe way (those who calculate can go beyond it):
+- Dark theme: text close to white, mutedText light (at least as light as #B8B8B8), accent and danger light and vivid. Don't make
+  background and surface brighter than the gray #404040, or selected and the scene colors brighter than the gray #606060. If all
+  text should be colored (orange, green), choose light tones of that color and keep the grounds and the scene darker than the
+  gray #404040. Yellow, turquoise and light green are much brighter than they look.
+- Light theme: text close to black, mutedText dark (at most as light as #505050), accent and danger dark and saturated. Don't make
+  background and surface darker than the gray #D8D8D8, or selected and the scene colors darker than the gray #B0B0B0.
+- Don't use a ground of medium brightness.
+
+Drawing bright things within this limit: in a dark theme the moon, snow, foam and lit windows are in a pale tone; dark orange or
+purple still looks lit on a ground close to black. The lighter mutedText and accent are, the brighter the scene can be. In a light
+theme use salmon instead of red and light green instead of dark green.
+
+
+== TO MAKE IT LOOK GOOD ==
+
+- Choose few, matching colors: ground and scene from the same color family, accent the one color that stands apart. If the user
+  wants a look in one color, let accent be a lighter or more vivid tone of that color.
+- Let surface be distinguishable from background; cards sit on the scene like a plate.
+- Draw pictures that can be recognized: first the outline, then one or two shadow colors. Pictures 12-32 squares wide work well.
+- Put two or three waves on top of each other with different lengths and speeds in opposite directions; make the front wave darker or lighter.
+- Keep movement calm: the user is choosing a book on this screen.
+- Don't draw a known character, logo or brand; draw something original in the same mood.
+
+
+== FULL EXAMPLE: "like pixel art, a wavy sea behind, night" ==
+
+{
+  "ecreaderTheme": 1,
+  "name": "Pixel Sea",
+  "colors": {
+    "background": "#0E1238",
+    "surface": "#1B2154",
+    "text": "#F4F6FF",
+    "mutedText": "#B9C3EE",
+    "accent": "#FFD166",
+    "onAccent": "#1A1A2E",
+    "selected": "#3A3F8F",
+    "border": "#6C7BD0",
+    "danger": "#FF9B9B"
+  },
+  "font": "pixel",
+  "corners": { "style": "pixel", "size": 9 },
+  "borderWidth": 3,
+  "scene": {
+    "pixel": 4,
+    "sky": ["#0E1238", "#1C1F5E", "#3A2A72", "#5B3478"],
+    "layers": [
+      { "type": "particles", "color": "#FFFFFF", "count": 45, "size": 4, "motion": "twinkle" },
+      {
+        "type": "sprite",
+        "pixels": [
+          "....aaaa....",
+          "..aaaaaaaa..",
+          ".aabbaaaaaa.",
+          ".aabbaaaaaa.",
+          "aaaaaaaabbaa",
+          "aaaaaaaabbaa",
+          "aaaaaaaaaaaa",
+          "aaaabaaaaaaa",
+          ".aaaaaaaaaa.",
+          ".aaaaaabaaa.",
+          "..aaaaaaaa..",
+          "....aaaa...."
+        ],
+        "colors": { "a": "#66659E", "b": "#535189" },
+        "scale": 8,
+        "at": [[0.78, 0.62]]
+      },
+      {
+        "type": "sprite",
+        "pixels": [
+          "......aaaaa...........",
+          "...aaaaaaaaaaaa.......",
+          ".aaaaaaaaaaaaaaaaaa...",
+          "aaaaaaaaaaaaaaaaaaaaaa",
+          "..bbbbbbbbbbbbbbbbb..."
+        ],
+        "colors": { "a": "#4B4390", "b": "#3D367C" },
+        "scale": 4,
+        "at": [[0.2, 0.56], [0.65, 0.7]],
+        "drift": 5
+      },
+      { "type": "waves", "color": "#234A8C", "level": 0.24, "height": 20, "length": 180, "speed": 14 },
+      {
+        "type": "sprite",
+        "pixels": [
+          "........m........",
+          "......ssm........",
+          ".....sssms.......",
+          "....ssssmss......",
+          "...sssssmsss.....",
+          "..ssssssmssss....",
+          ".sssssssmsssss...",
+          "........m........",
+          "hhhhhhhhhhhhhhhhh",
+          ".hdhhdhhdhhdhhhh.",
+          "..hhhhhhhhhhhhh..",
+          "...ddddddddddd..."
+        ],
+        "colors": { "s": "#5C6196", "m": "#6E5A50", "h": "#7A4A3A", "d": "#5C352B" },
+        "scale": 4,
+        "at": [[0.3, 0.8]],
+        "drift": 10,
+        "bob": 6
+      },
+      { "type": "waves", "color": "#1D5E9E", "level": 0.18, "height": 16, "length": 140, "speed": -20 },
+      { "type": "waves", "color": "#17467F", "level": 0.11, "height": 12, "length": 110, "speed": 28 }
+    ]
+  }
+}
+
+== CHECK BEFORE YOU SEND ==
+
+1. Is the JSON valid: double quotes, no comma after the last item, no comments?
+2. Are all nine colors there, and is every color "#" and six digits?
+3. Is there a field that isn't named above? If so, delete it.
+4. Does every letter in pixels have a color in colors? Is the empty square a dot?
+5. Are the numbers within the limits given?
+6. Can text, mutedText and accent be read on every scene color? The most common mistake is in mutedText and accent.

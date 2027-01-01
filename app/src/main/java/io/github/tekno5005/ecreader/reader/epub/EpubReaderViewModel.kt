@@ -11,12 +11,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.convert.ConvertException
 import io.github.tekno5005.ecreader.convert.ConvertedBooks
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.PositionSaver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +83,7 @@ class EpubPages(readingOrder: List<Link>, toc: List<Link>, val count: Int) {
         val index = indexes[locator?.chapterHref] ?: return null
         val found = chapters.binarySearch(index)
         val number = if (found >= 0) found + 1 else -found - 1
-        return if (number > 0) "Bölüm $number / ${chapters.size}" else null
+        return if (number > 0) string(R.string.chapter_of, number, chapters.size) else null
     }
 }
 
@@ -111,7 +113,7 @@ class EpubReaderViewModel(
     private suspend fun load() {
         // WebView'un ilk kurulumu uzun sürebilir; dosya bu sırada okunur.
         val offline = viewModelScope.async { blockWebViewInternet() }
-        val initial = repo.book(bookId) ?: return fail("Kitap bulunamadı. Kütüphaneyi yenileyin.")
+        val initial = repo.book(bookId) ?: return fail(string(R.string.book_not_found_refresh))
         val saved = repo.loadPosition(initial)
         val current = repo.book(bookId) ?: initial
         val customTitle = repo.customTitle(current)
@@ -122,13 +124,13 @@ class EpubReaderViewModel(
             // Yarıda kesilmez: açılmış dosya sahipsiz kalmasın (bkz. keepOrClose).
             withContext(Dispatchers.IO + NonCancellable) { openPublication(current) }
         } catch (e: EpubOpenException) {
-            return fail("Kitap açılamadı: ${e.message}")
+            return fail(string(R.string.book_not_opened_reason, e.message))
         } catch (e: ConvertException) {
-            return fail("Kitap açılamadı: ${e.message}")
+            return fail(string(R.string.book_not_opened_reason, e.message))
         } catch (e: IOException) {
-            return fail("Kitap okunamadı. Dosya taşınmış olabilir.")
+            return fail(string(R.string.book_unreadable_moved))
         } catch (e: SecurityException) {
-            return fail("Kitap açılamadı. Klasör izni kaldırılmış olabilir.")
+            return fail(string(R.string.book_not_opened_permission))
         }
 
         offline.await()

@@ -5,6 +5,8 @@
  */
 package io.github.tekno5005.ecreader.convert
 
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 import java.util.Locale
 
@@ -31,7 +33,7 @@ internal class OfficeDrawing(private val office: OfficeFile) {
 
     /** @param width özgün belgedeki genişlik (CSS pikseli); resim ekrana sığmıyorsa küçülür */
     fun image(relation: OfficeFile.Relation?, width: Int?): String {
-        val name = relation?.takeIf { !it.external }?.let { name(it.target) } ?: return missing("Resim")
+        val name = relation?.takeIf { !it.external }?.let { name(it.target) } ?: return missing(string(R.string.book_picture))
         val size = width?.takeIf { it > 0 }?.let { " style=\"width:${it}px\"" }.orEmpty()
         return "<img src=\"$name\" alt=\"\"$size/>"
     }
@@ -44,7 +46,7 @@ internal class OfficeDrawing(private val office: OfficeFile) {
 
     /** SmartArt'ın yalnızca yazıları, madde madde. [xml] relIds etiketinde. */
     fun smartArt(xml: XmlPullParser, relations: Map<String, OfficeFile.Relation>): String {
-        val part = xml.relation("dm")?.let { relations[it]?.target } ?: return "<p>${missing("Şema")}</p>"
+        val part = xml.relation("dm")?.let { relations[it]?.target } ?: return "<p>${missing(string(R.string.book_diagram))}</p>"
         val links = office.relations(part)
         val html = StringBuilder()
         office.read(part) { data ->

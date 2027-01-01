@@ -20,6 +20,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.OptionSetting
 import io.github.tekno5005.ecreader.settings.PageColor
 import io.github.tekno5005.ecreader.settings.SettingsRepository
@@ -40,10 +42,9 @@ fun PageColorSheet(settings: SettingsRepository, onDismiss: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
-            Text("Sayfa rengi", style = MaterialTheme.typography.titleMedium)
+            Text(string(R.string.page_color), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Kitap, dosya türünün renginde açılır. “Temaya göre” seçiliyse sayfa Gece ve Sepya temasında o renge döner, " +
-                    "Açık ve Sistem'de kendi renginde kalır.",
+                string(R.string.page_color_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),

@@ -12,7 +12,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import io.github.tekno5005.ecreader.AppActivity
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookEntity
+import io.github.tekno5005.ecreader.language.string
 
 /**
  * PDF'yi telefondaki başka bir uygulamada açar; ona yalnızca bu dosya için okuma izni verilir. Android varsayılan PDF
@@ -39,8 +41,8 @@ fun openInOtherViewer(context: Context, book: BookEntity): String? {
     } catch (e: ActivityNotFoundException) {
         NO_VIEWER
     } catch (e: SecurityException) {
-        "Dosya başka uygulamaya verilemedi: klasör izni yok."
+        string(R.string.external_pdf_no_permission)
     }
 }
 
-private const val NO_VIEWER = "Telefonda PDF açabilen başka bir uygulama yok."
+private val NO_VIEWER get() = string(R.string.external_pdf_no_app)

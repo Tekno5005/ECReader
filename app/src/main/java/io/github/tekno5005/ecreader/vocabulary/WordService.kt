@@ -5,12 +5,14 @@
  */
 package io.github.tekno5005.ecreader.vocabulary
 
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.StudyProgressEntity
 import io.github.tekno5005.ecreader.data.VocabularyDao
 import io.github.tekno5005.ecreader.data.VocabularyEntity
 import io.github.tekno5005.ecreader.dictionary.DictionaryEntry
 import io.github.tekno5005.ecreader.dictionary.OfflineDictionary
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.StudyContract
 import io.github.tekno5005.ecreader.plugin.api.StudyWord
 import kotlinx.coroutines.Dispatchers
@@ -77,8 +79,8 @@ class WordService(
 
     /** @param key [StudyWord.key] */
     suspend fun saveProgress(key: String, state: String, learned: Boolean) {
-        require(state.length <= StudyContract.MAX_STATE_CHARS) { "İlerleme kaydı çok uzun." }
-        require(dao.observeAll().first().any { it.studyKey == key }) { "Bu kelime artık Sözlüğüm'de yok." }
+        require(state.length <= StudyContract.MAX_STATE_CHARS) { string(R.string.study_progress_too_long) }
+        require(dao.observeAll().first().any { it.studyKey == key }) { string(R.string.study_word_gone) }
         dao.upsertProgress(StudyProgressEntity(key, state, learned, System.currentTimeMillis()))
     }
 

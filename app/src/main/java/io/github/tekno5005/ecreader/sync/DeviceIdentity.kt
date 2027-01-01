@@ -8,6 +8,8 @@ package io.github.tekno5005.ecreader.sync
 import android.annotation.SuppressLint
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import java.io.IOException
 import java.net.Socket
 import java.net.SocketException
@@ -40,9 +42,9 @@ class DeviceIdentity {
     private val entry: KeyStore.PrivateKeyEntry = try {
         load() ?: create()
     } catch (e: GeneralSecurityException) {
-        throw IOException("Cihazın güvenli anahtar deposu kullanılamıyor: ${e.message}", e)
+        throw IOException(string(R.string.sync_keystore_unavailable, e.message), e)
     } catch (e: ProviderException) {
-        throw IOException("Cihazın güvenli anahtar deposu kullanılamıyor: ${e.message}", e)
+        throw IOException(string(R.string.sync_keystore_unavailable, e.message), e)
     }
 
     val id: String = idOf(entry.certificate as X509Certificate)
@@ -65,7 +67,7 @@ class DeviceIdentity {
             .setCertificateSubject(X500Principal("CN=ECReader"))
             .build()
         KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE).apply { initialize(spec) }.generateKeyPair()
-        return checkNotNull(load()) { "Cihaz anahtarı oluşturulamadı" }
+        return checkNotNull(load()) { string(R.string.sync_key_failed) }
     }
 
     companion object {
@@ -92,7 +94,7 @@ fun SSLContext.listen(): SSLServerSocket {
         // Android 10, güncellemeyle gelen internet iznini ancak cihaz yeniden başlayınca uygular.
         // ServerSocket asıl hatayı taşımaz, kodu yalnızca iletide kalır.
         if (e.message?.contains("EPERM") != true) throw e
-        throw IOException("Android, ECReader'ın yeni ağ iznini henüz uygulamadı. Bu cihazı bir kez yeniden başlatın.", e)
+        throw IOException(string(R.string.sync_restart_needed), e)
     }
     return (server as SSLServerSocket).apply {
         needClientAuth = true
@@ -134,6 +136,6 @@ private class KnownDevices(private val accept: (String) -> Boolean) : X509TrustM
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 
     private fun check(chain: Array<X509Certificate>) {
-        if (!accept(DeviceIdentity.idOf(chain.first()))) throw CertificateException("Eşleştirilmemiş cihaz")
+        if (!accept(DeviceIdentity.idOf(chain.first()))) throw CertificateException(string(R.string.sync_not_paired_device))
     }
 }

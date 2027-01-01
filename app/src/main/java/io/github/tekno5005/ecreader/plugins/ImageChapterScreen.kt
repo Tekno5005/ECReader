@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.Bar
 import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.PageInfo
@@ -86,7 +89,7 @@ fun ImageChapterScreen(
     }
     var showChapters by remember { mutableStateOf(false) }
     if (showChapters) {
-        ChapterSheet("Bölümler", vm.novel?.chapters.orEmpty().map { it.title }, index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
+        ChapterSheet(string(R.string.chapters), vm.novel?.chapters.orEmpty().map { it.title }, index, onOpen = { if (it != index) open(it) }, onDismiss = { showChapters = false })
     }
 
     Box(Modifier.fillMaxSize().background(readerBackground(LocalUiTheme.current)).keepScreenOnWhileReading(container.settings)) {
@@ -111,12 +114,12 @@ fun ImageChapterScreen(
             }
             is ImageChapterState.Error -> Message {
                 Text(state.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = vm::load) { Text("Yeniden dene") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = vm::load) { Text(string(R.string.try_again)) }
             }
             is ImageChapterState.Preparing -> Message {
                 CircularProgressIndicator()
                 Text(
-                    if (state.total > 0) "${state.done}/${state.total} sayfa" else "Bölüm hazırlanıyor…",
+                    if (state.total > 0) plural(R.plurals.pages_ready, state.total, state.done, state.total) else string(R.string.chapter_preparing),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -145,16 +148,16 @@ fun ImageChapterScreen(
                 if (pages != null) PageSlider(nav.page, pages.pageCount, onJump = { nav.jump(it, 0f) })
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     OutlinedButton(shape = MaterialTheme.shapes.small, enabled = index > 0, onClick = { open(index - 1) }) {
-                        Text("Önceki")
+                        Text(string(R.string.previous))
                     }
                     OutlinedButton(shape = MaterialTheme.shapes.small, enabled = chapters.isNotEmpty(), onClick = { showChapters = true }) {
-                        Text("Bölümler")
+                        Text(string(R.string.chapters))
                     }
                     OutlinedButton(
                         shape = MaterialTheme.shapes.small,
                         enabled = index + 1 < chapters.size,
                         onClick = { open(index + 1) },
-                    ) { Text("Sonraki") }
+                    ) { Text(string(R.string.next)) }
                 }
             }
         }

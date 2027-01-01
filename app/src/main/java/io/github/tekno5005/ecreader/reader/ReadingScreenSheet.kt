@@ -38,6 +38,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.ExternalPdf
 import io.github.tekno5005.ecreader.settings.ReadingScreen
 import io.github.tekno5005.ecreader.settings.ScreenOrientation
@@ -76,7 +78,7 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
             verticalAlignment = Alignment.CenterVertically,
         ) {
             onBack?.let { BackButton(it) }
-            Text("Okuma ekranı", style = MaterialTheme.typography.titleMedium)
+            Text(string(R.string.reading_screen), style = MaterialTheme.typography.titleMedium)
         }
         Column(
             Modifier
@@ -86,28 +88,28 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
                 .padding(horizontal = 20.dp),
         ) {
             OptionSetting(
-                "Ekran yönü", ScreenOrientation.entries, orientation, { it.label },
-                hint = "Bütün uygulamada geçerlidir." +
-                    if (largeScreen) " Bu büyüklükte ekranda Android “Dikey” ve “Yatay”ı uygulamayabilir; “Şimdiki yönde kal” çalışır." else "",
+                string(R.string.screen_orientation), ScreenOrientation.entries, orientation, { it.label },
+                hint = string(R.string.screen_orientation_hint) +
+                    if (largeScreen) " " + string(R.string.screen_orientation_large_hint) else "",
                 first = true,
             ) { scope.launch { settings.setOrientation(it) } }
             SwitchSetting(
-                "Okurken ekran açık kalsın",
+                string(R.string.keep_screen_on),
                 keepScreenOn,
-                hint = "Açıkken telefon, kitap ekrandayken ekranı kendiliğinden kapatıp kilitlemez. Güç tuşu yine kapatır.",
+                hint = string(R.string.keep_screen_on_hint),
             ) { scope.launch { settings.setKeepScreenOn(it) } }
             // Web roman bölümünün başlığı ve çubukları zaten gizlenmez.
             if (kind != ReaderKind.PLUGIN) {
-                SwitchSetting("Okurken durum çubuğu görünsün", screen.statusBar, hint = "Ekranın üstündeki saat, pil ve bildirimler.") {
+                SwitchSetting(string(R.string.status_bar), screen.statusBar, hint = string(R.string.status_bar_hint)) {
                     scope.launch { settings.setStatusBar(it) }
                 }
-                SwitchSetting("Okurken gezinme çubuğu görünsün", screen.navigationBar, hint = "Geri ve ana ekran düğmeleri ya da hareket çizgisi.") {
+                SwitchSetting(string(R.string.navigation_bar), screen.navigationBar, hint = string(R.string.navigation_bar_hint)) {
                     scope.launch { settings.setNavigationBar(it) }
                 }
-                SwitchSetting("Sayfanın üstünde bilgi satırı", screen.header, hint = "Bölüm ya da kitap adı ve saat.") {
+                SwitchSetting(string(R.string.page_header), screen.header, hint = string(R.string.page_header_hint)) {
                     scope.launch { settings.setHeader(it) }
                 }
-                SwitchSetting("Sayfanın altında bilgi satırı", screen.footer, hint = "Sayfa numarası ve yüzde.") {
+                SwitchSetting(string(R.string.page_footer), screen.footer, hint = string(R.string.page_footer_hint)) {
                     scope.launch { settings.setFooter(it) }
                 }
             }
@@ -116,11 +118,11 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
             }
             if (kind == null || kind == ReaderKind.PDF) {
                 OptionSetting(
-                    "PDF'yi başka uygulamada aç", ExternalPdf.entries, externalPdf, { it.label },
-                    hint = "Kütüphaneden açılan PDF telefondaki PDF uygulamasına gider. Orada kaldığınız yer ECReader'a işlenmez.",
+                    string(R.string.external_pdf), ExternalPdf.entries, externalPdf, { it.label },
+                    hint = string(R.string.external_pdf_hint),
                 ) { scope.launch { settings.setExternalPdf(it) } }
                 if (externalPdf == ExternalPdf.LARGE) {
-                    NumberSetting("Dosya şundan büyükse (MB)", externalPdfLimit, 1.0..9000.0, 50.0, Whole) {
+                    NumberSetting(string(R.string.external_pdf_limit), externalPdfLimit, 1.0..9000.0, 50.0, Whole) {
                         scope.launch { settings.setExternalPdfLimit(it) }
                     }
                 }
@@ -133,9 +135,8 @@ fun ReadingScreenSheet(settings: SettingsRepository, kind: ReaderKind?, onDismis
 @Composable
 private fun TapZoneSetting(zones: TapZones, onChange: (TapZones) -> Unit) {
     Setting(
-        "Dokunma alanları",
-        hint = "Bir alana dokunup işini seçin. Sayfa sayfa görünümde geçerlidir; dikey görünümlerde her dokunuş menüyü açar. " +
-            "En az bir alan menüde kalır.",
+        string(R.string.tap_areas),
+        hint = string(R.string.tap_areas_hint),
     ) {
         val line = MaterialTheme.colorScheme.outline
         Column(Modifier.fillMaxWidth().height(240.dp).border(menuBorder(), MaterialTheme.shapes.extraSmall)) {
@@ -150,7 +151,7 @@ private fun TapZoneSetting(zones: TapZones, onChange: (TapZones) -> Unit) {
             }
         }
         if (zones != TapZones()) {
-            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onChange(TapZones()) }) { Text("Varsayılana dön") }
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onChange(TapZones()) }) { Text(string(R.string.back_to_default)) }
         }
     }
 }

@@ -18,6 +18,8 @@ import androidx.fragment.app.FragmentManager
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -55,7 +57,7 @@ suspend fun blockWebViewInternet() {
 /** Readium, kitabın listesindeki uzak dosyaları bununla ister. */
 object NoHttp : HttpClient {
     override suspend fun stream(request: HttpRequest): HttpTry<HttpStreamResponse> =
-        Try.failure(HttpError.IO(ThrowableError(IOException("Kitaplar internete bağlanamaz"))))
+        Try.failure(HttpError.IO(ThrowableError(IOException(string(R.string.books_stay_offline)))))
 }
 
 /** Readium'un bölüm sayfaları; WebView'larını kendisi oluşturur, ağa buradan kapatılır. */

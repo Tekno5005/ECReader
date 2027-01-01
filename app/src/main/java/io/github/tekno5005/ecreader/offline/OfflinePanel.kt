@@ -43,7 +43,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.READ_WRITE
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.plugin.api.NovelDetails
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import kotlinx.coroutines.launch
@@ -51,7 +55,7 @@ import kotlinx.coroutines.launch
 /** "120 / 3278 bölüm · 4,2 MB" */
 @Composable
 fun offlineSummary(state: OfflineState): String =
-    "${state.done} / ${state.total} bölüm · ${Formatter.formatShortFileSize(LocalContext.current, state.bytes)}"
+    plural(R.plurals.offline_summary, state.total, state.done, state.total, Formatter.formatShortFileSize(AppLanguage.context, state.bytes))
 
 /** Kitap sayfasındaki indirme bölümü. */
 @Composable
@@ -72,13 +76,13 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
             enabled = novel.chapters.isNotEmpty(),
             onClick = { options = true },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Çevrimdışı okumak için indir") }
+        ) { Text(string(R.string.download_to_read_offline)) }
     } else {
         val book = state.book
         val small = MaterialTheme.typography.bodySmall
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("İndirilen: ${offlineSummary(state)}", style = MaterialTheme.typography.labelLarge)
+            Text(string(R.string.offline_downloaded, offlineSummary(state)), style = MaterialTheme.typography.labelLarge)
             if (book.active) {
                 LinearProgressIndicator(
                     progress = { state.done.toFloat() / state.total.coerceAtLeast(1) },
@@ -87,25 +91,25 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
             }
             val noWifi = book.message == OfflineBooks.WAITING_FOR_WIFI || (waiting && working == book.id)
             val status = when {
-                book.active && noWifi -> "${OfflineBooks.WAITING_FOR_WIFI}. Bağlanınca kaldığı yerden sürer."
-                book.active && book.message != null -> "Ara verildi: ${book.message} Kendiliğinden yeniden denenecek."
-                book.active && working == book.id -> "İndiriliyor. Uygulamadan çıkabilirsiniz."
-                book.active -> "Sırada."
+                book.active && noWifi -> string(R.string.offline_waiting_wifi)
+                book.active && book.message != null -> string(R.string.offline_paused, book.message)
+                book.active && working == book.id -> string(R.string.offline_downloading)
+                book.active -> string(R.string.offline_queued)
                 book.message != null -> book.message
-                state.missing > 0 -> "${state.missing} bölüm indirilmedi."
-                book.filePending -> "Dosya, kitap okuyucuda kapanınca yazılacak."
-                book.format != OfflineFormat.APP -> "${book.format.label} seçtiğiniz klasörde."
+                state.missing > 0 -> plural(R.plurals.offline_missing, state.missing, state.missing)
+                book.filePending -> string(R.string.offline_file_pending)
+                book.format != OfflineFormat.APP -> string(R.string.offline_in_folder, book.format.label)
                 else -> null
             }
             status?.let { Text(it, style = small, color = if (book.message != null && !noWifi) MaterialTheme.colorScheme.error else soft) }
             if (book.failed.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${book.failed.size} bölüm indirilemedi", style = small, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showFailed = true }) { Text("Göster") }
+                    Text(plural(R.plurals.offline_failed, book.failed.size, book.failed.size), style = small, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showFailed = true }) { Text(string(R.string.show)) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Yeni bölümleri otomatik indir", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(string(R.string.download_new_chapters), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Switch(
                     checked = book.autoUpdate,
                     onCheckedChange = { on ->
@@ -116,19 +120,19 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (book.active && book.message == null) {
-                    TextButton(onClick = { scope.launch { offline.stop(book.id) } }) { Text("Durdur") }
+                    TextButton(onClick = { scope.launch { offline.stop(book.id) } }) { Text(string(R.string.stop)) }
                 } else if (state.missing > 0 || book.active) {
-                    TextButton(onClick = { scope.launch { offline.resume(book.id) } }) { Text("İndir") }
+                    TextButton(onClick = { scope.launch { offline.resume(book.id) } }) { Text(string(R.string.download)) }
                 }
-                TextButton(onClick = { options = true }) { Text("Ayarlar") }
-                TextButton(onClick = { confirmDelete = true }) { Text("Sil") }
+                TextButton(onClick = { options = true }) { Text(string(R.string.settings)) }
+                TextButton(onClick = { confirmDelete = true }) { Text(string(R.string.delete)) }
             }
         }
 
         if (confirmDelete) {
             ConfirmDialog(
-                title = "İndirilenler silinsin mi?",
-                confirm = "Sil",
+                title = string(R.string.delete_downloads_title),
+                confirm = string(R.string.delete),
                 onConfirm = {
                     confirmDelete = false
                     scope.launch { offline.delete(book.id) }
@@ -136,26 +140,26 @@ fun OfflinePanel(offline: OfflineBooks, pkg: String, askedUrl: String, novel: No
                 onDismiss = { confirmDelete = false },
             ) {
                 Text(
-                    "${offlineSummary(state)} telefondan silinir; kitabı internetten okumayı sürdürebilirsiniz." +
-                        if (book.file != null) " Klasörünüze yazılan ${book.format.label} silinmez." else "",
+                    string(R.string.delete_downloads_text, offlineSummary(state)) +
+                        if (book.file != null) " " + string(R.string.delete_downloads_file_kept, book.format.label) else "",
                 )
             }
         }
         if (showFailed && book.failed.isNotEmpty()) {
             ConfirmDialog(
-                title = "İndirilemeyen bölümler",
-                confirm = "Yeniden dene",
+                title = string(R.string.failed_chapters),
+                confirm = string(R.string.try_again),
                 onConfirm = {
                     showFailed = false
                     scope.launch { offline.retryFailed(book.id) }
                 },
                 onDismiss = { showFailed = false },
-                dismiss = "Kapat",
+                dismiss = string(R.string.close),
             ) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val failed = book.chapters.filter { it.id in book.failed }
                     for (c in failed.take(MAX_LISTED)) Text("${c.title}\n${book.failed[c.id]}", style = small)
-                    if (failed.size > MAX_LISTED) Text("ve ${failed.size - MAX_LISTED} bölüm daha", style = small)
+                    if (failed.size > MAX_LISTED) Text(plural(R.plurals.more_chapters, failed.size - MAX_LISTED, failed.size - MAX_LISTED), style = small)
                 }
             }
         }
@@ -202,7 +206,7 @@ private fun OptionsDialog(
             folder = uri.toString()
             problem = null
         } catch (e: SecurityException) {
-            problem = "Bu klasöre yazılamıyor; başka bir klasör seçin."
+            problem = string(R.string.folder_not_writable)
         }
     }
     val start = { onStart(format, folder.takeIf { format != OfflineFormat.APP }, auto, wifiOnly) }
@@ -210,8 +214,8 @@ private fun OptionsDialog(
     val askNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
     ConfirmDialog(
-        title = if (state == null) "$chapterCount bölümü indir" else "İndirme ayarları",
-        confirm = if (state == null) "İndir" else "Uygula",
+        title = if (state == null) plural(R.plurals.download_chapters, chapterCount, chapterCount) else string(R.string.download_settings),
+        confirm = if (state == null) string(R.string.download) else string(R.string.apply),
         enabled = format == OfflineFormat.APP || folder != null,
         onConfirm = {
             if (NewChapterNotice.needsPermission(context)) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS) else start()
@@ -219,13 +223,12 @@ private fun OptionsDialog(
         onDismiss = onDismiss,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("Biçim", style = MaterialTheme.typography.titleSmall)
+            Text(string(R.string.download_format), style = MaterialTheme.typography.titleSmall)
             OfflineFormat.entries.forEach { f -> Choice(f.label, selected = f == format) { format = f } }
             Text(
                 when (format) {
-                    OfflineFormat.APP -> "Kitap eklentideki gibi, internetsiz açılır."
-                    else -> "Kitap uygulamada da internetsiz açılır; ayrıca seçtiğiniz klasöre dosya yazılır. Klasör " +
-                        "kütüphanenizdeyse kitap orada da görünür. Yeni bölüm gelince dosya yenilenir; kaldığınız yer ve notlar korunur."
+                    OfflineFormat.APP -> string(R.string.download_format_app_hint)
+                    else -> string(R.string.download_format_file_hint)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -237,26 +240,26 @@ private fun OptionsDialog(
                         try {
                             pickFolder.launch(null)
                         } catch (e: ActivityNotFoundException) {
-                            problem = "Telefonda klasör seçici yok."
+                            problem = string(R.string.no_folder_picker)
                         }
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                ) { Text(folder?.let { "Klasör: ${folderName(it)}" } ?: "Klasör seç") }
+                ) { Text(folder?.let { string(R.string.folder_value, folderName(it)) } ?: string(R.string.choose_folder)) }
             }
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            Text("Ağ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
-            Choice("Yalnızca Wi-Fi", selected = wifiOnly) { chosenWifiOnly = true }
-            Choice("Wi-Fi veya mobil ağ", selected = !wifiOnly) { chosenWifiOnly = false }
+            Text(string(R.string.network), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
+            Choice(string(R.string.wifi_only), selected = wifiOnly) { chosenWifiOnly = true }
+            Choice(string(R.string.wifi_or_mobile), selected = !wifiOnly) { chosenWifiOnly = false }
             Text(
-                "Bütün kitapların indirilmesi ve otomatik güncellenmesi için geçerlidir.",
+                string(R.string.network_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Yeni bölümleri otomatik indir")
+                    Text(string(R.string.download_new_chapters))
                     Text(
-                        "İnternet varken yaklaşık 12 saatte bir bakılır; yeni bölüm inince bildirim gelir.",
+                        string(R.string.download_new_chapters_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -280,6 +283,6 @@ private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) {
 }
 
 private fun folderName(tree: String): String =
-    DocumentsContract.getTreeDocumentId(Uri.parse(tree)).substringAfterLast('/').substringAfterLast(':').ifEmpty { "seçildi" }
+    DocumentsContract.getTreeDocumentId(Uri.parse(tree)).substringAfterLast('/').substringAfterLast(':').ifEmpty { string(R.string.folder_chosen) }
 
 private const val MAX_LISTED = 100

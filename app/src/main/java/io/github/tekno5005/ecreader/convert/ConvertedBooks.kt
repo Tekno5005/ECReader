@@ -9,9 +9,12 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Xml
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.openForReading
+import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.string
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.BufferedInputStream
@@ -20,7 +23,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
-import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /**
@@ -49,9 +51,9 @@ class ConvertedBooks(context: Context) {
                 convert(book) { draft -> EpubWriter.write(draft, tmp.outputStream().buffered()) }
                 // Aynı kitabın eski hâlleri.
                 dir.listFiles { f -> f.name.startsWith("$prefix-") }?.forEach { it.delete() }
-                if (!tmp.renameTo(file)) throw IOException("Çevrilen dosya yazılamadı.")
+                if (!tmp.renameTo(file)) throw IOException(string(R.string.convert_not_written))
             } catch (e: OutOfMemoryError) {
-                throw ConvertException("Dosya çok büyük.")
+                throw ConvertException(string(R.string.file_too_large))
             } finally {
                 tmp.delete()
             }
@@ -68,9 +70,9 @@ class ConvertedBooks(context: Context) {
         BookFormat.TXT -> write(TxtParser.parse(open(book) { it.readLimited() }, book.title))
         BookFormat.FB2 -> write(openFb2(book) { Fb2Parser(it, book.title).parse() })
         BookFormat.DOCX -> openOffice(book) { write(DocxParser(it, book.title).parse()) }
-        BookFormat.XLSX -> openOffice(book) { write(XlsxParser(it, book.title, Locale.getDefault()).parse()) }
+        BookFormat.XLSX -> openOffice(book) { write(XlsxParser(it, book.title, AppLanguage.device).parse()) }
         BookFormat.PPTX -> openOffice(book) { write(PptxParser(it, book.title).parse()) }
-        BookFormat.PDF, BookFormat.EPUB, BookFormat.CBZ -> throw ConvertException("Bu biçim çevrilmez.")
+        BookFormat.PDF, BookFormat.EPUB, BookFormat.CBZ -> throw ConvertException(string(R.string.convert_not_this_format))
     }
 
     /** Zip'in parçalarına sırasız erişmek gerekir; sağlayıcının akışı önce geçici dosyaya kopyalanır. */
@@ -99,7 +101,7 @@ class ConvertedBooks(context: Context) {
             // Dosya adı UTF-8 olmayabilir (eski Rusça arşivler); burada yalnızca uzantısına bakılır.
             ZipInputStream(input, Charsets.ISO_8859_1).apply {
                 while (true) {
-                    val entry = nextEntry ?: throw ConvertException("Zip içinde FB2 yok.")
+                    val entry = nextEntry ?: throw ConvertException(string(R.string.fb2_missing_in_zip))
                     if (entry.name.endsWith(".fb2", ignoreCase = true)) break
                 }
             }
@@ -110,7 +112,7 @@ class ConvertedBooks(context: Context) {
         try {
             parser.setInput(source, null) // kodlama XML bildiriminden
         } catch (e: XmlPullParserException) {
-            throw ConvertException("FB2 dosyası bozuk ya da metin kodlaması bilinmiyor.")
+            throw ConvertException(string(R.string.fb2_damaged_or_encoding))
         }
         // FB2'de tanımsız ama sık rastlanan HTML adları.
         ENTITIES.forEach { (name, value) -> parser.defineEntityReplacementText(name, value) }
@@ -127,7 +129,7 @@ class ConvertedBooks(context: Context) {
             val n = read(buffer)
             if (n < 0) return out.toByteArray()
             out.write(buffer, 0, n)
-            if (out.size() > MAX_TEXT) throw ConvertException("Dosya çok büyük.")
+            if (out.size() > MAX_TEXT) throw ConvertException(string(R.string.file_too_large))
         }
     }
 

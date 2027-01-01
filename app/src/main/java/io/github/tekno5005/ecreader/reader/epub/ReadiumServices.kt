@@ -7,6 +7,8 @@ package io.github.tekno5005.ecreader.reader.epub
 
 import android.content.Context
 import android.net.Uri
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.UserFont
 import io.github.tekno5005.ecreader.settings.UserFonts
 import org.readium.r2.shared.publication.Link
@@ -65,7 +67,7 @@ class ReadiumServices(context: Context, private val userFonts: UserFonts) {
      * @throws java.io.IOException dosyaya ulaşılamıyor
      */
     suspend fun open(uri: Uri, positionsKey: String? = null, timing: OpenTiming? = null): OpenedEpub {
-        val url = uri.toAbsoluteUrl() ?: throw EpubOpenException("Geçersiz dosya adresi.")
+        val url = uri.toAbsoluteUrl() ?: throw EpubOpenException(string(R.string.file_address_invalid))
         val direct = openDirect(uri, url)
         val asset = direct
             ?: assetRetriever.retrieve(url).getOrElse { throw EpubOpenException(it.message) }
@@ -106,10 +108,10 @@ class ReadiumServices(context: Context, private val userFonts: UserFonts) {
 
     /** Zip dosyasını (CBZ) rastgele erişimle açar; çağıran kapatır. Hataları [open] ile aynıdır. */
     suspend fun openZip(uri: Uri): Container<Resource> {
-        val url = uri.toAbsoluteUrl() ?: throw EpubOpenException("Geçersiz dosya adresi.")
+        val url = uri.toAbsoluteUrl() ?: throw EpubOpenException(string(R.string.file_address_invalid))
         // content: adresi bildirilmez: Readium onu görünce, yalnızca başı istenen resmi de baştan sona okur.
         val file = SafFileResource.open(appContext.contentResolver, uri, url.takeUnless { it.isContent })
-            ?: throw EpubOpenException("Dosya okunamadı.")
+            ?: throw EpubOpenException(string(R.string.file_unreadable))
         return zipOpener.open(ZIP, file).getOrElse {
             file.close()
             throw EpubOpenException(it.message)

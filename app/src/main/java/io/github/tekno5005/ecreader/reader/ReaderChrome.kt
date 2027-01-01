@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.ui.components.BackButton
 
 /** Okuyucuların üst ve alt çubuğu; sayfanın üstünde birlikte açılıp kapanırlar. [bottom] alt çubuğun içidir. */
@@ -71,17 +73,17 @@ fun ReaderChrome(
                 IconButton(onClick = onToggleBookmark) {
                     Icon(
                         if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        contentDescription = if (bookmarked) "Yer imini kaldır" else "Yer imi ekle",
+                        contentDescription = if (bookmarked) string(R.string.remove_bookmark) else string(R.string.add_bookmark),
                     )
                 }
-                IconButton(onClick = onAddNote) { Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Not ekle") }
+                IconButton(onClick = onAddNote) { Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = string(R.string.add_note)) }
                 IconButton(onClick = onMarks) {
-                    Icon(Icons.Filled.CollectionsBookmark, contentDescription = "Yer imleri ve notlar")
+                    Icon(Icons.Filled.CollectionsBookmark, contentDescription = string(R.string.bookmarks_and_notes))
                 }
                 if (onToc != null) {
-                    IconButton(onClick = onToc) { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "İçindekiler") }
+                    IconButton(onClick = onToc) { Icon(Icons.AutoMirrored.Filled.List, contentDescription = string(R.string.contents)) }
                 }
-                IconButton(onClick = onSettings) { Icon(settingsIcon, contentDescription = "Görünüm ayarları") }
+                IconButton(onClick = onSettings) { Icon(settingsIcon, contentDescription = string(R.string.look_settings)) }
             }
         }
         Bar(visible, top = false) {
@@ -91,7 +93,7 @@ fun ReaderChrome(
             ) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, content = bottom)
                 // Üst çubukta değil: dar ekranda (kapalı katlanabilir) oradaki düğmeler kitabın adına yer bırakmazdı.
-                IconButton(onClick = onShare) { Icon(Icons.Filled.Share, contentDescription = "Kitabı paylaş") }
+                IconButton(onClick = onShare) { Icon(Icons.Filled.Share, contentDescription = string(R.string.share_book)) }
             }
         }
     }

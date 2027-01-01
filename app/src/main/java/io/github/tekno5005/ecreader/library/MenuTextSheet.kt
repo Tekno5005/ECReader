@@ -21,6 +21,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.FontSetting
 import io.github.tekno5005.ecreader.reader.NumberSetting
 import io.github.tekno5005.ecreader.reader.Percent
@@ -43,19 +45,19 @@ fun MenuTextSheet(settings: SettingsRepository, onDismiss: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
-            Text("Menü yazısı", style = MaterialTheme.typography.titleMedium)
+            Text(string(R.string.menu_text), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Kitap sayfalarının yazısı değişmez; o, okuma ayarlarındadır.",
+                string(R.string.menu_text_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
             FontSetting(
                 settings.userFonts, MenuText.FONTS, text.font,
-                hint = "Varsayılan, kurulu temanın yazı tipidir; tema yoksa telefonunki. Başka birini seçerseniz bütün temalarda o kullanılır.",
+                hint = string(R.string.menu_font_hint),
                 first = true,
             ) { scope.launch { settings.setMenuFont(it) } }
-            NumberSetting("Yazı boyutu (%)", text.size, MenuText.MIN_SIZE..MenuText.MAX_SIZE, 0.05, Percent) {
+            NumberSetting(string(R.string.font_size_percent), text.size, MenuText.MIN_SIZE..MenuText.MAX_SIZE, 0.05, Percent) {
                 scope.launch { settings.setMenuTextSize(it) }
             }
         }

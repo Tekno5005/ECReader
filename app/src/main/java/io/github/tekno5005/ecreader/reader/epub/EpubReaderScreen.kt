@@ -54,12 +54,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.AppContainer
+import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.data.AnnotationKind
 import io.github.tekno5005.ecreader.data.HighlightColor
 import io.github.tekno5005.ecreader.data.MarkPlace
 import io.github.tekno5005.ecreader.data.PageProgress
 import io.github.tekno5005.ecreader.data.highlight
+import io.github.tekno5005.ecreader.data.pageLabel
 import io.github.tekno5005.ecreader.dictionary.TextTools
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.NoBlank
 import io.github.tekno5005.ecreader.reader.PageFrame
 import io.github.tekno5005.ecreader.reader.PageInfo
@@ -103,7 +106,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
-import org.readium.r2.navigator.R
+import org.readium.r2.navigator.R as ReadiumR
 import org.readium.r2.navigator.epub.EpubDefaults
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -426,7 +429,7 @@ private fun EpubContent(
         onBack = onBack,
         onToggleBookmark = {
             locator?.let {
-                val place = markAt(it, "Sayfa $currentPage")
+                val place = markAt(it, pageLabel(currentPage))
                 scope.launch { annotations.toggleBookmark(bookId, bookmarksHere, place) }
             }
         },
@@ -442,7 +445,7 @@ private fun EpubContent(
             }
             val place = listOfNotNull(
                 ready.pages.chapterText(locator),
-                "Sayfa $currentPage / ${ready.pages.count}".takeIf { ready.pages.count > 0 },
+                string(R.string.page_of, currentPage, ready.pages.count).takeIf { ready.pages.count > 0 },
             ).joinToString("  ·  ")
             Text(place, style = MaterialTheme.typography.labelLarge)
             ReadAloudControls(readAloud, speech, speechSpeed, onStart = ::readFromHere)
@@ -455,7 +458,7 @@ private fun EpubContent(
     if (showToc) {
         val entries = remember(ready.toc) { flatten(ready.toc) }
         ChapterSheet(
-            heading = "İçindekiler",
+            heading = string(R.string.contents),
             titles = remember(entries) { entries.map { (link, _) -> link.title?.takeIf { it.isNotBlank() } ?: link.href.toString() } },
             current = remember(entries, locator?.chapterHref) { ready.pages.entryAt(entries.map { it.first }, locator) },
             onOpen = { ready.publication.locatorFromLink(entries[it].first)?.let(::goTo) },
@@ -484,7 +487,7 @@ private fun EpubNavigatorFragment.tapped(event: TapEvent, textTop: Float, zones:
 private fun readiumBlank(publication: Publication, preferences: EpubPreferences): PaddingValues {
     if (publication.metadata.layout == Layout.FIXED) return NoBlank
     val cutout = WindowInsets.displayCutout.asPaddingValues()
-    val margin = if (preferences.scroll == true) 0.dp else dimensionResource(R.dimen.readium_navigator_epub_vertical_padding)
+    val margin = if (preferences.scroll == true) 0.dp else dimensionResource(ReadiumR.dimen.readium_navigator_epub_vertical_padding)
     return PaddingValues(top = cutout.calculateTopPadding() + margin, bottom = cutout.calculateBottomPadding() + margin)
 }
 

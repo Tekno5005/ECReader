@@ -15,6 +15,8 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -24,6 +26,9 @@ private const val ROOT = "opened"
 val OPENED_FILES: Uri = DocumentsContract.buildTreeDocumentUri("io.github.tekno5005.ecreader.opened", ROOT)
 
 val FolderEntity.isOpenedFiles: Boolean get() = treeUri == OPENED_FILES.toString()
+
+/** Klasörün ekrandaki adı; uygulamanın kendi klasörü seçili dilde görünür. */
+val FolderEntity.shownName: String get() = if (isOpenedFiles) string(R.string.opened_files) else displayName
 
 /** Android'in 25 MB'lık yedeğine girmez; kitaplar yedeği doldurup okuma konumlarını da dışarıda bırakırdı. */
 fun openedFilesDir(context: Context): File = File(context.noBackupFilesDir, "opened").apply { mkdirs() }

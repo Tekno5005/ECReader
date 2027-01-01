@@ -7,6 +7,8 @@ package io.github.tekno5005.ecreader.reader.pdf
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
 import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.data.Container
 import org.readium.r2.shared.util.getOrElse
@@ -65,7 +67,7 @@ class CbzDocument private constructor(
         private fun create(container: Container<Resource>, pages: List<Url>): CbzDocument {
             if (pages.isEmpty()) {
                 container.close()
-                throw IOException("Resim yok")
+                throw IOException(string(R.string.picture_missing))
             }
             return CbzDocument(container, pages)
         }

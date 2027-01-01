@@ -9,6 +9,9 @@ import android.content.Context
 import android.database.SQLException
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.plural
+import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -195,7 +198,7 @@ class DirectSync(
         val socket = try {
             tls.wrap(network.connect(nearby.addressOf(service)))
         } catch (e: IOException) {
-            report(id, DirectStatus.Failed("Cihaza bağlanılamadı: ${e.message}. $CHECK"))
+            report(id, DirectStatus.Failed(string(R.string.sync_connect_failed, e.message, CHECK)))
             return@launch
         }
         exchange(socket, starter = true, expected = id)
@@ -217,7 +220,7 @@ class DirectSync(
                 socket.startHandshake()
                 val id = DeviceIdentity.peerOf(socket)
                 // El sıkışma bilinen her cihazı kabul eder; ağda başkasının adını kullanan burada ayrılır.
-                if (paired.find(id) == null || (expected != null && id != expected)) throw SyncException("Beklenmeyen cihaz.")
+                if (paired.find(id) == null || (expected != null && id != expected)) throw SyncException(string(R.string.sync_unexpected_device))
                 peer = id
                 report(id, DirectStatus.Running)
                 val offered = books.offer()
@@ -239,7 +242,7 @@ class DirectSync(
         } catch (e: IOException) {
             peer?.let { report(it, DirectStatus.Failed(explain(e))) }
         } catch (e: SQLException) {
-            peer?.let { report(it, DirectStatus.Failed("Gelen veri kaydedilemedi: ${e.message}")) }
+            peer?.let { report(it, DirectStatus.Failed(string(R.string.sync_not_saved, e.message))) }
         } finally {
             socket.drop()
         }
@@ -278,16 +281,16 @@ class DirectSync(
                 result
             }
         } catch (e: IOException) {
-            val reason = (e as? SyncException)?.message ?: "Kitap aktarımı yarıda kaldı."
-            val kept = if (received > 0) "Gelen $received kitap kütüphanede. " else ""
-            throw SyncException("$reason ${kept}Kalanlar sonraki eşitlemede gelir; o sırada ECReader iki cihazda da açık kalmalı.")
+            val reason = (e as? SyncException)?.message ?: string(R.string.sync_books_interrupted)
+            val kept = if (received > 0) plural(R.plurals.sync_books_kept, received, received) + " " else ""
+            throw SyncException("$reason $kept" + string(R.string.sync_books_rest))
         } finally {
             if (received > 0) books.finish()
         }
     }
 
     private fun send(output: DataOutputStream, bytes: ByteArray) {
-        if (bytes.size > MAX_BYTES) throw SyncException("Eşitlenecek veri çok büyük (${bytes.size / 1024 / 1024} MB).")
+        if (bytes.size > MAX_BYTES) throw SyncException(string(R.string.sync_too_large, bytes.size / 1024 / 1024))
         output.writeInt(bytes.size)
         output.write(bytes)
         output.flush()
@@ -295,7 +298,7 @@ class DirectSync(
 
     private fun receive(input: DataInputStream): ByteArray {
         val size = input.readInt()
-        if (size !in 1..MAX_BYTES) throw SyncException("Diğer cihazın gönderdiği veri geçersiz.")
+        if (size !in 1..MAX_BYTES) throw SyncException(string(R.string.sync_data_invalid))
         return ByteArray(size).also(input::readFully)
     }
 
@@ -303,22 +306,22 @@ class DirectSync(
         val json = try {
             JSONObject(String(bytes))
         } catch (e: JSONException) {
-            throw SyncException("Diğer cihazın gönderdiği veri okunamadı.")
+            throw SyncException(string(R.string.sync_data_unreadable))
         }
         if (json.optString("format") != SyncData.FORMAT || json.optInt("version") != SyncData.VERSION) {
-            throw SyncException("Diğer cihazdaki ECReader farklı bir eşitleme biçimi kullanıyor. İkisini de güncelleyin.")
+            throw SyncException(string(R.string.sync_other_format))
         }
         // En son değişiklik kazandığı için saati ileri olan cihaz diğerinin yeni kayıtlarını ezerdi.
         if (abs(System.currentTimeMillis() - json.optLong("writtenAt")) > MAX_CLOCK_DIFFERENCE_MS) {
-            throw SyncException("İki cihazın saati farklı. İkisinde de tarih ve saati otomatik yapıp yeniden deneyin.")
+            throw SyncException(string(R.string.sync_clock))
         }
         return json
     }
 
     private fun explain(e: IOException): String = when (e) {
         is SyncException -> e.message.orEmpty()
-        is SocketTimeoutException -> "Diğer cihaz zamanında yanıt vermedi. $CHECK"
-        else -> "Bağlantı kesildi, yarım gelen veri kullanılmadı. $CHECK Sürerse eşleştirmeyi iki cihazda da kaldırıp yeniden eşleştirin."
+        is SocketTimeoutException -> string(R.string.sync_timeout, CHECK)
+        else -> string(R.string.sync_disconnected, CHECK)
     }
 
     private fun report(id: String, status: DirectStatus) = _status.update { it + (id to status) }
@@ -336,7 +339,7 @@ class DirectSync(
         const val FILES = "files"
         const val MAX_BYTES = 16 * 1024 * 1024
         const val MAX_CLOCK_DIFFERENCE_MS = 10 * 60 * 1000L
-        const val CHECK = "İki cihaz da aynı Wi-Fi'da ve ECReader ikisinde de açık olmalı."
-        const val NOT_VISIBLE = "Cihaz ağda görünmüyor. $CHECK"
+        val CHECK get() = string(R.string.sync_check)
+        val NOT_VISIBLE get() = string(R.string.sync_not_visible, CHECK)
     }
 }
