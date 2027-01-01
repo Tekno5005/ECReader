@@ -1,0 +1,35 @@
+name: Gecici olcum
+on:
+  push:
+    branches: [calis-kucultme]
+permissions:
+  contents: read
+jobs:
+  olc:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Derle
+        run: |
+          A=calis-plugin/build/outputs/apk/release/calis-plugin-release-unsigned.apk
+          git worktree add -q ../eski origin/sonraki-surum
+          (cd ../eski && ./gradlew --no-daemon :calis-plugin:assembleRelease && cp $A /tmp/eski.apk)
+          ./gradlew --no-daemon :calis-plugin:assembleRelease :calis-plugin:lintRelease && cp $A /tmp/yeni.apk
+          ls calis-plugin/build/outputs/mapping/release; test ! -s calis-plugin/build/outputs/mapping/release/missing_rules.txt
+          cat calis-plugin/build/outputs/mapping/release/configuration.txt > /tmp/conf.txt
+          cat calis-plugin/build/reports/lint-results-release.txt || true
+          sed -i 's/^    buildFeatures {/    androidResources { localeFilters += "tr" }\n    buildFeatures {/' calis-plugin/build.gradle.kts
+          ./gradlew --no-daemon :calis-plugin:assembleRelease && cp $A /tmp/dil.apk
+      - name: Karsilastir
+        run: |
+          ls -l /tmp/*.apk
+          python3 olcum/bak.py /tmp/eski.apk /tmp/yeni.apk
+      - name: R8 kurallari
+        run: cat /tmp/conf.txt
