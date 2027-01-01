@@ -461,6 +461,8 @@
     <string name="word_already_added">“%1$s” is already in your words</string>
     <string name="position_arrived">Continue from where?</string>
     <string name="position_arrived_text">This book was read more recently on your other device. It is at page %1$s there and at page %2$s / %3$s here.</string>
+    <string name="position_unwritten_text">Your other device is at a chapter that the file open here doesn\'t have yet. New chapters are written to the file while the book is closed: close it and open it again a little later to continue from there.</string>
+    <string name="close_book">Close book</string>
     <string name="position_go">Go there</string>
     <string name="position_stay">Stay here</string>
     <string name="book_not_found">Book not found.</string>

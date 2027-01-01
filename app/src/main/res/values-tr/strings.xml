@@ -437,6 +437,8 @@
     <string name="word_already_added">“%1$s” zaten sözlükte</string>
     <string name="position_arrived">Nereden devam edilsin?</string>
     <string name="position_arrived_text">Bu kitap diğer cihazda daha sonra okunmuş. Orada sayfa %1$s, burada sayfa %2$s / %3$s açık.</string>
+    <string name="position_unwritten_text">Diğer cihazda, burada açık olan dosyada henüz bulunmayan bir bölüme geçilmiş. Yeni bölümler dosyaya kitap kapalıyken yazılır: kitabı kapatıp biraz sonra açarsan oradan devam edersin.</string>
+    <string name="close_book">Kitabı kapat</string>
     <string name="position_go">Oraya git</string>
     <string name="position_stay">Burada kal</string>
     <string name="book_not_found">Kitap bulunamadı.</string>

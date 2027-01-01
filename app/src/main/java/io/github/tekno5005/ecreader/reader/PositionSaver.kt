@@ -30,12 +30,14 @@ import kotlinx.coroutines.sync.withLock
  *
  * @param scope uygulama kapsamı; ekran kapanırken başlayan kayıt da tamamlansın
  * @param opened kitap açılırken okunan kayıt
+ * @param pageOf kaydın, sayfa sayısı verilen bu dosyadaki sayfası; gösterdiği yer bu dosyada yoksa null
  */
 class PositionSaver(
     private val repo: LibraryRepository,
     private val scope: CoroutineScope,
     private val book: BookEntity,
     opened: ReadingPositionEntity?,
+    val pageOf: (ReadingPositionEntity, Int) -> Int? = ReadingPositionEntity::pageOf,
 ) {
     /** Kayıtlar istendikleri sırayla yazılır. */
     private val turn = Mutex()
@@ -57,6 +59,11 @@ class PositionSaver(
         scope.launch(Dispatchers.Main.immediate) {
             turn.withLock {
                 here = pages
+                // Kitap kaydın yerinden açılamadı; sorulmadan üstüne yazılmaz.
+                unmoved?.takeIf { pageOf(it, pages.count) == null }?.let {
+                    unmoved = null
+                    _arrived.value = it
+                }
                 arrived.value?.let(::askUnlessHere)
                 if (arrived.value != null || locator == last) return@withLock
                 if (unmoved?.page != pages.page || unmoved?.pageCount != pages.count) unmoved = null
@@ -77,7 +84,7 @@ class PositionSaver(
 
     private fun askUnlessHere(record: ReadingPositionEntity) {
         _arrived.value = record
-        if (here?.let { it.page == record.pageOf(it.count) } == true) answer(go = true)
+        if (here?.let { it.page == pageOf(record, it.count) } == true) answer(go = true)
     }
 
     /** @param go okuyucu gelen konuma gidiyor; değilse buradaki yer geçerlidir ve sonraki kayıtta onun yerine yazılır */

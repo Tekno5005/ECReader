@@ -475,7 +475,7 @@ private fun EpubContent(
     }
 
     if (navigator != null || flow != null) vm.positions?.let { positions ->
-        ArrivedPosition(positions, currentPage, ready.pages.count) { parseLocator(it.locator)?.let(::goTo) }
+        ArrivedPosition(positions, currentPage, ready.pages.count, onClose = onBack) { parseLocator(it.locator)?.let(::goTo) }
     }
 
     if (showToc) {

@@ -417,7 +417,7 @@ private fun PdfPages(
     }
 
     vm.positions?.let { positions ->
-        ArrivedPosition(positions, nav.page + 1, doc.pageCount) { record ->
+        ArrivedPosition(positions, nav.page + 1, doc.pageCount, onClose = onBack) { record ->
             PdfLocator.parse(record.locator)?.let { nav.jump(it.page.coerceIn(0, doc.pageCount - 1), it.fraction) }
         }
     }

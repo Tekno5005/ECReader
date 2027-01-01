@@ -151,23 +151,37 @@ suspend fun addWord(context: Context, words: WordService, word: WordContext, boo
     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }
 
-/** Kitap açıkken diğer cihazdan daha yeni bir okuma yeri gelince nereden devam edileceğini sorar; sayfa kendiliğinden değişmez. */
+/**
+ * Kitap açıkken diğer cihazdan daha yeni bir okuma yeri gelince nereden devam edileceğini sorar; sayfa kendiliğinden değişmez.
+ *
+ * @param onClose kitabı kapatır: gelen yer bu dosyada yoksa dosya ancak kitap kapalıyken yenilenir, kayıt o zamana kadar durur
+ */
 @Composable
-fun ArrivedPosition(positions: PositionSaver, page: Int, pageCount: Int, onGo: (ReadingPositionEntity) -> Unit) {
+fun ArrivedPosition(positions: PositionSaver, page: Int, pageCount: Int, onClose: () -> Unit, onGo: (ReadingPositionEntity) -> Unit) {
     val arrived = positions.arrived.collectAsStateWithLifecycle().value ?: return
+    val arrivedPage = positions.pageOf(arrived, pageCount)
     AlertDialog(
         modifier = Modifier.dialogBorder(),
         // Yanlış dokunuş iki yerden birini sildirmesin: yalnızca düğmeler kapatır.
         onDismissRequest = {},
         title = { Text(string(R.string.position_arrived)) },
-        text = { Text(string(R.string.position_arrived_text, arrived.pageOf(pageCount), page, pageCount)) },
+        text = {
+            Text(
+                if (arrivedPage == null) string(R.string.position_unwritten_text)
+                else string(R.string.position_arrived_text, arrivedPage, page, pageCount),
+            )
+        },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    positions.answer(go = true)
-                    onGo(arrived)
-                },
-            ) { Text(string(R.string.position_go)) }
+            if (arrivedPage == null) {
+                TextButton(onClick = onClose) { Text(string(R.string.close_book)) }
+            } else {
+                TextButton(
+                    onClick = {
+                        positions.answer(go = true)
+                        onGo(arrived)
+                    },
+                ) { Text(string(R.string.position_go)) }
+            }
         },
         dismissButton = { TextButton(onClick = { positions.answer(go = false) }) { Text(string(R.string.position_stay)) } },
     )

@@ -18,8 +18,10 @@ import io.github.tekno5005.ecreader.data.BookEntity
 import io.github.tekno5005.ecreader.data.BookFormat
 import io.github.tekno5005.ecreader.data.LibraryRepository
 import io.github.tekno5005.ecreader.data.PageProgress
+import io.github.tekno5005.ecreader.data.ReadingPositionEntity
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.reader.PositionSaver
+import io.github.tekno5005.ecreader.reader.pageOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -77,6 +79,12 @@ class EpubPages(readingOrder: List<Link>, toc: List<Link>, val count: Int) {
         return position.coerceIn(1, count.coerceAtLeast(1))
     }
 
+    /** Eşitlemeyle gelen konum, dosyaya henüz yazılmamış yeni bir bölümde olabilir: dosya kitap açıkken değişmez. */
+    fun has(record: ReadingPositionEntity): Boolean {
+        val href = parseLocator(record.locator)?.chapterHref ?: return true
+        return href in indexes || EpubWriter.chapterNumber(href) == null
+    }
+
     /** "Bölüm 5 / 18"; içindekiler yoksa ya da ilk bölümden önceyse null. */
     fun chapterText(locator: Locator?): String? {
         if (chapters.size < 2) return null
@@ -119,7 +127,9 @@ class EpubReaderViewModel(
         val saved = repo.loadPosition(initial)
         val current = repo.book(bookId) ?: initial
         val customTitle = repo.customTitle(current)
-        val positions = PositionSaver(repo, appScope, current, saved)
+        val positions = PositionSaver(repo, appScope, current, saved) { record, count ->
+            record.pageOf(count).takeIf { pages?.has(record) != false }
+        }
         this.positions = positions
         viewModelScope.launch { positions.watch() }
         timing.mark("veritabanı ve kayıtlı konum")
