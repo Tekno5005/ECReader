@@ -42,3 +42,22 @@ jobs:
           path: calis-plugin/build/outputs/apk/debug/calis-plugin-debug.apk
           archive: false
           if-no-files-found: error
+  # GECICI: dal hazir olunca silinir.
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./gradlew --no-daemon --continue :app:lintDebug :calis-plugin:lintDebug :calis-plugin:assembleRelease || true
+      - run: |
+          cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt calis-plugin/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || find . -name "lint-results*"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gecici
+          path: |
+            calis-plugin/build/outputs/apk/release/*.apk
+            app/build/reports/lint-results-debug.*
