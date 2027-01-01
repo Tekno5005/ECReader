@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -225,20 +226,41 @@ class SelectionMode(
 /**
  * WebView'da metin seçilince çalışır: ayara göre menüyü seçilen metnin yanında açar ya da [onAction]'ı hemen çağırır.
  *
+ * @param highlights seçimin değdiği vurguların kimlikleri
+ * @param onDelete bu vurguları siler; seçim önceden kapanmıştır
  * @param onAction seçimi okuyup [SelectionMode.finish] ile kapatır; renk yalnızca vurgulamada kullanılır
  */
 @Composable
-fun SelectionBar(settings: SettingsRepository, onBack: () -> Unit, onAction: (TextAction, HighlightColor, SelectionMode) -> Unit) {
+fun SelectionBar(
+    settings: SettingsRepository,
+    onBack: () -> Unit,
+    highlights: suspend () -> List<String>,
+    onDelete: (List<String>) -> Unit,
+    onAction: (TextAction, HighlightColor, SelectionMode) -> Unit,
+) {
     DisposableEffect(Unit) {
         SelectionMenu.attach()
         onDispose { SelectionMenu.detach() }
     }
     val mode = SelectionMenu.current ?: return
-    BackHandler {
+    fun close() {
         mode.finish()
         onBack()
     }
-    SelectedText(settings, mode, mode.selection, ready = mode.shown && !SelectionMenu.touching, visible = mode.shown) { action, color ->
+    BackHandler(onBack = ::close)
+    // Seçim değişirken çubuk gizlenir; yeniden çıkacağı zaman sorulur, yanıt gelince düğmeleri belli olarak çıkar.
+    val touched = produceState<List<String>?>(null, mode, mode.shown) { value = if (mode.shown) highlights() else null }.value
+    SelectedText(
+        settings, mode, mode.selection,
+        ready = mode.shown && !SelectionMenu.touching,
+        visible = mode.shown && touched != null,
+        onDelete = if (touched.isNullOrEmpty()) null else {
+            {
+                close()
+                onDelete(touched)
+            }
+        },
+    ) { action, color ->
         onAction(action, color, mode)
     }
 }
@@ -248,6 +270,7 @@ fun SelectionBar(settings: SettingsRepository, onBack: () -> Unit, onAction: (Te
  *
  * @param key seçim; değişince menü baştan başlar
  * @param ready seçim bitti, doğrudan iş yapılabilir
+ * @param onDelete seçimin değdiği vurguları siler; hiçbirine değmiyorsa null
  */
 @Composable
 internal fun SelectedText(
@@ -256,6 +279,7 @@ internal fun SelectedText(
     at: Rect,
     ready: Boolean,
     visible: Boolean = ready,
+    onDelete: (() -> Unit)?,
     onAction: (TextAction, HighlightColor) -> Unit,
 ) {
     val setup = remember(settings) { combine(settings.textAction, settings.quickHighlight, settings.textMenu, ::Triple) }
@@ -270,6 +294,11 @@ internal fun SelectedText(
         if (coloring) {
             HighlightColor.entries.forEach { color -> Swatch(color, selected = false) { onAction(TextAction.HIGHLIGHT, color) } }
         } else {
+            // Başta: dar ekranda çubuğun sonu kaydırılmadan görünmez.
+            if (onDelete != null) {
+                BarButton(string(R.string.delete), onDelete)
+                BarDivider()
+            }
             menu.visible.forEachIndexed { index, action ->
                 if (index > 0) BarDivider()
                 BarButton(action.label) { if (action == TextAction.HIGHLIGHT) coloring = true else onAction(action, quick) }
