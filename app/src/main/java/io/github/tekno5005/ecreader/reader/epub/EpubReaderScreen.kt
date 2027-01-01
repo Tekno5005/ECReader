@@ -106,7 +106,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
-import org.readium.r2.navigator.R
+import org.readium.r2.navigator.R as ReadiumR
 import org.readium.r2.navigator.epub.EpubDefaults
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -487,7 +487,7 @@ private fun EpubNavigatorFragment.tapped(event: TapEvent, textTop: Float, zones:
 private fun readiumBlank(publication: Publication, preferences: EpubPreferences): PaddingValues {
     if (publication.metadata.layout == Layout.FIXED) return NoBlank
     val cutout = WindowInsets.displayCutout.asPaddingValues()
-    val margin = if (preferences.scroll == true) 0.dp else dimensionResource(R.dimen.readium_navigator_epub_vertical_padding)
+    val margin = if (preferences.scroll == true) 0.dp else dimensionResource(ReadiumR.dimen.readium_navigator_epub_vertical_padding)
     return PaddingValues(top = cutout.calculateTopPadding() + margin, bottom = cutout.calculateBottomPadding() + margin)
 }
 
