@@ -42,31 +42,3 @@ jobs:
           path: calis-plugin/build/outputs/apk/debug/calis-plugin-debug.apk
           archive: false
           if-no-files-found: error
-  # GECICI: calis APK'sinin kodu.
-  dex:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-      - run: ./gradlew --no-daemon :calis-plugin:assembleRelease
-      - run: |
-          APK=calis-plugin/build/outputs/apk/release/calis-plugin-release-unsigned.apk
-          ls -l $APK; sha256sum $APK; mkdir /tmp/d; unzip -q $APK '*.dex' -d /tmp/d; ls -l /tmp/d
-          for f in /tmp/d/*.dex; do "$ANDROID_HOME/build-tools/37.0.0/dexdump" -d "$f"; done > /tmp/dex.txt
-          wc -l /tmp/dex.txt
-          python3 - <<'P'
-          import re
-          where = ""; prev = []
-          for line in open("/tmp/dex.txt", errors="replace"):
-              m = re.search(r"\[[0-9a-f]+\] (\S+)", line)
-              if m and "|" in line: where = m[1]; prev = []
-              if "NOT_EXPORTED_PERMISSION" in line: print("IZIN", where, line.strip()[-150:])
-              if re.search(r"invoke.*(;\.registerReceiver:|obtainAndCheckReceiverPermission|;\.receiveBroadcasts)", line):
-                  print("CAGRI", where, "->", line.split("|")[-1].strip()[:260]); print("    once:", [p for p in prev if "const" in p][-4:])
-              if "|" in line: prev = (prev + [line.split("|")[-1].strip()])[-14:]
-          P
