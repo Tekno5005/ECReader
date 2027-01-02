@@ -608,6 +608,7 @@
     <string name="dialogue_voice">Konuşmaların sesi</string>
     <string name="dialogue_voice_same">Anlatıcıyla aynı</string>
     <string name="dialogue_voice_hint">Tırnak içindeki ve satır başında çizgiyle başlayan konuşmalar bu sesle okunur. Bütün karakterler aynı sesi kullanır; kimin konuştuğu ayrılmaz.</string>
+    <string name="dialogue_voice_unavailable">Konuşmalar için seçtiğiniz ses kullanılamıyor: kaldırılmış ya da internet sesleri kapalı. “Konuşmaların sesi” ayarından değiştirin.</string>
     <string name="dialogue_voice_needs_choice">Konuşmaları ayrı sesle okutmak için önce listeden bir ses seçin.</string>
     <string name="dialogue_voice_in_api">Konuşmaların sesi, Ayarlar → Sesli okuma ekranında API bilgilerinin yanında yazılır.</string>
     <string name="speech_api_dialogue_voice">Konuşmaların ses adı (isteğe bağlı)</string>

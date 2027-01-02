@@ -240,7 +240,11 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val from = s.current ?: return
         // Hazırlanan eski ses de bırakılır; duraklatılmış okuma yenisini sürdürülünce açar.
         startJob?.cancel()
-        if (s.playing) startJob = scope.launch { begin(from) }
+        if (s.playing) {
+            startJob = scope.launch { begin(from) }
+        } else {
+            _state.value = s.copy(message = null, missingVoice = false)
+        }
     }
 
     /** Yalnızca [key] okunuyorsa kapatır; ekran kapanırken başka kitabın okuması durmasın. */
@@ -415,11 +419,12 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         override fun onStart(id: String) = onStarted(id)
         override fun onDone(id: String) = onFinished(id, failed = false)
         override fun onError(id: String, reason: String?) {
-            val item = queued[id]
-            if (reason == null || item == null) return onFinished(id, failed = true)
-            // Okuma, okunamayan cümlede kalır; sürdürülünce oradan başlar.
-            _state.value = _state.value?.copy(current = item)
+            if (reason == null || id !in queued) return onFinished(id, failed = true)
+            // Okuma, bitmemiş ilk cümlede kalır; sürdürülünce oradan başlar.
+            _state.value = _state.value?.copy(current = queued.values.first())
             fail(reason)
+            // Sürdürülünce motor ve ses yeniden denetlenir.
+            closeSpeaker()
         }
     }
 
@@ -429,6 +434,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     val preview: StateFlow<VoicePreview?> = _preview
     private var previewJob: Job? = null
     private var previewSpeaker: Speaker? = null
+    private var previewId = ""
 
     /** Sesi kısa bir örnekle dinletir; süren okumayı duraklatır. Örnek kitabın metni değildir. */
     fun preview(language: String, choice: VoiceChoice) {
@@ -436,17 +442,24 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         pause()
         if (!takeFocus()) return
         _preview.value = VoicePreview(choice)
+        previewId = "preview${sequence++}"
+        // Kesilen örneğin geç gelen bildirimi yenisini etkilemez.
         val listener = object : Speaker.Listener {
             override fun onStart(id: String) = Unit
-            override fun onDone(id: String) = stopPreview()
-            override fun onError(id: String, reason: String?) = failPreview(choice, reason ?: string(R.string.speech_engine_failed))
+            override fun onDone(id: String) {
+                if (id == previewId) stopPreview()
+            }
+
+            override fun onError(id: String, reason: String?) {
+                if (id == previewId) failPreview(choice, reason ?: string(R.string.speech_engine_failed))
+            }
         }
         previewJob = scope.launch {
             try {
                 val locale = localeOf(language)
                 val opened = voices.open(locale, choice, dialogue = null, scope, listener)
                 previewSpeaker = opened
-                opened.say("preview", SpeechPart(sampleOf(locale), dialogue = false))
+                opened.say(previewId, SpeechPart(sampleOf(locale), dialogue = false))
             } catch (e: SpeechException) {
                 failPreview(choice, e.message.orEmpty())
             }

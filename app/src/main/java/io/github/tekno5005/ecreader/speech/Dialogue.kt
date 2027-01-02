@@ -26,7 +26,9 @@ internal object Dialogue {
     private const val SPEECH_END = ".,!?…:;-–—"
 
     /** Türkçede konuşmanın sonuna noktalama konmadan "dedi", "diye sordu" gelebilir; "… diye bir kitap" ise addır. */
-    private val SAID = Regex("^\\s*(?:de(?:di|miş|r|yip|yerek|yince|yiver)|diy(?!e bir\\b))")
+    private val SAID = Regex(
+        "^\\s*(?:dedi(?:m|k|n|ler|niz)?|demişt?i?(?:ler|m)?|der(?:di|ler|ken|dim)?|deyi(?:p|nce|verdi)|diye(?! bir)(?:rek|n|cek)?|diyor\\p{L}*)(?!\\p{L})",
+    )
 
     /** Bir birimin cümlelerinin parçaları; sırası ve sayısı [sentences] ile aynıdır. */
     fun split(sentences: List<Sentence>): List<List<SpeechPart>> {
@@ -70,7 +72,18 @@ internal object Dialogue {
     /** Paragraftaki konuşmaların yerleri, tırnaklarıyla. */
     fun speechIn(paragraph: String): List<IntRange> {
         if (LEADING_DASH.containsMatchIn(paragraph)) return listOf(paragraph.indices)
-        val out = mutableListOf<IntRange>()
+        return quotesIn(paragraph).filter { isSpeech(paragraph, it.open, it.close) }
+            .map { it.open..(if (it.close < 0) paragraph.lastIndex else it.close) }
+    }
+
+    /** [text]'in sonunda kapanmamış tırnak var mı. */
+    fun endsInQuote(text: String): Boolean = quotesIn(text).lastOrNull()?.close == -1
+
+    /** @param close kapanışın yeri; kapanmıyorsa -1 */
+    private class Quote(val open: Int, val close: Int)
+
+    private fun quotesIn(paragraph: String): List<Quote> {
+        val out = mutableListOf<Quote>()
         var i = 0
         while (i < paragraph.length) {
             val closing = CLOSING[paragraph[i]]
@@ -78,10 +91,10 @@ internal object Dialogue {
                 i++
                 continue
             }
-            val end = paragraph.indexOfAny(closing.toCharArray(), i + 1)
-            val last = if (end < 0) paragraph.lastIndex else end
-            if (isSpeech(paragraph, i, end)) out += i..last
-            i = last + 1
+            val close = paragraph.indexOfAny(closing.toCharArray(), i + 1)
+            out += Quote(i, close)
+            if (close < 0) break
+            i = close + 1
         }
         return out
     }
@@ -89,7 +102,6 @@ internal object Dialogue {
     /** Düz tırnağın açılışı kapanışıyla aynıdır: sözcüğe bitişik duran kapanıştır (ya da inç işareti). */
     private fun opens(text: String, at: Int) = text[at] != '"' || at == 0 || text[at - 1].let { it.isWhitespace() || it in "([–—-:'‘" }
 
-    /** @param close kapanışın yeri; paragrafta kapanmıyorsa -1 */
     private fun isSpeech(text: String, open: Int, close: Int): Boolean {
         val before = text.substring(0, open).trimEnd().lastOrNull()
         if (close < 0) return before == null || before in BEFORE_SPEECH

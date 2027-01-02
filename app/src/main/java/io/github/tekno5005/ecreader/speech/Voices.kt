@@ -105,9 +105,9 @@ class Voices(private val context: Context, private val settings: SettingsReposit
     fun dialogue(language: String): Flow<VoiceChoice.Device?> =
         settings.speechDialogueVoice(language).map { VoiceChoice.of(it) as? VoiceChoice.Device }
 
-    /** Anlatıcının motoru değişirse konuşmaların sesi de anlatıcınınki olur. */
+    /** Anlatıcının motoru değişirse ya da konuşmaların sesi seçilirse konuşmalar da anlatıcının sesiyle okunur. */
     suspend fun select(language: String, choice: VoiceChoice) {
-        val dialogue = dialogue(language).first()?.takeIf { it.engine == (choice as? VoiceChoice.Device)?.engine }
+        val dialogue = dialogue(language).first()?.takeIf { it != choice && it.engine == (choice as? VoiceChoice.Device)?.engine }
         settings.setSpeechVoices(language, choice.saved, dialogue?.saved)
     }
 

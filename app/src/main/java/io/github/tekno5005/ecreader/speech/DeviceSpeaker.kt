@@ -107,7 +107,7 @@ internal class DeviceSpeaker private constructor(
                 }
                 val narrator = find(tts, choice, network)
                 if (tts.setVoice(narrator) != TextToSpeech.SUCCESS) throw SpeechException(string(R.string.voice_gone))
-                return DeviceSpeaker(tts, narrator, dialogue?.let { find(tts, it, network) }, listener)
+                return DeviceSpeaker(tts, narrator, dialogue?.let { findForDialogue(tts, it, network) }, listener)
             } catch (e: SpeechException) {
                 tts.shutdown()
                 throw e
@@ -119,6 +119,12 @@ internal class DeviceSpeaker private constructor(
             val voice = tts.installedVoices().firstOrNull { it.name == choice.name } ?: throw SpeechException(string(R.string.voice_gone))
             if (voice.isNetworkConnectionRequired && !network) throw SpeechException(string(R.string.voice_network_off))
             return voice
+        }
+
+        private fun findForDialogue(tts: TextToSpeech, choice: VoiceChoice.Device, network: Boolean): Voice = try {
+            find(tts, choice, network)
+        } catch (e: SpeechException) {
+            throw SpeechException(string(R.string.dialogue_voice_unavailable))
         }
 
         private fun chooseVoice(tts: TextToSpeech, locale: Locale) {

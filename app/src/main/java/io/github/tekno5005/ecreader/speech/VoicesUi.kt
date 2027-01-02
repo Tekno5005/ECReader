@@ -55,6 +55,7 @@ import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
+import kotlinx.coroutines.flow.map
 import java.net.URL
 
 /** Ayarlar → Sesli okuma. */
@@ -138,7 +139,8 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
     DisposableEffect(readAloud) { onDispose { readAloud.stopPreview() } }
     val choice = saved ?: return
     val network by readAloud.voices.network.collectAsStateWithLifecycle(initialValue = false)
-    val api by readAloud.voices.api.collectAsStateWithLifecycle(initialValue = null)
+    // null = henüz okunmadı, boş = girilmemiş
+    val apis by remember(readAloud) { readAloud.voices.api.map(::listOfNotNull) }.collectAsStateWithLifecycle(initialValue = null)
     val all = list?.voices.orEmpty().filter { it.language == language }
     val voices = all.filter { network || !it.network }
     val titles = voices.groupBy { it.choice.engine }.values
@@ -156,7 +158,7 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
         )
         option(string(R.string.voice_automatic), string(R.string.voice_automatic_hint), VoiceChoice.Automatic)
         voices.forEach { option(titles.getValue(it.choice), detailOf(it), it.choice) }
-        api?.let { option(string(R.string.speech_api_voice), detailOf(it), VoiceChoice.Api) }
+        apis?.firstOrNull()?.let { option(string(R.string.speech_api_voice), detailOf(it), VoiceChoice.Api) }
     }
     if (list == null || list.loading) CircularProgressIndicator(Modifier.size(24.dp))
     preview?.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -164,25 +166,28 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
         val off = all.any { it.choice == choice }
         Text(string(if (off) R.string.voice_network_off else R.string.voice_gone), color = MaterialTheme.colorScheme.error)
     }
+    if (choice == VoiceChoice.Api && apis?.isEmpty() == true) Text(string(R.string.speech_api_missing), color = MaterialTheme.colorScheme.error)
     val hidden = all.size - voices.size
     if (hidden > 0) Hint(plural(R.plurals.network_voices_hidden, hidden, hidden))
     InstallVoice()
     when (choice) {
         VoiceChoice.Automatic -> Hint(string(R.string.dialogue_voice_needs_choice))
         VoiceChoice.Api -> Hint(string(R.string.dialogue_voice_in_api))
-        is VoiceChoice.Device -> DialogueVoice(readAloud, language, titles.filterKeys { it.engine == choice.engine && it != choice })
+        is VoiceChoice.Device ->
+            DialogueVoice(readAloud, language, titles.filterKeys { it.engine == choice.engine && it != choice }, loaded = list?.loading == false)
     }
 }
 
 /** @param titles anlatıcının motorundaki diğer sesler ve listedeki adları */
 @Composable
-private fun DialogueVoice(readAloud: ReadAloud, language: String, titles: Map<VoiceChoice.Device, String>) {
+private fun DialogueVoice(readAloud: ReadAloud, language: String, titles: Map<VoiceChoice.Device, String>, loaded: Boolean) {
     val selected by remember(readAloud, language) { readAloud.voices.dialogue(language) }.collectAsStateWithLifecycle(initialValue = null)
     OptionSetting(
         string(R.string.dialogue_voice), listOf(null) + titles.keys, selected,
         { if (it == null) string(R.string.dialogue_voice_same) else titles[it] ?: it.name },
         hint = string(R.string.dialogue_voice_hint),
     ) { readAloud.selectDialogueVoice(language, it) }
+    if (loaded && selected != null && selected !in titles) Text(string(R.string.dialogue_voice_unavailable), color = MaterialTheme.colorScheme.error)
 }
 
 private fun detailOf(api: SpeechApi): String =
