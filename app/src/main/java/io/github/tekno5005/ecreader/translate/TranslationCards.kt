@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.language.AppLanguage
 import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.online.ApiException
 import io.github.tekno5005.ecreader.reader.OptionSetting
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -115,7 +116,7 @@ private fun ApiForm(translation: Translation, saved: TranslationApi?) {
                     val api = TranslationApi.of(kind, address, secret.text.toString(), model, target)
                     error = null
                     scope.launch { translation.save(api) }
-                } catch (e: TranslationException) {
+                } catch (e: ApiException) {
                     error = e.message
                 }
             },
