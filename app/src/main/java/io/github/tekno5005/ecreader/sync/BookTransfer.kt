@@ -177,6 +177,12 @@ class BookTransfer(context: Context, private val library: LibraryRepository, pri
         library.rescanAll()
     }
 
+    /** İki cihazda da TXT olarak inmiş kitapların daha önce dosya olarak gelmiş kopyaları kaldırılır; [finish]'ten sonra çağrılır. */
+    suspend fun joinTextCopies(offered: JSONArray, novels: JSONArray) {
+        val older = parse(offered).associate { it.key to it.replaces }
+        chapters.textTwins(novels).forEach { (own, other) -> library.joinTextCopies(own, older[other].orEmpty().toSet() + other) }
+    }
+
     /** Kullanıcının klasörüne yeni kopyaladığı kitap ikinci kez inmesin diye istemeden önce klasörlere bakılır. */
     private suspend fun missing(offered: List<SharedFile>): List<SharedFile> {
         val copies = offline.refusedCopies()

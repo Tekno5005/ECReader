@@ -243,7 +243,9 @@ class DirectSync(
             }
             peer?.let { id ->
                 paired.markSynced(id, System.currentTimeMillis())
-                val copied = files?.let { copyBooks(id, socket, it, input, output, starter) }
+                val copied = files?.let { lists ->
+                    copyBooks(id, socket, lists, input, output, starter).also { books.joinTextCopies(lists.remote, lists.remoteNovels) }
+                }
                 // İlk birleştirmede bölümü burada olmadığı için atlanan konum ve notlar şimdi yerini bulur.
                 val late = if (copied != null && copied.chapters > 0) heavyWork.withLock { data.merge(remote) } else Received()
                 report(id, DirectStatus.Done(merged + late, copied?.books ?: 0, copied?.chapters ?: 0, copied?.noSpace ?: 0))

@@ -45,34 +45,40 @@ class ChapterTransfer(private val offline: OfflineBooks, private val enabled: Fl
         progress: BookTransfer.Progress,
     ) {
         for (index in 0 until offered.length()) {
-            val novel = try {
-                SharedChapters.fromJson(offered.getJSONObject(index))
-            } catch (e: JSONException) {
-                continue // bozuk kayıt atlanır
-            }
-            if (!offline.canJoin(novel)) continue
-            if (offline.chapterList(novel)?.state != novel.state) {
-                val list = requestList(index, input, output) ?: continue
-                val wanted = offline.join(novel, list).toList()
-                val name = offline.find(novel.pkg, novel.url)?.title.orEmpty()
-                var received = 0
-                for ((i, part) in wanted.chunked(PART).withIndex()) {
-                    if (!enabled.first()) return
-                    val percent = i * PART * 100 / wanted.size
-                    progress.show(CopiedBook(name, incoming = true, percent, chapters = true))
-                    val packed = requestTexts(index, percent, part, input, output, progress)
-                    val saved = try {
-                        offline.addChapters(novel, packed)
-                    } catch (e: IOException) {
-                        throw SyncException(string(R.string.sync_book_not_written, e.message))
-                    }
-                    received += saved
-                    onReceived(saved)
-                }
-                if (received < wanted.size) continue
-            }
+            val novel = offered.novel(index) ?: continue
+            // Bir bölüm alınamasa da istenmez: dosya ikinci bir kitap olurdu, bölüm sonraki eşitlemede yeniden istenir.
             offline.refuseCopy(novel)
+            if (!offline.canJoin(novel) || offline.chapterList(novel)?.state == novel.state) continue
+            val list = requestList(index, input, output) ?: continue
+            val wanted = offline.join(novel, list).toList()
+            val name = offline.find(novel.pkg, novel.url)?.title.orEmpty()
+            for ((i, part) in wanted.chunked(PART).withIndex()) {
+                if (!enabled.first()) return
+                val percent = i * PART * 100 / wanted.size
+                progress.show(CopiedBook(name, incoming = true, percent, chapters = true))
+                val packed = requestTexts(index, percent, part, input, output, progress)
+                val saved = try {
+                    offline.addChapters(novel, packed)
+                } catch (e: IOException) {
+                    throw SyncException(string(R.string.sync_book_not_written, e.message))
+                }
+                onReceived(saved)
+            }
         }
+    }
+
+    /** İki cihazda da TXT olarak inmiş kitaplar: buradaki dosyanın anahtarı -> diğer cihazdakinin. */
+    suspend fun textTwins(offered: JSONArray): Map<String, String> = (0 until offered.length()).mapNotNull { index ->
+        val novel = offered.novel(index) ?: return@mapNotNull null
+        val own = offline.textKey(novel) ?: return@mapNotNull null
+        novel.key?.let { own to it }
+    }.toMap()
+
+    /** Bozuk kayıtta null. */
+    private fun JSONArray.novel(index: Int): SharedChapters? = try {
+        SharedChapters.fromJson(getJSONObject(index))
+    } catch (e: JSONException) {
+        null
     }
 
     private fun requestList(index: Int, input: DataInputStream, output: DataOutputStream): ChapterList? {

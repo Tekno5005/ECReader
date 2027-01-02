@@ -329,7 +329,11 @@ class LibraryRepository(
             write()
             val key = Fingerprint.of(resolver, file, size) ?: return@withLock ""
             db.withTransaction {
+                // Aynı içerik kütüphanede eşitlemeyle gelmiş bir kopya olarak da durabilir: birini kaldıran kullanıcının
+                // gördüğü diğeri kaybolmaz.
+                val shown = dao.countWithFingerprint(key) > 0 && (oldKeys + key).any { isShown(it) }
                 oldKeys.filter { it != key }.forEach { moveKey(it, key, System.currentTimeMillis()) }
+                if (shown) setHidden(key, false)
                 rows.forEach { dao.setFingerprint(it.id, key) }
             }
             key
@@ -353,6 +357,13 @@ class LibraryRepository(
             // İçerik eski hâline döndü.
             dao.deleteReplaced(to)
         }
+    }
+
+    /** Kitap kütüphanede; kullanıcı kütüphaneden kaldırmamış. */
+    private suspend fun isShown(key: String): Boolean = dao.countWithFingerprint(key) > 0 && marksDao.marks(key)?.hidden != true
+
+    private suspend fun setHidden(key: String, hidden: Boolean) {
+        marksDao.marks(key)?.let { if (it.hidden != hidden) marksDao.upsertMarks(it.copy(hidden = hidden)) }
     }
 
     private suspend fun movePosition(old: ReadingPositionEntity, to: String, locator: String = old.locator) {
@@ -508,13 +519,15 @@ class LibraryRepository(
                     copies.all { it.id !in opened && dao.folder(it.folderId)?.isOpenedFiles == true })
                 if (!replaceable) return@filter false
                 db.withTransaction { join(twin, known, copies) }
-                copies.forEach { copy ->
-                    copy.coverPath?.let { File(it).delete() }
-                    File(openedDir, DocumentsContract.getDocumentId(Uri.parse(copy.documentUri))).delete()
-                }
+                deleteFilesOf(copies)
                 true
             }
         }
+    }
+
+    private fun deleteFilesOf(copies: List<BookEntity>) = copies.forEach { copy ->
+        copy.coverPath?.let { File(it).delete() }
+        File(openedDir, DocumentsContract.getDocumentId(Uri.parse(copy.documentUri))).delete()
     }
 
     private suspend fun join(twin: NovelTwin, known: List<String>, copies: List<BookEntity>) {
@@ -528,9 +541,62 @@ class LibraryRepository(
             }
             moveMarks(key, twin.own)
         }
-        marksDao.marks(twin.own)?.let { if (it.hidden != hidden) marksDao.upsertMarks(it.copy(hidden = hidden)) }
+        setHidden(twin.own, hidden)
         copies.mapNotNull { it.lastOpenedAt }.maxOrNull()?.let { dao.raiseLastOpened(twin.own, it) }
         dao.deleteBooks(copies.map { it.id })
+    }
+
+    /**
+     * İki cihazda da TXT olarak inmiş kitabın eşitlemeyle gelmiş kopyalarını bu cihazın dosyasıyla tek kitap yapar. TXT'de
+     * bölümün değişmeyen bir adresi yoktur; kopya ancak bu cihazın dosyası baytı baytına onunla başlıyorsa silinir: bütün
+     * içeriği buradadır, kayıtlı yerleri de burada aynı yeri gösterir. Konumu, notları, işaretleri, rafları ve serisi bu
+     * cihazın dosyasına geçer.
+     *
+     * İçeriği farklı olan, okuyucuda açık olan ve kullanıcının klasöründe duran kopya kalır.
+     *
+     * @param own bu cihazın dosyasının anahtarı
+     * @param others diğer cihazın dosyasının şimdiki ve önceki anahtarları
+     */
+    suspend fun joinTextCopies(own: String, others: Set<String>) = withContext(Dispatchers.IO) {
+        scanMutex.withLock {
+            val (ownCopies, ownFiles) = copiesAndFiles(own)
+            val file = ownFiles.firstOrNull(::canOpen) ?: return@withLock
+            for (key in others + own) {
+                val (copies, files) = if (key == own) ownCopies to emptyList() else copiesAndFiles(key)
+                if (copies.isEmpty() || files.isNotEmpty() || copies.any { it.id in opened || !startsWith(file, it) }) continue
+                db.withTransaction {
+                    if (key != own) {
+                        // Kullanıcı iki kitaptan birini kütüphaneden kaldırdıysa kalan görünmeye devam eder.
+                        val shown = isShown(key) || isShown(own)
+                        moveKey(key, own)
+                        setHidden(own, !shown)
+                    }
+                    copies.mapNotNull { it.lastOpenedAt }.maxOrNull()?.let { dao.raiseLastOpened(own, it) }
+                    dao.deleteBooks(copies.map { it.id })
+                    dao.refreshProgressFromPositions()
+                }
+                deleteFilesOf(copies)
+            }
+        }
+    }
+
+    /** Bu anahtarlı kitaplar: uygulamanın kendi klasöründekiler ve kullanıcının klasörlerindekiler. */
+    private suspend fun copiesAndFiles(key: String): Pair<List<BookEntity>, List<BookEntity>> =
+        dao.booksWithFingerprint(key).partition { dao.folder(it.folderId)?.isOpenedFiles == true }
+
+    /** [book] dosyası [start] dosyasının bütün baytlarıyla başlıyor; biri okunamıyorsa false. */
+    private fun startsWith(book: BookEntity, start: BookEntity): Boolean {
+        fun open(b: BookEntity) = resolver.openInputStream(Uri.parse(b.documentUri))?.buffered() ?: throw FileNotFoundException(b.documentUri)
+        return try {
+            open(book).use { whole ->
+                open(start).use { part -> generateSequence { part.read().takeIf { it >= 0 } }.all { it == whole.read() } }
+            }
+        } catch (e: IOException) {
+            false
+        } catch (e: RuntimeException) {
+            // Sağlayıcı isteği reddetti.
+            false
+        }
     }
 
     /** Diğer cihaza gönderilecek kopya; hiçbiri açılamıyorsa null. */
