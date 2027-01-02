@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +55,7 @@ import io.github.tekno5005.ecreader.ui.components.BackButton
 import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
+import java.net.URL
 
 /** Ayarlar → Sesli okuma. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +68,7 @@ fun VoicesScreen(readAloud: ReadAloud, onBack: () -> Unit) {
         topBar = { TopAppBar(title = { FittingText(string(R.string.read_aloud)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SettingsCard(string(R.string.voice)) {
@@ -77,6 +79,7 @@ fun VoicesScreen(readAloud: ReadAloud, onBack: () -> Unit) {
                 VoicePicker(readAloud, language, list)
             }
             SettingsCard(string(R.string.network_voices)) { NetworkVoices(readAloud) }
+            SettingsCard(string(R.string.speech_api)) { SpeechApiCard(readAloud) }
         }
     }
 }
@@ -135,6 +138,7 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
     DisposableEffect(readAloud) { onDispose { readAloud.stopPreview() } }
     val choice = saved ?: return
     val network by readAloud.voices.network.collectAsStateWithLifecycle(initialValue = false)
+    val api by readAloud.voices.api.collectAsStateWithLifecycle(initialValue = null)
     val all = list?.voices.orEmpty().filter { it.language == language }
     val voices = all.filter { network || !it.network }
 
@@ -154,6 +158,7 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
                 option(string(R.string.voice_numbered, i + 1), detailOf(voice), voice.choice)
             }
         }
+        api?.let { option(string(R.string.speech_api_voice), detailOf(it), VoiceChoice.Api) }
     }
     if (list == null || list.loading) CircularProgressIndicator(Modifier.size(24.dp))
     preview?.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -165,6 +170,9 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
     if (hidden > 0) Hint(plural(R.plurals.network_voices_hidden, hidden, hidden))
     InstallVoice()
 }
+
+private fun detailOf(api: SpeechApi): String =
+    listOf(string(R.string.voice_needs_network), URL(api.address).host, api.model, api.voice).filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** Motorun sese verdiği ad, aynı numaralı seslerin karışmaması için görünür. */
 private fun detailOf(voice: DeviceVoice): String =
@@ -197,7 +205,7 @@ private fun VoiceRow(title: String, detail: String, selected: Boolean, playing: 
 }
 
 @Composable
-private fun Hint(text: String) =
+internal fun Hint(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private fun nameOf(language: String): String =

@@ -64,6 +64,7 @@ internal class DeviceSpeaker private constructor(private val tts: TextToSpeech, 
 
     companion object {
         /**
+         * @param choice [VoiceChoice.Automatic] ya da [VoiceChoice.Device]
          * @param network internet sesine izin var mı
          * @throws SpeechException motor ya da ses kullanılamıyorsa; yerine başka ses seçilmez
          */
@@ -71,10 +72,7 @@ internal class DeviceSpeaker private constructor(private val tts: TextToSpeech, 
             val tts = openEngine(context, (choice as? VoiceChoice.Device)?.engine)
                 ?: throw SpeechException(string(R.string.speech_no_engine), missingVoice = true)
             try {
-                when (choice) {
-                    VoiceChoice.Automatic -> chooseVoice(tts, locale)
-                    is VoiceChoice.Device -> useVoice(tts, choice, network)
-                }
+                if (choice is VoiceChoice.Device) useVoice(tts, choice, network) else chooseVoice(tts, locale)
             } catch (e: SpeechException) {
                 tts.shutdown()
                 throw e

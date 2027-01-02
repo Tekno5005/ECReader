@@ -15,7 +15,8 @@
     <!-- Aynı Wi-Fi'daki cihazlarla doğrudan eşitleme (Android yerel ağı da internet iznine bağlar; bkz. sync/LocalNetwork.kt)
          ve kullanıcı isteyince openlibrary.org'dan kitap bilgisi ve kapak (bkz. online/OnlineBooks.kt), GitHub'dan uygulamanın
          ve eklentilerinin yeni sürümü (bkz. updates/Updates.kt), wikdict.com'dan sözlük (bkz. dictionary/WikDict.kt), seçtiği
-         metnin kendi girdiği servisle çevirisi (bkz. translate/TranslationApi.kt). Uygulama yerel ağın dışında başka bir yere
+         metnin kendi girdiği servisle çevirisi (bkz. translate/TranslationApi.kt) ve seçtiyse kitabın kendi girdiği servisle
+         seslendirilmesi (bkz. speech/SpeechApi.kt). Uygulama yerel ağın dışında başka bir yere
          bağlanmaz, kitaplar internete çıkamaz (bkz. reader/epub/BookNetwork.kt). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />

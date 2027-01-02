@@ -73,7 +73,7 @@ class VoicePreview(val choice: VoiceChoice, val message: String? = null)
 
 /**
  * Kitabı Android'in metin okuma motorlarıyla seslendirir. Kitabın metni, kullanıcı internet seslerine izin verip
- * böyle bir ses seçmedikçe cihazdan çıkmaz.
+ * böyle bir ses ya da kendi ses servisini seçmedikçe cihazdan çıkmaz.
  *
  * Bütün durum ana iş parçacığındadır. Ekran kapalıyken [ReadAloudService] süreci ayakta tutar.
  */
@@ -210,6 +210,14 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         scope.launch {
             voices.allowNetwork(on)
             if (!on) reopen()
+        }
+    }
+
+    /** Kullanıcının ses servisini kaydeder ([api] null ise siler); onunla süren okuma yeni hâliyle devam eder. */
+    fun saveApi(api: SpeechApi?) {
+        scope.launch {
+            if (api == null) voices.removeApi() else voices.saveApi(api)
+            if (speaker is ApiSpeaker) reopen()
         }
     }
 
@@ -359,7 +367,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val locale = languageOf(load(from.unit))
         _state.value = _state.value?.copy(language = languageCode(locale))
         try {
-            speaker = voices.open(locale, progress)
+            speaker = voices.open(locale, scope, progress)
         } catch (e: SpeechException) {
             fail(e.message.orEmpty(), e.missingVoice)
             return false
@@ -416,7 +424,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         previewJob = scope.launch {
             try {
                 val locale = localeOf(language)
-                val opened = voices.open(locale, choice, listener)
+                val opened = voices.open(locale, choice, scope, listener)
                 previewSpeaker = opened
                 opened.say("preview", sampleOf(locale))
             } catch (e: SpeechException) {

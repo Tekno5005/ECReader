@@ -9,7 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.speech.tts.TextToSpeech
+import io.github.tekno5005.ecreader.R
+import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.online.ApiStore
 import io.github.tekno5005.ecreader.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -28,16 +32,25 @@ sealed interface VoiceChoice {
     /** @param engine motorun paketi */
     data class Device(val engine: String, val name: String) : VoiceChoice
 
+    /** Kullanıcının kendi ses servisi (bkz. [SpeechApi]). */
+    data object Api : VoiceChoice
+
     /** Ayarlarda saklanan hâli; [Automatic] için null. Paket adında / bulunmaz. */
     val saved: String?
         get() = when (this) {
             Automatic -> null
             is Device -> "$engine/$name"
+            Api -> API
         }
 
     companion object {
-        fun of(saved: String?): VoiceChoice =
-            if (saved == null) Automatic else Device(saved.substringBefore('/'), saved.substringAfter('/'))
+        private const val API = "api"
+
+        fun of(saved: String?): VoiceChoice = when (saved) {
+            null -> Automatic
+            API -> Api
+            else -> Device(saved.substringBefore('/'), saved.substringAfter('/'))
+        }
     }
 }
 
@@ -77,18 +90,36 @@ class Voices(private val context: Context, private val settings: SettingsReposit
 
     suspend fun allowNetwork(on: Boolean) = settings.setNetworkVoices(on)
 
+    private val store = ApiStore(context.noBackupFilesDir, "speech_api.json", SpeechApi::toJson, SpeechApi.Companion::fromJson)
+
+    /** Kullanıcının ses servisi; girilmemişse null. */
+    val api: Flow<SpeechApi?> = store.saved
+
+    suspend fun saveApi(api: SpeechApi) = store.save(api)
+
+    suspend fun removeApi() = store.remove()
+
     fun choice(language: String): Flow<VoiceChoice> = settings.speechVoice(language).map(VoiceChoice::of)
 
     suspend fun select(language: String, choice: VoiceChoice) = settings.setSpeechVoice(language, choice.saved)
 
     /** [locale] için seçili sesle okur. */
-    internal suspend fun open(locale: Locale, listener: Speaker.Listener): Speaker =
-        open(locale, choice(languageCode(locale)).first(), listener)
+    internal suspend fun open(locale: Locale, scope: CoroutineScope, listener: Speaker.Listener): Speaker =
+        open(locale, choice(languageCode(locale)).first(), scope, listener)
 
-    /** @throws SpeechException */
-    internal suspend fun open(locale: Locale, choice: VoiceChoice, listener: Speaker.Listener): Speaker {
+    /**
+     * @param scope servisten gelen sesin çalındığı yer (bkz. [ApiSpeaker])
+     * @throws SpeechException
+     */
+    internal suspend fun open(locale: Locale, choice: VoiceChoice, scope: CoroutineScope, listener: Speaker.Listener): Speaker {
         val speed = settings.speechSpeed.first().toFloat()
-        return DeviceSpeaker.open(context, locale, choice, network.first(), listener).also { it.setSpeed(speed) }
+        val speaker = if (choice == VoiceChoice.Api) {
+            ApiSpeaker(api.first() ?: throw SpeechException(string(R.string.speech_api_missing)), scope, listener)
+        } else {
+            DeviceSpeaker.open(context, locale, choice, network.first(), listener)
+        }
+        speaker.setSpeed(speed)
+        return speaker
     }
 
     /** Motorların paketi ve görünen adı. */

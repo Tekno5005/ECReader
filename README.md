@@ -79,6 +79,9 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - **İnternet sesleri (varsayılan kapalı):** motorun kendi sunucusunda ürettiği, çoğu zaman daha doğal sesler. **Ayarlar → Sesli
   okuma**dan açılınca listede "İnternet gerekir" yazısıyla görünür. Böyle bir ses seçilirse okunan metin, cümle cümle ses
   motorunun (ör. Google) sunucusuna gider. Bağlantı koparsa okuma o cümlede durur.
+- **Kendi ses API'niz:** OpenAI'ın `/audio/speech` biçimini kullanan bir servis (ör. OpenRouter); adres, anahtar, model ve ses
+  adı **Ayarlar → Sesli okuma**da girilir. Ses listesinde "Kendi API'm" seçilince okunan metin cümle cümle o adrese gider,
+  ücretini servis alır. Sorun olursa nedeni gösterilir ve okuma durur, cihaz sesine dönülmez. Anahtar yalnızca cihazda durur.
 - **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
   üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
@@ -168,7 +171,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 | `dictionary` | Uygulamayla gelen (assets/dict) ve WikDict'ten indirilen sözlükler, sözlük ve çeviri ayarları, cümle çıkarma |
 | `translate` | Seçilen metni telefondaki uygulamada açma ve kullanıcının kendi API'siyle çevirme |
 | `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
-| `online` | İnternetten kapak ve kitap bilgisi (Open Library) |
+| `online` | İnternetten kapak ve kitap bilgisi (Open Library), kullanıcının kendi servislerine ortak istek |
 | `updates` | Uygulamanın ve eklentilerinin yeni sürümünü GitHub'dan indirme |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `stats` | Okuma süresi sayacı ve istatistik ekranı |
@@ -192,7 +195,8 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 İnternete kendiliğinden yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki
 cihazlarla eşitleme (Android yerel ağı da bu izne bağlar), siz "İnternetten bul" ekranında arayınca openlibrary.org, siz
 güncellemeyi ya da eklentileri isteyince GitHub (github.com ve githubusercontent.com), siz sözlük indirirken wikdict.com ve siz
-çevir düğmesine basınca kendi yazdığınız çeviri adresi içindir; uygulama yerel ağın dışında
+çevir düğmesine basınca kendi yazdığınız çeviri adresi, siz kendi ses API'nizi seçip okumayı başlatınca (ya da örneğini
+dinleyince) kendi yazdığınız ses adresi içindir; uygulama yerel ağın dışında
 başka bir yere bağlanmaz. Kitapların içindeki uzak adresler açılmaz ve betikler çalıştırılmaz.
 
 ## Derleme

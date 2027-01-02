@@ -638,6 +638,14 @@
     <string name="voice_needs_network">Needs internet</string>
     <string name="voice_network_off">The voice you chose needs internet, and internet voices are off. Choose another voice, or turn on internet voices in Settings → Reading aloud.</string>
     <string name="voice_network_failed">Couldn\'t get the internet voice. Check your connection and start again, or choose an offline voice.</string>
+    <string name="speech_api">Your own voice API</string>
+    <string name="speech_api_voice">My API</string>
+    <string name="speech_api_voice_name">Voice name</string>
+    <string name="speech_api_hint">A service that uses OpenAI\'s /audio/speech format, such as OpenRouter. The address is the part before /audio/speech. Get the model and voice names from the service\'s page, and check that the model knows the book\'s language. If the service has a default voice, the voice name can stay empty.</string>
+    <string name="speech_api_privacy">The key is kept only on this device; it isn\'t part of backups or sync. Once saved, “My API” appears in the voice list. When you choose it and start reading, the text being read is sent to this address sentence by sentence; the service charges you for it.</string>
+    <string name="speech_api_missing">You chose your own voice API, but its details are missing. Enter them in Settings → Reading aloud, or choose another voice.</string>
+    <string name="speech_api_failed">The service couldn\'t read the text aloud (HTTP %1$s).</string>
+    <string name="speech_api_not_audio">The service\'s answer isn\'t audio that can be played. Check the address, model and voice name.</string>
     <string name="network_voices">Internet voices</string>
     <string name="network_voices_use">Use internet voices</string>
     <string name="network_voices_hint">They can sound more natural. When on, they appear in the voice list marked “Needs internet”; they are used only if you choose one.</string>
