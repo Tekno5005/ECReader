@@ -205,7 +205,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     fun selectVoice(language: String, choice: VoiceChoice) {
         scope.launch {
             voices.select(language, choice)
-            reopen()
+            if (_state.value?.language == language) reopen()
         }
     }
 
@@ -213,7 +213,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     fun selectDialogueVoice(language: String, voice: VoiceChoice.Device?) {
         scope.launch {
             voices.selectDialogue(language, voice)
-            reopen()
+            if (_state.value?.language == language) reopen()
         }
     }
 
@@ -238,9 +238,9 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         halt()
         closeSpeaker()
         val from = s.current ?: return
-        if (!s.playing) return
+        // Hazırlanan eski ses de bırakılır; duraklatılmış okuma yenisini sürdürülünce açar.
         startJob?.cancel()
-        startJob = scope.launch { begin(from) }
+        if (s.playing) startJob = scope.launch { begin(from) }
     }
 
     /** Yalnızca [key] okunuyorsa kapatır; ekran kapanırken başka kitabın okuması durmasın. */
