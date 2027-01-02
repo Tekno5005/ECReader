@@ -70,9 +70,21 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - **Sayfa çevirme:** yatay, dikey ve EPUB'da bölümleri arka arkaya akıtan dikey (devamlı).
 - **Okuma ayarları:** 12 yazı tipi ve telefondan eklenen TTF/OTF dosyaları, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
   hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
-- **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
+- **Sesli okuma:** Android'in metin okuma motoruyla; siz internet sesi seçmedikçe yalnızca cihazdaki çevrimdışı sesler kullanılır. Okunan cümle
   vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
   Word, Excel, PowerPoint, eklentilerin metin bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
+- **Ses seçme:** okurken sesli okuma tuşlarındaki ses simgesinden ya da **Ayarlar → Sesli okuma**dan. Telefondaki bütün metin
+  okuma motorlarının yüklü sesleri listelenir, her biri kısa bir örnekle dinlenir; seçim her dil için ayrı hatırlanır. Seçilen
+  ses kaldırılırsa okuma bunu söyler, kendiliğinden başka sese geçmez.
+- **İnternet sesleri (varsayılan kapalı):** motorun kendi sunucusunda ürettiği, çoğu zaman daha doğal sesler. **Ayarlar → Sesli
+  okuma**dan açılınca listede "İnternet gerekir" yazısıyla görünür. Böyle bir ses seçilirse okunan metin, cümle cümle ses
+  motorunun (ör. Google) sunucusuna gider. Bağlantı koparsa okuma o cümlede durur.
+- **Kendi ses API'niz:** OpenAI'ın `/audio/speech` biçimini kullanan bir servis (ör. OpenRouter); adres, anahtar, model ve ses
+  adı **Ayarlar → Sesli okuma**da girilir. Ses listesinde "Kendi API'm" seçilince okunan metin cümle cümle o adrese gider,
+  ücretini servis alır. Sorun olursa nedeni gösterilir ve okuma durur, cihaz sesine dönülmez. Anahtar yalnızca cihazda durur.
+- **Konuşmalara ayrı ses:** anlatıcı ile konuşmalar iki farklı sesle okunur. Konuşma, tırnak içi (“…”, "…", «…», „…“) ve çizgiyle
+  başlayan paragraftır; ek almış ya da noktalanmamış alıntılar ("Kaşağı"yı) anlatıcıda kalır. Kimin konuştuğu ayrılmaz, tek
+  tırnakla (‘…’) yazılmış konuşma tanınmaz ve çizgili paragraftaki "dedi Ali" de konuşma sesiyle okunur.
 - **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
   üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve
@@ -153,7 +165,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 | `incoming` | Başka uygulamadan "Birlikte aç" veya "Paylaş" ile gelen dosyalar |
 | `scanner` | SAF klasör tarayıcı, kapak üretici, meta veri çıkarıcı, parmak izi |
 | `convert` | TXT, FB2, Word, Excel ve PowerPoint -> EPUB çevirici |
-| `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme |
+| `speech` | sesli okuma: denetleyici, medya bildirimi, cümle bölme, sesler ve ses ayarları |
 | `language` | Arayüz dili: seçim, yazıların okunması, tarih ve sayı biçimi |
 | `library` | Kütüphane ve ayarlar ekranları, ViewModel'i |
 | `reader` | Okuyucuların ortak çubukları, ayar panelleri, not ve seçim pencereleri |
@@ -162,7 +174,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 | `dictionary` | Uygulamayla gelen (assets/dict) ve WikDict'ten indirilen sözlükler, sözlük ve çeviri ayarları, cümle çıkarma |
 | `translate` | Seçilen metni telefondaki uygulamada açma ve kullanıcının kendi API'siyle çevirme |
 | `vocabulary` | Kelime defteri ekranı ve servisi, çalışma eklentisine kelime veren sağlayıcı |
-| `online` | İnternetten kapak ve kitap bilgisi (Open Library) |
+| `online` | İnternetten kapak ve kitap bilgisi (Open Library), kullanıcının kendi servislerine ortak istek |
 | `updates` | Uygulamanın ve eklentilerinin yeni sürümünü GitHub'dan indirme |
 | `offline` | Eklenti kitaplarını indirme, yeni bölüm denetimi, EPUB/TXT yazma |
 | `stats` | Okuma süresi sayacı ve istatistik ekranı |
@@ -186,7 +198,8 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 İnternete kendiliğinden yalnızca `lncrawl-plugin` ve `manga-plugin` çıkar. `app` modülündeki internet izni aynı Wi-Fi'daki
 cihazlarla eşitleme (Android yerel ağı da bu izne bağlar), siz "İnternetten bul" ekranında arayınca openlibrary.org, siz
 güncellemeyi ya da eklentileri isteyince GitHub (github.com ve githubusercontent.com), siz sözlük indirirken wikdict.com ve siz
-çevir düğmesine basınca kendi yazdığınız çeviri adresi içindir; uygulama yerel ağın dışında
+çevir düğmesine basınca kendi yazdığınız çeviri adresi, siz kendi ses API'nizi seçip okumayı başlatınca (ya da örneğini
+dinleyince) kendi yazdığınız ses adresi içindir; uygulama yerel ağın dışında
 başka bir yere bağlanmaz. Kitapların içindeki uzak adresler açılmaz ve betikler çalıştırılmaz.
 
 ## Derleme

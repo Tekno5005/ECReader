@@ -59,7 +59,7 @@ class EpubSpeech(
         val resource = publication.get(link) ?: return@withContext emptyList()
         val tokenizer = TextContentTokenizer(locale?.let(::Language), TextUnit.Sentence)
 
-        class Part(val text: String, val locator: Locator, val offset: Int, val part: Double)
+        class Part(val text: String, val locator: Locator, val offset: Int, val part: Double, val first: Boolean)
         val parts = mutableListOf<Part>()
         var offset = 0
         try {
@@ -73,6 +73,7 @@ class EpubSpeech(
                 val segments = tokenizer.tokenize(element).filterIsInstance<Content.TextElement>().flatMap { it.segments }
                 val length = segments.sumOf { it.text.length }.coerceAtLeast(1)
                 var inside = 0
+                var first = true
                 for (segment in segments) {
                     for (range in SpeechText.split(segment.text)) {
                         val text = segment.text.substring(range)
@@ -86,7 +87,8 @@ class EpubSpeech(
                             )
                         }
                         val at = inside + range.first
-                        parts += Part(text, segment.locator.copy(text = quote), offset + at, at.toDouble() / length)
+                        parts += Part(text, segment.locator.copy(text = quote), offset + at, at.toDouble() / length, first)
+                        first = false
                     }
                     inside += segment.text.length
                 }
@@ -97,7 +99,7 @@ class EpubSpeech(
         }
         parts.map { p ->
             val progression = (p.offset.toDouble() / offset.coerceAtLeast(1)).coerceIn(0.0, 1.0)
-            Sentence(SpeechText.spoken(p.text), EpubPlace(p.locator.copyWithLocations(progression = progression), p.part))
+            Sentence(SpeechText.spoken(p.text), EpubPlace(p.locator.copyWithLocations(progression = progression), p.part), startsParagraph = p.first)
         }
     }
 

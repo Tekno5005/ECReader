@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.language.string
+import io.github.tekno5005.ecreader.online.ApiException
 import io.github.tekno5005.ecreader.ui.components.AppMenu
 import io.github.tekno5005.ecreader.ui.components.AppMenuItem
 import kotlinx.coroutines.launch
@@ -67,7 +68,7 @@ fun TranslationSection(translation: Translation, text: String) {
                     scope.launch {
                         progress = try {
                             Progress.Done(service.translate(text))
-                        } catch (e: TranslationException) {
+                        } catch (e: ApiException) {
                             Progress.Failed(e.message.orEmpty())
                         }
                     }

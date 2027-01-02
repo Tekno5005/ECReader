@@ -109,6 +109,15 @@ class SettingsRepository(private val context: Context) {
     val quickHighlight: Flow<HighlightColor> = enumPref(KEY_QUICK_HIGHLIGHT, HighlightColor.YELLOW)
     val speechSpeed: Flow<Double> = pref(KEY_SPEECH_SPEED, 1.0)
 
+    /** [language] için seçilen ses (bkz. speech/Voices.kt); null = telefonun metin okuma ayarındaki. */
+    fun speechVoice(language: String): Flow<String?> = read { it[speechVoiceKey(language)] }
+
+    /** [speechVoice] ile aynı motorun, konuşmalar için seçilen sesi; null = anlatıcınınki. */
+    fun speechDialogueVoice(language: String): Flow<String?> = read { it[speechDialogueVoiceKey(language)] }
+
+    /** Ses motorunun sunucusunda üretilen sesler kullanılabilsin mi; okunan metin o sunucuya gider. */
+    val networkVoices: Flow<Boolean> = pref(KEY_NETWORK_VOICES, false)
+
     /** Kelimelerin arandığı sözlük (bkz. dictionary/Dictionaries.kt); null = uygulamayla gelen. */
     val dictionary: Flow<String?> = read { it[KEY_DICTIONARY] }
 
@@ -184,6 +193,14 @@ class SettingsRepository(private val context: Context) {
     suspend fun setExternalPdf(external: ExternalPdf) = put(KEY_EXTERNAL_PDF, external.name)
     suspend fun setExternalPdfLimit(megabytes: Double) = put(KEY_EXTERNAL_PDF_LIMIT, megabytes)
     suspend fun setSpeechSpeed(speed: Double) = put(KEY_SPEECH_SPEED, speed.coerceIn(0.5, 3.0))
+    suspend fun setSpeechVoices(language: String, voice: String?, dialogueVoice: String?) {
+        context.dataStore.edit {
+            if (voice == null) it.remove(speechVoiceKey(language)) else it[speechVoiceKey(language)] = voice
+            if (dialogueVoice == null) it.remove(speechDialogueVoiceKey(language)) else it[speechDialogueVoiceKey(language)] = dialogueVoice
+        }
+    }
+
+    suspend fun setNetworkVoices(on: Boolean) = put(KEY_NETWORK_VOICES, on)
     suspend fun setDownloadWifiOnly(on: Boolean) = put(KEY_WIFI_ONLY, on)
     suspend fun setLastSyncAt(at: Long) = put(KEY_LAST_SYNC, at)
 
@@ -290,6 +307,9 @@ class SettingsRepository(private val context: Context) {
         private val KEY_TWO_PAGES = booleanPreferencesKey("two_pages_landscape")
         private val KEY_VOLUME_KEYS = booleanPreferencesKey("volume_keys")
         private val KEY_SPEECH_SPEED = doublePreferencesKey("speech_speed")
+        private fun speechVoiceKey(language: String) = stringPreferencesKey("speech_voice_$language")
+        private fun speechDialogueVoiceKey(language: String) = stringPreferencesKey("speech_dialogue_voice_$language")
+        private val KEY_NETWORK_VOICES = booleanPreferencesKey("speech_network_voices")
         private val KEY_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         private val KEY_AUTO_OPEN = booleanPreferencesKey("auto_open_last")
         private val KEY_ORIENTATION = stringPreferencesKey("screen_orientation")
@@ -315,7 +335,8 @@ class SettingsRepository(private val context: Context) {
 
         /**
          * Yedeğe giren ayarlar; yeni ayar buraya da eklenir. Yalnızca bu cihazda geçerli olanlar ve izinler girmez: eşitleme
-         * klasörü, son eşitleme, etkinleştirilen eklentiler ve çeviri uygulaması.
+         * klasörü, son eşitleme, etkinleştirilen eklentiler, okuma sesleri, internet
+         * seslerinin izni ve çeviri uygulaması.
          */
         private val SAVED = listOf(
             savedChoice<ThemeMode>(KEY_THEME),
