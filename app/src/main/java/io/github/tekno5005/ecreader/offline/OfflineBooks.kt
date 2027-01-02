@@ -241,7 +241,11 @@ class OfflineBooks(
         saved.size
     }
 
-    /** Burada her bölümü bulunan kitabın diğer cihazdaki dosyası istenmez. */
+    /** Kitap iki cihazda da TXT olarak indirildiyse buradaki dosyanın anahtarı. */
+    suspend fun textKey(novel: SharedChapters): String? =
+        shared(novel.pkg, novel.url)?.book?.takeIf { it.format == OfflineFormat.TXT && it.format.name == novel.format }?.fileKey
+
+    /** Burada aynı biçimde inmiş kitabın diğer cihazdaki dosyası istenmez. */
     suspend fun refuseCopy(novel: SharedChapters) {
         val book = shared(novel.pkg, novel.url)?.book ?: return
         if (novel.key != null && book.format.name == novel.format) change(book.id) { it.copy(copies = it.copies + novel.key) }
