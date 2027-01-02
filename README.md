@@ -124,7 +124,7 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - **Temalar:** Sistem / Açık / Gece / Sepya. Sayfa içeriği yalnızca Gece veya Sepya
   açıkça seçildiğinde değişir; Sistem temasında arayüz karanlık moda uyar ama
   kitaplar orijinal renkleriyle görünür. **Ayarlar → Sayfa rengi** her dosya türüne ayrı renk verir: ör. PDF kendi
-  renginde, EPUB gece.
+  renginde, EPUB gece. Eklentilerin resimli bölümleri çizgi romanın rengine uyar.
   Menüler, paneller ve metin seçme çubuğu uygulamanın kendi köşeli, düz tasarımıdır; cihazın dinamik renkleri kullanılmaz.
   Arayüz rengi varsayılan olarak gridir, kütüphanenin veya okuyucunun ayarlarından değiştirilir.
 - **Arayüz dili:** Türkçe ve İngilizce; **Ayarlar → Dil** ile seçilir, seçilmezse cihazın dili kullanılır (ikisi de değilse

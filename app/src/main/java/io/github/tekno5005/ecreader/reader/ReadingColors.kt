@@ -25,6 +25,9 @@ fun pageColorFilter(mode: ThemeMode): ColorFilter? = when (mode) {
     else -> null
 }
 
+/** Kendi rengindeki sayfanın çevresi arayüzü izler (sistem karanlıksa koyu), Gece ve Sepya sayfanınki sayfayı. */
+fun themeAroundPage(page: ThemeMode, ui: ThemeMode): ThemeMode = if (page == ThemeMode.LIGHT) ui else page
+
 /** Sayfalar arasındaki boşluğun ve henüz render edilmemiş sayfanın rengi. */
 fun readerBackground(mode: ThemeMode): Color = when (mode) {
     ThemeMode.NIGHT -> NightBackground

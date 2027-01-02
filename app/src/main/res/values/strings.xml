@@ -217,7 +217,7 @@
     <string name="choose_this_book">Choose this book</string>
     <string name="no_cover">no cover</string>
     <string name="page_color">Page color</string>
-    <string name="page_color_hint">A book opens in the color of its file type. With “Match theme”, the page turns to that color in the Night and Sepia themes and keeps its own color in Light and System.</string>
+    <string name="page_color_hint">A book opens in the color of its file type. With “Match theme”, the page turns to that color in the Night and Sepia themes and keeps its own color in Light and System. Picture chapters from plugins follow the comic color.</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="new_series">New series</string>

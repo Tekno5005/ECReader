@@ -108,6 +108,7 @@ import io.github.tekno5005.ecreader.reader.pagePlaceholder
 import io.github.tekno5005.ecreader.reader.readerBackground
 import io.github.tekno5005.ecreader.reader.removeWord
 import io.github.tekno5005.ecreader.reader.savedWordLine
+import io.github.tekno5005.ecreader.reader.themeAroundPage
 import io.github.tekno5005.ecreader.settings.PageTurn
 import io.github.tekno5005.ecreader.settings.TapAction
 import io.github.tekno5005.ecreader.settings.TapZones
@@ -325,9 +326,7 @@ private fun PdfPages(
         nav.selection = null
     }
 
-    // Kendi rengindeki sayfanın çevresi arayüzü izler (sistem karanlıksa koyu), Gece ve Sepya sayfanınki sayfayı.
-    val pageTheme = LocalPageTheme.current
-    val around = if (pageTheme == ThemeMode.LIGHT) LocalUiTheme.current else pageTheme
+    val around = themeAroundPage(LocalPageTheme.current, LocalUiTheme.current)
     Box(Modifier.fillMaxSize().background(readerBackground(around))) {
         PageFrame(
             screen,
