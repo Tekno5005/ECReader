@@ -46,9 +46,10 @@ class ChapterTransfer(private val offline: OfflineBooks, private val enabled: Fl
     ) {
         for (index in 0 until offered.length()) {
             val novel = offered.novel(index) ?: continue
+            if (!offline.canJoin(novel)) continue
             // Bir bölüm alınamasa da istenmez: dosya ikinci bir kitap olurdu, bölüm sonraki eşitlemede yeniden istenir.
             offline.refuseCopy(novel)
-            if (!offline.canJoin(novel) || offline.chapterList(novel)?.state == novel.state) continue
+            if (offline.chapterList(novel)?.state == novel.state) continue
             val list = requestList(index, input, output) ?: continue
             val wanted = offline.join(novel, list).toList()
             val name = offline.find(novel.pkg, novel.url)?.title.orEmpty()
