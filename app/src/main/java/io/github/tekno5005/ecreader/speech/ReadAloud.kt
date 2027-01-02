@@ -29,12 +29,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
 /** Okunan parça; [place] okuyucunun metindeki yeri bulması içindir. */
-class Sentence(val text: String, val place: Any)
+class Sentence(val text: String, val place: Any, val startsParagraph: Boolean) {
+    /** Anlatı ve konuşma parçaları; birim yüklenince [Dialogue] ayırır. */
+    internal var parts: List<SpeechPart> = listOf(SpeechPart(text, dialogue = false))
+}
 
 /** Seslendirilen kitap. Birim: EPUB'da ve web romanda bölüm, PDF'te sayfa. */
 interface SpeechSource {
@@ -205,6 +209,14 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         }
     }
 
+    /** [language] dilinde konuşmaların sesi; null = anlatıcınınki. */
+    fun selectDialogueVoice(language: String, voice: VoiceChoice.Device?) {
+        scope.launch {
+            voices.selectDialogue(language, voice)
+            reopen()
+        }
+    }
+
     /** İnternet seslerini açar ya da kapatır; kapanınca öyle bir sesle süren okuma durur. */
     fun allowNetworkVoices(on: Boolean) {
         scope.launch {
@@ -278,9 +290,13 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     }
 
     private fun speak(item: Spoken) {
-        val id = "s${sequence++}"
-        queued[id] = item
-        speaker?.say(id, item.sentence.text)
+        val speaker = speaker ?: return
+        val parts = if (speaker.splitsDialogue) item.sentence.parts else listOf(SpeechPart(item.sentence.text, dialogue = false))
+        for (part in parts) {
+            val id = "s${sequence++}"
+            queued[id] = item
+            speaker.say(id, part)
+        }
     }
 
     /** Cümleler arasında boşluk kalmasın diye motorda hep birkaç cümle hazır bekler. */
@@ -340,7 +356,11 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     }
 
     private suspend fun load(unit: Int): List<Sentence> =
-        units[unit] ?: source?.sentences(unit).orEmpty().also { units[unit] = it }
+        units[unit] ?: source?.sentences(unit).orEmpty().also { list ->
+            val parts = withContext(Dispatchers.Default) { Dialogue.split(list) }
+            list.forEachIndexed { i, sentence -> sentence.parts = parts[i] }
+            units[unit] = list
+        }
 
     private suspend fun nextOf(item: Spoken): Spoken? =
         load(item.unit).getOrNull(item.index + 1)?.let { Spoken(item.unit, item.index + 1, it) } ?: firstAfter(item.unit)
@@ -424,9 +444,9 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         previewJob = scope.launch {
             try {
                 val locale = localeOf(language)
-                val opened = voices.open(locale, choice, scope, listener)
+                val opened = voices.open(locale, choice, dialogue = null, scope, listener)
                 previewSpeaker = opened
-                opened.say("preview", sampleOf(locale))
+                opened.say("preview", SpeechPart(sampleOf(locale), dialogue = false))
             } catch (e: SpeechException) {
                 failPreview(choice, e.message.orEmpty())
             }

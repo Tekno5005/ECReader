@@ -52,6 +52,7 @@ private fun ApiForm(saved: SpeechApi?, onSave: (SpeechApi?) -> Unit) {
     val secret = remember { TextFieldState(saved?.key.orEmpty()) }
     var model by remember { mutableStateOf(saved?.model.orEmpty()) }
     var voice by remember { mutableStateOf(saved?.voice.orEmpty()) }
+    var dialogueVoice by remember { mutableStateOf(saved?.dialogueVoice.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     Hint(string(R.string.speech_api_hint))
@@ -62,15 +63,17 @@ private fun ApiForm(saved: SpeechApi?, onSave: (SpeechApi?) -> Unit) {
     OutlinedSecureTextField(secret, label = { Text(string(R.string.api_key)) }, modifier = Modifier.fillMaxWidth())
     NameField(string(R.string.api_model), model) { model = it }
     NameField(string(R.string.speech_api_voice_name), voice) { voice = it }
+    NameField(string(R.string.speech_api_dialogue_voice), dialogueVoice) { dialogueVoice = it }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    val unchanged = saved != null && saved.address == address && saved.key == secret.text.toString() && saved.model == model && saved.voice == voice
+    val unchanged = saved != null && saved.address == address && saved.key == secret.text.toString() &&
+        saved.model == model && saved.voice == voice && saved.dialogueVoice == dialogueVoice
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
             shape = MaterialTheme.shapes.small,
             enabled = !unchanged,
             onClick = {
                 try {
-                    val api = SpeechApi.of(address, secret.text.toString(), model, voice)
+                    val api = SpeechApi.of(address, secret.text.toString(), model, voice, dialogueVoice)
                     error = null
                     onSave(api)
                 } catch (e: ApiException) {

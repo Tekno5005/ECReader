@@ -12,8 +12,11 @@ class SpeechException(message: String, val missingVoice: Boolean = false) : Exce
 
 /** Verilen metinleri sırayla seslendirir. Ana iş parçacığında kullanılır, bildirimleri de oradadır. */
 internal interface Speaker {
-    /** [text]'i sıranın sonuna ekler. */
-    fun say(id: String, text: String)
+    /** Konuşmaların ayrı sesi var; yoksa cümleler bölünmeden verilir. */
+    val splitsDialogue: Boolean
+
+    /** [part]'ı sıranın sonuna ekler. */
+    fun say(id: String, part: SpeechPart)
 
     /** Sesi keser ve sırayı boşaltır. */
     fun stop()

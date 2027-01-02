@@ -26,8 +26,14 @@ class PdfSpeech(
 
     override suspend fun sentences(unit: Int): List<Sentence> {
         val text = doc.pageText(unit)
+        var previousEnd = 0
         return SpeechText.sentences(text, null)
-            .map { Sentence(SpeechText.spoken(text.substring(it)), PdfPlace(it, it.first.toFloat() / text.length)) }
+            .map {
+                // PDF paragrafı bildirmez: önceki cümle satırın sonunda bittiyse yeni paragraf sayılır.
+                val startsParagraph = text.substring(previousEnd, it.first).any { c -> c == '\n' || c == '\r' } || previousEnd == 0
+                previousEnd = it.last + 1
+                Sentence(SpeechText.spoken(text.substring(it)), PdfPlace(it, it.first.toFloat() / text.length), startsParagraph)
+            }
             .filter { it.text.isNotEmpty() }
     }
 

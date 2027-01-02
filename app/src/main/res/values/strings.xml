@@ -638,6 +638,12 @@
     <string name="voice_needs_network">Needs internet</string>
     <string name="voice_network_off">The voice you chose needs internet, and internet voices are off. Choose another voice, or turn on internet voices in Settings → Reading aloud.</string>
     <string name="voice_network_failed">Couldn\'t get the internet voice. Check your connection and start again, or choose an offline voice.</string>
+    <string name="dialogue_voice">Voice for dialogue</string>
+    <string name="dialogue_voice_same">Same as the narrator</string>
+    <string name="dialogue_voice_hint">Dialogue in quotation marks, or in a paragraph that starts with a dash, is read in this voice. All characters share it; who is speaking isn\'t told apart.</string>
+    <string name="dialogue_voice_needs_choice">To have dialogue read in a different voice, first choose a voice from the list.</string>
+    <string name="dialogue_voice_in_api">The voice for dialogue is entered with the API details in Settings → Reading aloud.</string>
+    <string name="speech_api_dialogue_voice">Voice name for dialogue (optional)</string>
     <string name="speech_api">Your own voice API</string>
     <string name="speech_api_voice">My API</string>
     <string name="speech_api_voice_name">Voice name</string>

@@ -82,6 +82,9 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - **Kendi ses API'niz:** OpenAI'ın `/audio/speech` biçimini kullanan bir servis (ör. OpenRouter); adres, anahtar, model ve ses
   adı **Ayarlar → Sesli okuma**da girilir. Ses listesinde "Kendi API'm" seçilince okunan metin cümle cümle o adrese gider,
   ücretini servis alır. Sorun olursa nedeni gösterilir ve okuma durur, cihaz sesine dönülmez. Anahtar yalnızca cihazda durur.
+- **Konuşmalara ayrı ses:** anlatıcı ile konuşmalar iki farklı sesle okunur. Konuşma, tırnak içi (“…”, "…", «…», „…“) ve çizgiyle
+  başlayan paragraftır; ek almış ya da noktalanmamış alıntılar ("Kaşağı"yı) anlatıcıda kalır. Kimin konuştuğu ayrılmaz, tek
+  tırnakla (‘…’) yazılmış konuşma tanınmaz ve çizgili paragraftaki "dedi Ali" de konuşma sesiyle okunur.
 - **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
   üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve

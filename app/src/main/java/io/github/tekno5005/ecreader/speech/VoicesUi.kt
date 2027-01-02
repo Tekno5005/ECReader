@@ -141,6 +141,8 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
     val api by readAloud.voices.api.collectAsStateWithLifecycle(initialValue = null)
     val all = list?.voices.orEmpty().filter { it.language == language }
     val voices = all.filter { network || !it.network }
+    val titles = voices.groupBy { it.choice.engine }.values
+        .flatMap { ofEngine -> ofEngine.mapIndexed { i, voice -> voice.choice to string(R.string.voice_numbered, i + 1) } }.toMap()
 
     Column {
         @Composable
@@ -153,11 +155,7 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
             onStop = readAloud::stopPreview,
         )
         option(string(R.string.voice_automatic), string(R.string.voice_automatic_hint), VoiceChoice.Automatic)
-        voices.groupBy { it.choice.engine }.values.forEach { ofEngine ->
-            ofEngine.forEachIndexed { i, voice ->
-                option(string(R.string.voice_numbered, i + 1), detailOf(voice), voice.choice)
-            }
-        }
+        voices.forEach { option(titles.getValue(it.choice), detailOf(it), it.choice) }
         api?.let { option(string(R.string.speech_api_voice), detailOf(it), VoiceChoice.Api) }
     }
     if (list == null || list.loading) CircularProgressIndicator(Modifier.size(24.dp))
@@ -169,6 +167,22 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
     val hidden = all.size - voices.size
     if (hidden > 0) Hint(plural(R.plurals.network_voices_hidden, hidden, hidden))
     InstallVoice()
+    when (choice) {
+        VoiceChoice.Automatic -> Hint(string(R.string.dialogue_voice_needs_choice))
+        VoiceChoice.Api -> Hint(string(R.string.dialogue_voice_in_api))
+        is VoiceChoice.Device -> DialogueVoice(readAloud, language, titles.filterKeys { it.engine == choice.engine && it != choice })
+    }
+}
+
+/** @param titles anlatıcının motorundaki diğer sesler ve listedeki adları */
+@Composable
+private fun DialogueVoice(readAloud: ReadAloud, language: String, titles: Map<VoiceChoice.Device, String>) {
+    val selected by remember(readAloud, language) { readAloud.voices.dialogue(language) }.collectAsStateWithLifecycle(initialValue = null)
+    OptionSetting(
+        string(R.string.dialogue_voice), listOf(null) + titles.keys, selected,
+        { if (it == null) string(R.string.dialogue_voice_same) else titles[it] ?: it.name },
+        hint = string(R.string.dialogue_voice_hint),
+    ) { readAloud.selectDialogueVoice(language, it) }
 }
 
 private fun detailOf(api: SpeechApi): String =

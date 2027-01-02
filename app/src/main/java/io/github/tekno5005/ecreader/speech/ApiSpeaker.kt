@@ -25,18 +25,22 @@ import kotlin.coroutines.resume
  * @param scope ana iş parçacığında çalışır, içindeki bir işin hatası onu kapatmaz
  */
 internal class ApiSpeaker(private val api: SpeechApi, private val scope: CoroutineScope, private val listener: Speaker.Listener) : Speaker {
-    private class Line(val id: String, val text: String)
+    private class Line(val id: String, val request: Request)
+    private data class Request(val text: String, val voice: String)
 
     private var lines = Channel<Line>(Channel.UNLIMITED)
     private var work: Job? = null
     private var speed = 1f
 
     /** Son istenen sesler: duraklatıp sürdürünce ya da bir cümle geri dönünce servise yeniden ödenmesin. */
-    private val clips = LinkedHashMap<String, Deferred<ByteArray>>(KEPT, 0.75f, true)
+    private val clips = LinkedHashMap<Request, Deferred<ByteArray>>(KEPT, 0.75f, true)
 
-    override fun say(id: String, text: String) {
+    override val splitsDialogue = api.dialogueVoice.isNotEmpty() && api.dialogueVoice != api.voice
+
+    override fun say(id: String, part: SpeechPart) {
         if (work == null) start()
-        lines.trySend(Line(id, text))
+        val voice = if (part.dialogue) api.dialogueVoice.ifEmpty { api.voice } else api.voice
+        lines.trySend(Line(id, Request(part.text, voice)))
     }
 
     override fun stop() {
@@ -61,7 +65,7 @@ internal class ApiSpeaker(private val api: SpeechApi, private val scope: Corouti
             val ready = Channel<Pair<Line, Deferred<ByteArray>>>(Channel.UNLIMITED)
             launch {
                 for (line in waiting) {
-                    val clip = clipOf(line.text)
+                    val clip = clipOf(line.request)
                     ready.send(line to clip)
                     // Aynı anda tek istek; biri olmadıysa sonrakiler de istenmez.
                     clip.join()
@@ -84,10 +88,10 @@ internal class ApiSpeaker(private val api: SpeechApi, private val scope: Corouti
         }
     }
 
-    private fun clipOf(text: String): Deferred<ByteArray> {
-        clips[text]?.takeIf { !it.isCancelled }?.let { return it }
-        val clip = scope.async { api.audio(text) }
-        clips[text] = clip
+    private fun clipOf(request: Request): Deferred<ByteArray> {
+        clips[request]?.takeIf { !it.isCancelled }?.let { return it }
+        val clip = scope.async { api.audio(request.text, request.voice) }
+        clips[request] = clip
         if (clips.size > KEPT) clips.remove(clips.keys.first())
         return clip
     }

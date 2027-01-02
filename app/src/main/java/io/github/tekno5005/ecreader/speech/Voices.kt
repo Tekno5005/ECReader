@@ -101,22 +101,42 @@ class Voices(private val context: Context, private val settings: SettingsReposit
 
     fun choice(language: String): Flow<VoiceChoice> = settings.speechVoice(language).map(VoiceChoice::of)
 
-    suspend fun select(language: String, choice: VoiceChoice) = settings.setSpeechVoice(language, choice.saved)
+    /** Konuşmaların sesi; null = anlatıcınınki. Yalnızca [VoiceChoice.Device] seçiliyken vardır ve onunla aynı motordandır. */
+    fun dialogue(language: String): Flow<VoiceChoice.Device?> =
+        settings.speechDialogueVoice(language).map { VoiceChoice.of(it) as? VoiceChoice.Device }
 
-    /** [locale] için seçili sesle okur. */
-    internal suspend fun open(locale: Locale, scope: CoroutineScope, listener: Speaker.Listener): Speaker =
-        open(locale, choice(languageCode(locale)).first(), scope, listener)
+    /** Anlatıcının motoru değişirse konuşmaların sesi de anlatıcınınki olur. */
+    suspend fun select(language: String, choice: VoiceChoice) {
+        val dialogue = dialogue(language).first()?.takeIf { it.engine == (choice as? VoiceChoice.Device)?.engine }
+        settings.setSpeechVoices(language, choice.saved, dialogue?.saved)
+    }
+
+    suspend fun selectDialogue(language: String, voice: VoiceChoice.Device?) =
+        settings.setSpeechVoices(language, choice(language).first().saved, voice?.saved)
+
+    /** [locale] için seçili seslerle okur. */
+    internal suspend fun open(locale: Locale, scope: CoroutineScope, listener: Speaker.Listener): Speaker {
+        val language = languageCode(locale)
+        return open(locale, choice(language).first(), dialogue(language).first(), scope, listener)
+    }
 
     /**
+     * @param dialogue konuşmaların sesi; null = [choice]. [VoiceChoice.Api]'de servisin kendi ayarındadır
      * @param scope servisten gelen sesin çalındığı yer (bkz. [ApiSpeaker])
      * @throws SpeechException
      */
-    internal suspend fun open(locale: Locale, choice: VoiceChoice, scope: CoroutineScope, listener: Speaker.Listener): Speaker {
+    internal suspend fun open(
+        locale: Locale,
+        choice: VoiceChoice,
+        dialogue: VoiceChoice.Device?,
+        scope: CoroutineScope,
+        listener: Speaker.Listener,
+    ): Speaker {
         val speed = settings.speechSpeed.first().toFloat()
         val speaker = if (choice == VoiceChoice.Api) {
             ApiSpeaker(api.first() ?: throw SpeechException(string(R.string.speech_api_missing)), scope, listener)
         } else {
-            DeviceSpeaker.open(context, locale, choice, network.first(), listener)
+            DeviceSpeaker.open(context, locale, choice, dialogue, network.first(), listener)
         }
         speaker.setSpeed(speed)
         return speaker
