@@ -70,12 +70,15 @@ isteğe bağlı ayrı APK'lardır. Uygulama kurulduktan sonra güncellemesi **Ay
 - **Sayfa çevirme:** yatay, dikey ve EPUB'da bölümleri arka arkaya akıtan dikey (devamlı).
 - **Okuma ayarları:** 12 yazı tipi ve telefondan eklenen TTF/OTF dosyaları, boyut, kalınlık, satır aralığı, hizalama, tireleme, kenar boşluğu;
   hepsi aynı ‹ değer › kontrolüyle değişir, sayılar elle de yazılabilir.
-- **Sesli okuma:** Android'in metin okuma motoruyla; yalnızca cihazda yüklü çevrimdışı sesler kullanılır. Okunan cümle
+- **Sesli okuma:** Android'in metin okuma motoruyla; siz internet sesi seçmedikçe yalnızca cihazdaki çevrimdışı sesler kullanılır. Okunan cümle
   vurgulanır, sayfa ve bölüm kendiliğinden ilerler, ekran kapalıyken sürer, bildirimden yönetilir. EPUB, TXT, FB2,
   Word, Excel, PowerPoint, eklentilerin metin bölümleri ve Android 15+ ile metin katmanı olan PDF'ler.
 - **Ses seçme:** okurken sesli okuma tuşlarındaki ses simgesinden ya da **Ayarlar → Sesli okuma**dan. Telefondaki bütün metin
   okuma motorlarının yüklü sesleri listelenir, her biri kısa bir örnekle dinlenir; seçim her dil için ayrı hatırlanır. Seçilen
   ses kaldırılırsa okuma bunu söyler, kendiliğinden başka sese geçmez.
+- **İnternet sesleri (varsayılan kapalı):** motorun kendi sunucusunda ürettiği, çoğu zaman daha doğal sesler. **Ayarlar → Sesli
+  okuma**dan açılınca listede "İnternet gerekir" yazısıyla görünür. Böyle bir ses seçilirse okunan metin, cümle cümle ses
+  motorunun (ör. Google) sunucusuna gider. Bağlantı koparsa okuma o cümlede durur.
 - **Okuma ekranı:** ekran yönünü sabitleme, okurken ekranı açık tutma, durum ve gezinme çubuğunu açık bırakma, sayfada duran
   üst (bölüm adı, saat) ve alt (sayfa, yüzde) bilgi satırı, sayfa sayfa görünümde dokuz dokunma alanının işi, PDF'yi her zaman
   ya da belli bir boyuttan büyükse telefondaki başka uygulamada açma. Hepsi varsayılan olarak kapalıdır; okuma ayarlarından ve

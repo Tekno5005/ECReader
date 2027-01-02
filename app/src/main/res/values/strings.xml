@@ -635,6 +635,19 @@
     <string name="voice_sample">Listen to a sample</string>
     <string name="voice_sample_stop">Stop the sample</string>
     <string name="voice_gone">The voice you chose is no longer on this device. Choose another voice.</string>
+    <string name="voice_needs_network">Needs internet</string>
+    <string name="voice_network_off">The voice you chose needs internet, and internet voices are off. Choose another voice, or turn on internet voices in Settings → Reading aloud.</string>
+    <string name="voice_network_failed">Couldn\'t get the internet voice. Check your connection and start again, or choose an offline voice.</string>
+    <string name="network_voices">Internet voices</string>
+    <string name="network_voices_use">Use internet voices</string>
+    <string name="network_voices_hint">They can sound more natural. When on, they appear in the voice list marked “Needs internet”; they are used only if you choose one.</string>
+    <string name="network_voices_title">Turn on internet voices?</string>
+    <string name="network_voices_text">These voices are produced on the server of the speech engine (e.g. Google), not on the phone. If you choose one, the text being read is sent to that server; the engine\'s owner decides whether it is stored there. Reading uses the internet.</string>
+    <string name="network_voices_allow">Turn on</string>
+    <plurals name="network_voices_hidden">
+        <item quantity="one">%1$d internet voice is hidden. Turn it on in Settings → Reading aloud.</item>
+        <item quantity="other">%1$d internet voices are hidden. Turn them on in Settings → Reading aloud.</item>
+    </plurals>
     <string name="speech_no_voice">The phone has no offline voice installed for %1$s.</string>
     <string name="speech_speed_value">Speed: %1$s</string>
 

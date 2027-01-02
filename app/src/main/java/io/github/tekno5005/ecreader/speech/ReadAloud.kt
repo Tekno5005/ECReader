@@ -72,8 +72,8 @@ data class SpeechState(
 class VoicePreview(val choice: VoiceChoice, val message: String? = null)
 
 /**
- * Kitabı Android'in metin okuma motorlarıyla seslendirir. Yalnızca cihazda yüklü sesler kullanılır;
- * ağ üzerinden çalışan sesler seçilmez ki kitabın metni cihazdan çıkmasın.
+ * Kitabı Android'in metin okuma motorlarıyla seslendirir. Kitabın metni, kullanıcı internet seslerine izin verip
+ * böyle bir ses seçmedikçe cihazdan çıkmaz.
  *
  * Bütün durum ana iş parçacığındadır. Ekran kapalıyken [ReadAloudService] süreci ayakta tutar.
  */
@@ -202,6 +202,14 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         scope.launch {
             voices.select(language, choice)
             reopen()
+        }
+    }
+
+    /** İnternet seslerini açar ya da kapatır; kapanınca öyle bir sesle süren okuma durur. */
+    fun allowNetworkVoices(on: Boolean) {
+        scope.launch {
+            voices.allowNetwork(on)
+            if (!on) reopen()
         }
     }
 
@@ -378,7 +386,13 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
     private val progress = object : Speaker.Listener {
         override fun onStart(id: String) = onStarted(id)
         override fun onDone(id: String) = onFinished(id, failed = false)
-        override fun onError(id: String) = onFinished(id, failed = true)
+        override fun onError(id: String, reason: String?) {
+            val item = queued[id]
+            if (reason == null || item == null) return onFinished(id, failed = true)
+            // Okuma, okunamayan cümlede kalır; sürdürülünce oradan başlar.
+            _state.value = _state.value?.copy(current = item)
+            fail(reason)
+        }
     }
 
     // ---------------------------------------------------------------- örnek dinletme
@@ -397,7 +411,7 @@ class ReadAloud(private val context: Context, private val settings: SettingsRepo
         val listener = object : Speaker.Listener {
             override fun onStart(id: String) = Unit
             override fun onDone(id: String) = stopPreview()
-            override fun onError(id: String) = failPreview(choice, string(R.string.speech_engine_failed))
+            override fun onError(id: String, reason: String?) = failPreview(choice, reason ?: string(R.string.speech_engine_failed))
         }
         previewJob = scope.launch {
             try {

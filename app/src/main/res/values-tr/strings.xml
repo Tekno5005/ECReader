@@ -602,6 +602,19 @@
     <string name="voice_sample">Örneği dinle</string>
     <string name="voice_sample_stop">Örneği durdur</string>
     <string name="voice_gone">Seçtiğiniz ses bu cihazda artık yok. Başka bir ses seçin.</string>
+    <string name="voice_needs_network">İnternet gerekir</string>
+    <string name="voice_network_off">Seçtiğiniz ses internet gerektiriyor, internet sesleri ise kapalı. Başka bir ses seçin ya da Ayarlar → Sesli okuma ekranından internet seslerini açın.</string>
+    <string name="voice_network_failed">İnternet sesi alınamadı. Bağlantınızı denetleyip yeniden başlatın ya da çevrimdışı bir ses seçin.</string>
+    <string name="network_voices">İnternet sesleri</string>
+    <string name="network_voices_use">İnternet seslerini kullan</string>
+    <string name="network_voices_hint">Daha doğal okuyabilirler. Açıkken ses listesinde “İnternet gerekir” yazısıyla görünürler; seçmediğiniz sürece kullanılmazlar.</string>
+    <string name="network_voices_title">İnternet sesleri açılsın mı?</string>
+    <string name="network_voices_text">Bu sesler telefonda değil, ses motorunun (ör. Google) sunucusunda üretilir. Böyle bir ses seçerseniz okunan metin o sunucuya gider; metnin orada saklanıp saklanmadığını motorun sahibi belirler. Okurken internet kullanılır.</string>
+    <string name="network_voices_allow">Aç</string>
+    <plurals name="network_voices_hidden">
+        <item quantity="one">%1$d internet sesi gizli. Ayarlar → Sesli okuma ekranından açılır.</item>
+        <item quantity="other">%1$d internet sesi gizli. Ayarlar → Sesli okuma ekranından açılır.</item>
+    </plurals>
     <string name="speech_no_voice">Telefonda %1$s için yüklü, çevrimdışı bir ses yok.</string>
     <string name="speech_speed_value">Hız: %1$s</string>
 

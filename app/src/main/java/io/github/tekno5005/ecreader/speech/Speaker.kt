@@ -26,7 +26,9 @@ internal interface Speaker {
     interface Listener {
         fun onStart(id: String)
         fun onDone(id: String)
-        fun onError(id: String)
+
+        /** @param reason okumayı durduran sorun; null = yalnızca bu metin okunamadı */
+        fun onError(id: String, reason: String? = null)
     }
 }
 

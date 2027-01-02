@@ -57,19 +57,23 @@ internal class DeviceSpeaker private constructor(private val tts: TextToSpeech, 
         }
 
         override fun onError(id: String, errorCode: Int) {
-            main.post { listener.onError(id) }
+            val offline = errorCode == TextToSpeech.ERROR_NETWORK || errorCode == TextToSpeech.ERROR_NETWORK_TIMEOUT
+            main.post { listener.onError(id, if (offline) string(R.string.voice_network_failed) else null) }
         }
     }
 
     companion object {
-        /** @throws SpeechException motor ya da ses kullanılamıyorsa; yerine başka ses seçilmez */
-        suspend fun open(context: Context, locale: Locale, choice: VoiceChoice, listener: Speaker.Listener): Speaker {
+        /**
+         * @param network internet sesine izin var mı
+         * @throws SpeechException motor ya da ses kullanılamıyorsa; yerine başka ses seçilmez
+         */
+        suspend fun open(context: Context, locale: Locale, choice: VoiceChoice, network: Boolean, listener: Speaker.Listener): Speaker {
             val tts = openEngine(context, (choice as? VoiceChoice.Device)?.engine)
                 ?: throw SpeechException(string(R.string.speech_no_engine), missingVoice = true)
             try {
                 when (choice) {
                     VoiceChoice.Automatic -> chooseVoice(tts, locale)
-                    is VoiceChoice.Device -> useVoice(tts, choice)
+                    is VoiceChoice.Device -> useVoice(tts, choice, network)
                 }
             } catch (e: SpeechException) {
                 tts.shutdown()
@@ -78,10 +82,11 @@ internal class DeviceSpeaker private constructor(private val tts: TextToSpeech, 
             return DeviceSpeaker(tts, listener)
         }
 
-        private fun useVoice(tts: TextToSpeech, choice: VoiceChoice.Device) {
+        private fun useVoice(tts: TextToSpeech, choice: VoiceChoice.Device, network: Boolean) {
             // Seçilen motor kaldırıldıysa Android varsayılan motoru açar; onda bu ses bulunmaz.
-            val voice = tts.installedVoices().firstOrNull { it.name == choice.name && !it.isNetworkConnectionRequired }
-            if (voice == null || tts.setVoice(voice) != TextToSpeech.SUCCESS) throw SpeechException(string(R.string.voice_gone))
+            val voice = tts.installedVoices().firstOrNull { it.name == choice.name } ?: throw SpeechException(string(R.string.voice_gone))
+            if (voice.isNetworkConnectionRequired && !network) throw SpeechException(string(R.string.voice_network_off))
+            if (tts.setVoice(voice) != TextToSpeech.SUCCESS) throw SpeechException(string(R.string.voice_gone))
         }
 
         private fun chooseVoice(tts: TextToSpeech, locale: Locale) {

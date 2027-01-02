@@ -45,11 +45,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tekno5005.ecreader.R
 import io.github.tekno5005.ecreader.language.AppLanguage
+import io.github.tekno5005.ecreader.language.plural
 import io.github.tekno5005.ecreader.language.string
 import io.github.tekno5005.ecreader.library.SectionTitle
 import io.github.tekno5005.ecreader.reader.OptionSetting
 import io.github.tekno5005.ecreader.ui.components.AppScaffold
 import io.github.tekno5005.ecreader.ui.components.BackButton
+import io.github.tekno5005.ecreader.ui.components.ConfirmDialog
 import io.github.tekno5005.ecreader.ui.components.FittingText
 import io.github.tekno5005.ecreader.ui.components.cardBorder
 
@@ -74,7 +76,30 @@ fun VoicesScreen(readAloud: ReadAloud, onBack: () -> Unit) {
                 }
                 VoicePicker(readAloud, language, list)
             }
+            SettingsCard(string(R.string.network_voices)) { NetworkVoices(readAloud) }
         }
+    }
+}
+
+/** Metni cihazdan çıkaran seslerin izni; açılırken nereye gittiği onaylatılır. */
+@Composable
+private fun NetworkVoices(readAloud: ReadAloud) {
+    val on by readAloud.voices.network.collectAsStateWithLifecycle(initialValue = false)
+    var asking by remember { mutableStateOf(false) }
+    OptionSetting(
+        string(R.string.network_voices_use), listOf(false, true), on, { if (it) string(R.string.on) else string(R.string.off) },
+        hint = string(R.string.network_voices_hint), first = true,
+    ) { if (it) asking = true else readAloud.allowNetworkVoices(false) }
+    if (asking) {
+        ConfirmDialog(
+            title = string(R.string.network_voices_title),
+            confirm = string(R.string.network_voices_allow),
+            onConfirm = {
+                asking = false
+                readAloud.allowNetworkVoices(true)
+            },
+            onDismiss = { asking = false },
+        ) { Text(string(R.string.network_voices_text)) }
     }
 }
 
@@ -109,7 +134,9 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
     val preview by readAloud.preview.collectAsStateWithLifecycle()
     DisposableEffect(readAloud) { onDispose { readAloud.stopPreview() } }
     val choice = saved ?: return
-    val voices = list?.voices.orEmpty().filter { it.language == language }
+    val network by readAloud.voices.network.collectAsStateWithLifecycle(initialValue = false)
+    val all = list?.voices.orEmpty().filter { it.language == language }
+    val voices = all.filter { network || !it.network }
 
     Column {
         @Composable
@@ -131,14 +158,22 @@ private fun VoicePicker(readAloud: ReadAloud, language: String, list: VoiceList?
     if (list == null || list.loading) CircularProgressIndicator(Modifier.size(24.dp))
     preview?.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (list?.loading == false && choice is VoiceChoice.Device && voices.none { it.choice == choice }) {
-        Text(string(R.string.voice_gone), color = MaterialTheme.colorScheme.error)
+        val off = all.any { it.choice == choice }
+        Text(string(if (off) R.string.voice_network_off else R.string.voice_gone), color = MaterialTheme.colorScheme.error)
     }
+    val hidden = all.size - voices.size
+    if (hidden > 0) Hint(plural(R.plurals.network_voices_hidden, hidden, hidden))
     InstallVoice()
 }
 
 /** Motorun sese verdiği ad, aynı numaralı seslerin karışmaması için görünür. */
 private fun detailOf(voice: DeviceVoice): String =
-    listOf(voice.engine, voice.locale.getDisplayCountry(AppLanguage.locale), voice.choice.name).filter { it.isNotEmpty() }.joinToString(" · ")
+    listOfNotNull(
+        string(R.string.voice_needs_network).takeIf { voice.network },
+        voice.engine,
+        voice.locale.getDisplayCountry(AppLanguage.locale).ifEmpty { null },
+        voice.choice.name,
+    ).joinToString(" · ")
 
 @Composable
 private fun VoiceRow(title: String, detail: String, selected: Boolean, playing: Boolean, onSelect: () -> Unit, onListen: () -> Unit, onStop: () -> Unit) {
@@ -160,6 +195,10 @@ private fun VoiceRow(title: String, detail: String, selected: Boolean, playing: 
         }
     }
 }
+
+@Composable
+private fun Hint(text: String) =
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private fun nameOf(language: String): String =
     localeOf(language).getDisplayLanguage(AppLanguage.locale).replaceFirstChar { it.titlecase(AppLanguage.locale) }

@@ -112,6 +112,9 @@ class SettingsRepository(private val context: Context) {
     /** [language] için seçilen ses (bkz. speech/Voices.kt); null = telefonun metin okuma ayarındaki. */
     fun speechVoice(language: String): Flow<String?> = read { it[speechVoiceKey(language)] }
 
+    /** Ses motorunun sunucusunda üretilen sesler kullanılabilsin mi; okunan metin o sunucuya gider. */
+    val networkVoices: Flow<Boolean> = pref(KEY_NETWORK_VOICES, false)
+
     /** Kelimelerin arandığı sözlük (bkz. dictionary/Dictionaries.kt); null = uygulamayla gelen. */
     val dictionary: Flow<String?> = read { it[KEY_DICTIONARY] }
 
@@ -191,6 +194,7 @@ class SettingsRepository(private val context: Context) {
         if (voice == null) context.dataStore.edit { it.remove(speechVoiceKey(language)) } else put(speechVoiceKey(language), voice)
     }
 
+    suspend fun setNetworkVoices(on: Boolean) = put(KEY_NETWORK_VOICES, on)
     suspend fun setDownloadWifiOnly(on: Boolean) = put(KEY_WIFI_ONLY, on)
     suspend fun setLastSyncAt(at: Long) = put(KEY_LAST_SYNC, at)
 
@@ -298,6 +302,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_VOLUME_KEYS = booleanPreferencesKey("volume_keys")
         private val KEY_SPEECH_SPEED = doublePreferencesKey("speech_speed")
         private fun speechVoiceKey(language: String) = stringPreferencesKey("speech_voice_$language")
+        private val KEY_NETWORK_VOICES = booleanPreferencesKey("speech_network_voices")
         private val KEY_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         private val KEY_AUTO_OPEN = booleanPreferencesKey("auto_open_last")
         private val KEY_ORIENTATION = stringPreferencesKey("screen_orientation")
@@ -323,7 +328,8 @@ class SettingsRepository(private val context: Context) {
 
         /**
          * Yedeğe giren ayarlar; yeni ayar buraya da eklenir. Yalnızca bu cihazda geçerli olanlar ve izinler girmez: eşitleme
-         * klasörü, son eşitleme, etkinleştirilen eklentiler, okuma sesleri ve çeviri uygulaması.
+         * klasörü, son eşitleme, etkinleştirilen eklentiler, okuma sesleri, internet
+         * seslerinin izni ve çeviri uygulaması.
          */
         private val SAVED = listOf(
             savedChoice<ThemeMode>(KEY_THEME),

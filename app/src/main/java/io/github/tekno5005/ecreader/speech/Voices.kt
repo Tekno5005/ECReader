@@ -41,8 +41,13 @@ sealed interface VoiceChoice {
     }
 }
 
-/** Telefonda yüklü ses. [engine]: motorun görünen adı. */
-class DeviceVoice(val choice: VoiceChoice.Device, val engine: String, val locale: Locale) {
+/**
+ * Telefondaki bir motorun sesi.
+ *
+ * @param engine motorun görünen adı
+ * @param network ses motorun sunucusunda üretilir; okunan metin oraya gider
+ */
+class DeviceVoice(val choice: VoiceChoice.Device, val engine: String, val locale: Locale, val network: Boolean) {
     /** bkz. [languageCode] */
     val language: String = languageCode(locale)
 }
@@ -52,7 +57,7 @@ class VoiceList(val voices: List<DeviceVoice>, val loading: Boolean)
 
 /** Sesli okumanın sesleri ve her dil için seçilen ses. */
 class Voices(private val context: Context, private val settings: SettingsRepository) {
-    /** Telefondaki bütün motorların çevrimdışı sesleri; motorlar açıldıkça gelir. */
+    /** Telefondaki bütün motorların yüklü ve internet sesleri; motorlar açıldıkça gelir. */
     val available: Flow<VoiceList> = channelFlow {
         val engines = engines()
         val found = mutableMapOf<String, List<DeviceVoice>>()
@@ -67,6 +72,11 @@ class Voices(private val context: Context, private val settings: SettingsReposit
         }
     }.flowOn(Dispatchers.Main)
 
+    /** İnternet sesleri kullanılabilsin mi; kullanıcı açana kadar kapalıdır. */
+    val network: Flow<Boolean> = settings.networkVoices
+
+    suspend fun allowNetwork(on: Boolean) = settings.setNetworkVoices(on)
+
     fun choice(language: String): Flow<VoiceChoice> = settings.speechVoice(language).map(VoiceChoice::of)
 
     suspend fun select(language: String, choice: VoiceChoice) = settings.setSpeechVoice(language, choice.saved)
@@ -78,7 +88,7 @@ class Voices(private val context: Context, private val settings: SettingsReposit
     /** @throws SpeechException */
     internal suspend fun open(locale: Locale, choice: VoiceChoice, listener: Speaker.Listener): Speaker {
         val speed = settings.speechSpeed.first().toFloat()
-        return DeviceSpeaker.open(context, locale, choice, listener).also { it.setSpeed(speed) }
+        return DeviceSpeaker.open(context, locale, choice, network.first(), listener).also { it.setSpeed(speed) }
     }
 
     /** Motorların paketi ve görünen adı. */
@@ -93,9 +103,8 @@ class Voices(private val context: Context, private val settings: SettingsReposit
         val tts = openEngine(context, engine) ?: return emptyList()
         try {
             return withContext(Dispatchers.Default) { tts.installedVoices() }
-                .filter { !it.isNetworkConnectionRequired }
-                .map { DeviceVoice(VoiceChoice.Device(engine, it.name), label, it.locale) }
-                .sortedWith(compareBy({ it.locale.country }, { it.choice.name }))
+                .map { DeviceVoice(VoiceChoice.Device(engine, it.name), label, it.locale, it.isNetworkConnectionRequired) }
+                .sortedWith(compareBy({ it.network }, { it.locale.country }, { it.choice.name }))
         } finally {
             tts.shutdown()
         }
